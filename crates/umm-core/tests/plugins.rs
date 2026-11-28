@@ -194,7 +194,7 @@ fn a_list_changed_while_playing_is_set_aside() {
             .unwrap();
     assert_eq!(read(&fx.list), ORIGINAL);
     let quarantined: Vec<std::path::PathBuf> = r.quarantined.iter().map(Into::into).collect();
-    assert_eq!(quarantined, [fx.list.clone()]);
+    assert_eq!(quarantined, std::slice::from_ref(&fx.list));
 }
 
 #[test]

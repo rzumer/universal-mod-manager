@@ -298,7 +298,7 @@ impl Session {
             TsSort::Rating => {
                 hits.sort_by(|a, b| b.pinned.cmp(&a.pinned).then(b.rating.cmp(&a.rating)))
             }
-            TsSort::Downloads => hits.sort_by(|a, b| b.downloads.cmp(&a.downloads)),
+            TsSort::Downloads => hits.sort_by_key(|p| std::cmp::Reverse(p.downloads)),
             TsSort::Updated => hits.sort_by(|a, b| b.updated.cmp(&a.updated)),
             TsSort::Name => hits.sort_by_key(|p| p.name.to_lowercase()),
         }

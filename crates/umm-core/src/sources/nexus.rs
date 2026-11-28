@@ -181,7 +181,12 @@ pub(crate) fn md5_file(path: &Path) -> Result<String> {
         }
         h.update(&buf[..n]);
     }
-    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+    use std::fmt::Write;
+    let mut hex = String::with_capacity(32);
+    for b in h.finalize() {
+        let _ = write!(hex, "{b:02x}");
+    }
+    Ok(hex)
 }
 
 impl Session {

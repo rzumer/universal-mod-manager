@@ -228,7 +228,7 @@ mod tests {
         assert_eq!(proton_user_in(42, Some(&install), &libs), Some(user(&b)));
         fs::create_dir_all(user(&a)).unwrap();
         assert_eq!(
-            proton_user_in(42, Some(&install), &[b.clone()]),
+            proton_user_in(42, Some(&install), std::slice::from_ref(&b)),
             Some(user(&a))
         );
         assert_eq!(proton_user_in(7, Some(&install), &libs), None);

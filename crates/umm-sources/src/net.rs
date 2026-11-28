@@ -205,6 +205,9 @@ impl Http for UreqHttp {
     }
 }
 
+/// A request's extra headers: name and value.
+pub type Headers = Vec<(String, String)>;
+
 /// Answers from a fixed map; for tests.
 #[derive(Default)]
 pub struct FakeHttp {
@@ -213,7 +216,7 @@ pub struct FakeHttp {
     pub errors: Mutex<HashMap<String, (u16, Vec<u8>)>>,
     pub requests: Mutex<Vec<String>>,
     /// The headers of each `get_with` and `post_with` request, with its URL.
-    pub headers: Mutex<Vec<(String, Vec<(String, String)>)>>,
+    pub headers: Mutex<Vec<(String, Headers)>>,
     /// Answers to POSTs by URL and a piece of the request body: the first that matches wins.
     pub post_rules: Mutex<Vec<(String, String, Vec<u8>)>>,
     /// Bodies of each POST, with its URL.

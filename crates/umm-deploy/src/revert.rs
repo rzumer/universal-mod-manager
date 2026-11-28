@@ -58,7 +58,7 @@ pub fn revert(
         ));
     }
     if !report.errors.is_empty() {
-        return Err(DeployError::RevertIncomplete(report));
+        return Err(DeployError::RevertIncomplete(Box::new(report)));
     }
     faults.tick()?;
     fs::remove_file(&jpath).ctx(|| format!("removing {}", jpath.display()))?;

@@ -32,6 +32,8 @@ use std::path::PathBuf;
 use umm_gamedef::RelPathError;
 use umm_store::{IoError, StoreError};
 
+/// What went wrong deploying or reverting. A revert's report is boxed: it is rare, and every
+/// result carries the error's size.
 #[derive(Debug, thiserror::Error)]
 pub enum DeployError {
     #[error(transparent)]
@@ -61,16 +63,16 @@ pub enum DeployError {
     #[error("journal {path}: {message}")]
     Journal { path: PathBuf, message: String },
     #[error("revert incomplete: {} problem(s) remain; the journal was kept so it can be retried", .0.errors.len())]
-    RevertIncomplete(RevertReport),
+    RevertIncomplete(Box<RevertReport>),
     #[error("deploy failed ({cause}); every change was rolled back")]
     RolledBack {
         cause: Box<DeployError>,
-        report: RevertReport,
+        report: Box<RevertReport>,
     },
     #[error("deploy failed ({cause}) and the rollback was incomplete; run recovery")]
     RollbackFailed {
         cause: Box<DeployError>,
-        report: RevertReport,
+        report: Box<RevertReport>,
     },
     #[error("injected crash at step {0}")]
     InjectedCrash(usize),

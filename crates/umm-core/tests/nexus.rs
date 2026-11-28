@@ -38,10 +38,12 @@ const FILES: &str = r#"{"data": {"modFiles": [
 
 fn md5_hex(b: &[u8]) -> String {
     use md5::Digest;
-    md5::Md5::digest(b)
-        .iter()
-        .map(|x| format!("{x:02x}"))
-        .collect()
+    use std::fmt::Write;
+    let mut hex = String::with_capacity(32);
+    for x in md5::Md5::digest(b) {
+        let _ = write!(hex, "{x:02x}");
+    }
+    hex
 }
 
 fn hash_hit(file_id: u64, version: &str, category: &str, date: u64) -> String {

@@ -3,7 +3,6 @@
 #![cfg(not(windows))]
 
 use std::fs;
-use std::path::Path;
 use umm_core::{Faults, ImportOptions, Session, DEFAULT_PROFILE};
 use umm_gamedef::steam::SteamApp;
 

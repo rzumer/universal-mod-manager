@@ -76,8 +76,8 @@ impl Fgk {
         for (i, b) in h.blocks.iter_mut().enumerate() {
             b.next_free = (i + 1 < TOTAL_BLOCKS).then_some(i + 1);
         }
-        for i in 0..ALPHABET_SIZE {
-            h.nodes[i] = Node {
+        for (i, node) in h.nodes.iter_mut().enumerate().take(ALPHABET_SIZE) {
+            *node = Node {
                 right_child: (i < ALPHABET_SIZE - 1).then_some(i + 1),
                 left_child: i.checked_sub(1),
                 ..Node::default()

@@ -261,7 +261,7 @@ pub fn plan(
                     let i = parts[..parts.len() - 1]
                         .iter()
                         .position(|d| *d == "scripts" || *d == "dlls")?;
-                    Some(parts[..i].iter().map(|d| format!("{d}/")).collect())
+                    Some(parts[..i].iter().flat_map(|d| [*d, "/"]).collect())
                 })
                 .collect();
             roots.sort_by_key(|r| r.len());

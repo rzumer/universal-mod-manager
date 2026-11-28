@@ -340,16 +340,19 @@ pub fn apply(
         Err(cause) => {
             let cause = Box::new(cause);
             match revert(game, journal, &mut Faults::none()) {
-                Ok(report) => Err(DeployError::RolledBack { cause, report }),
+                Ok(report) => Err(DeployError::RolledBack {
+                    cause,
+                    report: Box::new(report),
+                }),
                 Err(DeployError::RevertIncomplete(report)) => {
                     Err(DeployError::RollbackFailed { cause, report })
                 }
                 Err(other) => Err(DeployError::RollbackFailed {
                     cause,
-                    report: RevertReport {
+                    report: Box::new(RevertReport {
                         errors: vec![other.to_string()],
                         ..Default::default()
-                    },
+                    }),
                 }),
             }
         }
