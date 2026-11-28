@@ -6,12 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use umm_core::{CoreError, DeployError, Faults, ImportOptions, Session, DEFAULT_PROFILE};
 
-/// The game's `games/<id>/game.toml`, its folder created.
-fn def_file(s: &Session, id: &str) -> std::path::PathBuf {
-    let p = s.data().game(id).def_path();
-    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-    p
-}
+mod common;
+use common::{def_file, write};
 
 const GAME: &str = "test-game";
 
@@ -42,11 +38,6 @@ struct Fixture {
     session: Session,
     game_root: PathBuf,
     original: BTreeMap<String, Option<String>>,
-}
-
-fn write(p: &Path, text: &str) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, text).unwrap();
 }
 
 /// Every file (with contents) and folder under `root`.

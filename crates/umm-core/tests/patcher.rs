@@ -3,15 +3,12 @@
 //! mods are deployed.
 
 use std::fs;
-use std::path::Path;
 use umm_core::{Faults, ImportOptions, PatchState, Session, DEFAULT_PROFILE};
 
-const GAME: &str = "fo3";
+mod common;
+use common::write;
 
-fn write(p: &Path, bytes: &[u8]) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, bytes).unwrap();
-}
+const GAME: &str = "fo3";
 
 #[test]
 fn a_patcher_runs_on_a_copy_and_its_result_is_swapped_in_while_deployed() {

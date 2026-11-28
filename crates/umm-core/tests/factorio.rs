@@ -3,15 +3,12 @@
 //! afterwards.
 
 use std::fs;
-use std::path::Path;
 use umm_core::{Faults, ImportOptions, Session, DEFAULT_PROFILE};
 
-const GAME: &str = "factorio";
+mod common;
+use common::write;
 
-fn write(p: &Path, bytes: &[u8]) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, bytes).unwrap();
-}
+const GAME: &str = "factorio";
 
 fn info(name: &str) -> String {
     format!("{{\n  \"name\": \"{name}\",\n  \"version\": \"1.0.0\",\n  \"factorio_version\": \"2.0\"\n}}\n")

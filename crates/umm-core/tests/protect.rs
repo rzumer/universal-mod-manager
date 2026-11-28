@@ -1,14 +1,10 @@
 //! Protected game paths: a game file matching them is never replaced, but a mod may add a
 //! new file that only matches the pattern (a script extender's loader `.exe`).
 
-use std::fs;
-use std::path::Path;
 use umm_core::{ImportOptions, Session, DEFAULT_PROFILE};
 
-fn write(p: &Path, bytes: &[u8]) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, bytes).unwrap();
-}
+mod common;
+use common::write;
 
 #[test]
 fn a_new_exe_deploys_but_the_games_own_is_kept() {

@@ -5,13 +5,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use umm_core::{Faults, ImportOptions, Session, DEFAULT_PROFILE};
 
+mod common;
+use common::write;
+
 const GAME: &str = "skyrim";
 const ORIGINAL: &str = "# This file is used by Skyrim to keep track of your downloaded content.\r\n*Existing.esp\r\nOff.esp\r\n*Overwritten.esp\r\n";
-
-fn write(p: &Path, text: &str) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, text).unwrap();
-}
 
 struct Fx {
     _tmp: tempfile::TempDir,
@@ -33,7 +31,7 @@ fn setup(original: Option<&str>) -> Fx {
     let s = Session::open(Some(tmp.path().join("data"))).unwrap();
     write(
         &s.data().game(GAME).def_path(),
-        &format!(
+        format!(
             "schema = 1\nname = \"Skyrim\"\n[detect]\nmarker = \"SkyrimSE.exe\"\n\
              [mod_list]\nlist = '{}'\nformat = \"asterisk\"\n\
              [[install]]\nmatch = \"**\"\ntarget = \"\"\n",
@@ -119,7 +117,7 @@ fn oblivion_keeps_its_list_in_its_folder_when_told_to() {
     let s = Session::open(Some(tmp.path().join("data"))).unwrap();
     write(
         &s.data().game("oblivion").def_path(),
-        &format!(
+        format!(
             "schema = 1\nname = \"Oblivion\"\n[detect]\nmarker = \"Oblivion.exe\"\n\
              [mod_list]\nlist = '{}'\nformat = \"plain\"\n\
              [mod_list.in_game_folder_when]\nini = \"Oblivion.ini\"\nsection = \"General\"\nkey = \"bUseMyGamesDirectory\"\nvalue = \"0\"\n\
@@ -253,7 +251,7 @@ fn game(id: &str, files: &[(&str, &[u8])], plugins: &str, install: &str) -> Game
     let s = Session::open(Some(tmp.path().join("data"))).unwrap();
     write(
         &s.data().game(id).def_path(),
-        &format!(
+        format!(
             "schema = 1\nname = \"G\"\n[detect]\nmarker = \"Game.exe\"\n[mod_list]\n{plugins}\n\
              [[install]]\nmatch = \"**\"\ntarget = \"{install}\"\n"
         ),

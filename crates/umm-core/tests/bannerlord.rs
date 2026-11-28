@@ -2,16 +2,12 @@
 //! module's id, and the game is started with the modules to load named, each after the ones
 //! it depends on.
 
-use std::fs;
-use std::path::Path;
 use umm_core::{Faults, ImportOptions, Session, DEFAULT_PROFILE};
 
-const GAME: &str = "mb2";
+mod common;
+use common::write;
 
-fn write(p: &Path, bytes: &[u8]) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, bytes).unwrap();
-}
+const GAME: &str = "mb2";
 
 fn submodule(id: &str, extra: &str) -> String {
     format!("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<Module>\n  <Id value=\"{id}\"/>\n{extra}</Module>\n")

@@ -2,13 +2,10 @@
 //! setting) and edited from UMM.
 
 use std::fs;
-use std::path::Path;
 use umm_core::{ConfigChange, Session, DEFAULT_PROFILE};
 
-fn write(p: &Path, text: &str) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, text).unwrap();
-}
+mod common;
+use common::write;
 
 const CFG: &str = "## Settings file was created by plugin Better UI v2.1.0\n\
 ## Plugin GUID: com.example.betterui\n\n[General]\n\n\

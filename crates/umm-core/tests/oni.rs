@@ -2,15 +2,12 @@
 //! is enabled in `mods/mods.json` there; the user's list comes back afterwards.
 
 use std::fs;
-use std::path::Path;
 use umm_core::{Faults, ImportOptions, LoaderSetup, Session, DEFAULT_PROFILE};
 
-const GAME: &str = "oni";
+mod common;
+use common::write;
 
-fn write(p: &Path, bytes: &[u8]) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, bytes).unwrap();
-}
+const GAME: &str = "oni";
 
 /// As the game writes it: a Steam Workshop mod, enabled for Spaced Out.
 const ORIGINAL: &str = "{\r\n  \"version\": 1,\r\n  \"mods\": [\r\n    {\r\n      \"label\": {\r\n        \"distribution_platform\": 1,\r\n        \"id\": \"1838445101\",\r\n        \"title\": \"Theirs\",\r\n        \"version\": 1700000000\r\n      },\r\n      \"status\": 1,\r\n      \"enabled\": true,\r\n      \"enabledForDlc\": [\r\n        \"EXPANSION1_ID\"\r\n      ],\r\n      \"crash_count\": 0,\r\n      \"reinstall_path\": null,\r\n      \"staticID\": \"Theirs\"\r\n    }\r\n  ],\r\n  \"mod_load_in_progress\": false\r\n}";

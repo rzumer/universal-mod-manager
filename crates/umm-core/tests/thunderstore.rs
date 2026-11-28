@@ -1,6 +1,5 @@
 //! Installing, updating and deploying Thunderstore packages, against fake Thunderstore data.
 
-use flate2::write::GzEncoder;
 use std::fs;
 use std::io::{Cursor, Write};
 use std::path::Path;
@@ -9,12 +8,8 @@ use umm_core::{Faults, LoaderSetup, Session, TsQuery, DEFAULT_PROFILE};
 use umm_sources::net::FakeHttp;
 use umm_sources::thunderstore::ecosystem::ECOSYSTEM_URL;
 
-/// The game's `games/<id>/game.toml`, its folder created.
-fn def_file(s: &Session, id: &str) -> std::path::PathBuf {
-    let p = s.data().game(id).def_path();
-    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-    p
-}
+mod common;
+use common::{def_file, gz, zip_of};
 
 const INDEX: &str = "https://thunderstore.io/c/test-quest/api/v1/package-listing-index/";
 
@@ -32,22 +27,6 @@ const ECOSYSTEM: &str = r#"{
   },
   "modloaderPackages": [{"packageId": "BepInEx-BepInExPack", "rootFolder": "BepInExPack", "loader": "bepinex"}]
 }"#;
-
-fn gz(s: &str) -> Vec<u8> {
-    let mut e = GzEncoder::new(Vec::new(), flate2::Compression::default());
-    e.write_all(s.as_bytes()).unwrap();
-    e.finish().unwrap()
-}
-
-fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
-    let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    for (name, body) in files {
-        w.start_file(*name, zip::write::SimpleFileOptions::default())
-            .unwrap();
-        w.write_all(body.as_bytes()).unwrap();
-    }
-    w.finish().unwrap().into_inner()
-}
 
 fn listing(mod_version: &str) -> String {
     format!(
@@ -90,12 +69,12 @@ fn fake() -> Arc<FakeHttp> {
         ),
     ]);
     let tweaks = |v: &str| {
-        zip_of(&[
+        zip_of::<&str>(&[
             (
                 "manifest.json",
                 &format!(
                     r#"{{"name":"Lantern_Tweaks","version_number":"{v}","dependencies":["BepInEx-BepInExPack-5.4.2305"]}}"#
-                ),
+                )[..],
             ),
             ("icon.png", "png"),
             ("LanternTweaks.dll", v),

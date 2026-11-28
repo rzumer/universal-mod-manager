@@ -7,12 +7,8 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 use umm_core::{CoreError, Faults, ImportOptions, LaunchEvent, Session, DEFAULT_PROFILE};
 
-/// The game's `games/<id>/game.toml`, its folder created.
-fn def_file(s: &Session, id: &str) -> std::path::PathBuf {
-    let p = s.data().game(id).def_path();
-    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-    p
-}
+mod common;
+use common::{def_file, write};
 
 const GAME: &str = "launch-game";
 
@@ -23,11 +19,6 @@ struct Fx {
     out: PathBuf,
     exe: String,
     base: PathBuf,
-}
-
-fn write(p: &Path, text: &str) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, text).unwrap();
 }
 
 fn listing(root: &Path) -> Vec<String> {

@@ -3,13 +3,10 @@
 //! user's own; only UMM's entries come back out afterwards.
 
 use std::fs;
-use std::path::Path;
 use umm_core::{Faults, ImportOptions, Session, DEFAULT_PROFILE};
 
-fn write(p: &Path, bytes: &[u8]) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, bytes).unwrap();
-}
+mod common;
+use common::write;
 
 /// `data` as an LZ4 block of literals only, which is valid LZ4.
 fn lz4_literals(data: &[u8]) -> Vec<u8> {
@@ -99,7 +96,7 @@ fn a_larian_games_modules_are_enabled_in_its_modsettings() {
     let m = meta("BetterBags", "Better Bags", UUID);
     write(
         &src.join("BetterBags.pak"),
-        &pak(&[
+        pak(&[
             ("Public/BetterBags/Stats/a.txt", b"stats".as_slice()),
             ("Mods/BetterBags/meta.lsx", m.as_bytes()),
         ]),
@@ -107,7 +104,7 @@ fn a_larian_games_modules_are_enabled_in_its_modsettings() {
     // An override, with no module: it loads without being listed.
     write(
         &src.join("BagsOverride.pak"),
-        &pak(&[("Public/Shared/x.txt", b"x".as_slice())]),
+        pak(&[("Public/Shared/x.txt", b"x".as_slice())]),
     );
     write(&src.join("info.json"), b"{}");
     s.import(
@@ -179,7 +176,7 @@ fn a_larian_game_must_have_written_its_modsettings() {
     let m = meta("M", "M", UUID);
     write(
         &src.join("M.pak"),
-        &pak(&[("Mods/M/meta.lsx", m.as_bytes())]),
+        pak(&[("Mods/M/meta.lsx", m.as_bytes())]),
     );
     s.import(
         "bg3",
@@ -248,7 +245,7 @@ fn divinity_original_sin_2_modules_are_enabled_in_each_profile() {
              </node></children></node></region></save>";
     write(
         &src.join("Armory.pak"),
-        &pak(&[("Mods/Armory_1a2b/meta.lsx", m.as_bytes())]),
+        pak(&[("Mods/Armory_1a2b/meta.lsx", m.as_bytes())]),
     );
     s.import(
         "dos2",

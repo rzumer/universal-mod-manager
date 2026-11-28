@@ -5,13 +5,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use umm_core::{Faults, ImportOptions, Session, DEFAULT_PROFILE};
 
+mod common;
+use common::write;
+
 const GAME: &str = "fo4";
 const PREFS: &str = "[Display]\r\niSize W=1920\r\n\r\n[Launcher]\r\nbEnableFileSelection=0\r\nuLastAspectRatio=1\r\n";
-
-fn write(p: &Path, text: &str) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, text).unwrap();
-}
 
 fn read(p: &Path) -> String {
     fs::read_to_string(p).unwrap()
@@ -34,7 +32,7 @@ fn setup(prefs: Option<&str>) -> Fx {
     let s = Session::open(Some(tmp.path().join("data"))).unwrap();
     write(
         &s.data().game(GAME).def_path(),
-        &format!(
+        format!(
             "schema = 1\nname = \"Fallout 4\"\n[detect]\nmarker = \"Fallout4.exe\"\n\
              [[ini]]\nfile = '{}'\nsection = \"Launcher\"\nkey = \"bEnableFileSelection\"\nvalue = \"1\"\n\
              [[install]]\nmatch = \"**\"\ntarget = \"\"\n",
@@ -77,7 +75,7 @@ fn setup_custom(custom: Option<&str>) -> Fx {
     };
     write(
         &fx.s.data().game(GAME).def_path(),
-        &format!(
+        format!(
             "schema = 1\nname = \"Fallout 4\"\n[detect]\nmarker = \"Fallout4.exe\"\n{}{}\
              [[install]]\nmatch = \"**\"\ntarget = \"\"\n",
             setting("bInvalidateOlderFiles", "1"),
@@ -120,7 +118,7 @@ fn a_custom_ini_keeps_what_else_it_holds() {
     deploy(&fx);
     write(
         &fx.prefs,
-        &format!("{}[General]\nbSkipSplash=1\n", read(&fx.prefs)),
+        format!("{}[General]\nbSkipSplash=1\n", read(&fx.prefs)),
     );
     revert(&fx);
     assert_eq!(read(&fx.prefs), "[General]\nbSkipSplash=1\n");
@@ -216,7 +214,7 @@ fn a_value_the_user_changed_while_deployed_is_kept() {
     deploy(&fx);
     write(
         &fx.prefs,
-        &PREFS.replace("bEnableFileSelection=0", "bEnableFileSelection=2"),
+        PREFS.replace("bEnableFileSelection=0", "bEnableFileSelection=2"),
     );
     let r = revert(&fx);
     assert!(read(&fx.prefs).contains("bEnableFileSelection=2"));

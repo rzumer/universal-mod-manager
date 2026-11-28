@@ -2,16 +2,13 @@
 //! mods are deployed, stacked in the profile's order, and the original comes back afterwards.
 
 use std::fs;
-use std::path::Path;
 use umm_core::vcdiff::adler32;
 use umm_core::{Faults, ImportOptions, Session, DEFAULT_PROFILE};
 
-const GAME: &str = "undertale";
+mod common;
+use common::write;
 
-fn write(p: &Path, bytes: &[u8]) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, bytes).unwrap();
-}
+const GAME: &str = "undertale";
 
 fn int(v: usize) -> Vec<u8> {
     let mut digits = vec![(v & 0x7F) as u8];

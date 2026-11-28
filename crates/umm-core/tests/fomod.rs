@@ -5,12 +5,10 @@ use std::fs;
 use std::path::Path;
 use umm_core::{FomodChoice, ImportOptions, Session, DEFAULT_PROFILE};
 
-const GAME: &str = "rocks";
+mod common;
+use common::write;
 
-fn write(p: &Path, bytes: &[u8]) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, bytes).unwrap();
-}
+const GAME: &str = "rocks";
 
 fn utf16(s: &str) -> Vec<u8> {
     [0xFF, 0xFE]
@@ -52,7 +50,7 @@ fn config(group: &str) -> String {
 
 fn mod_src(dir: &Path, group: &str, rock: &str) {
     let m = dir.join("Better Rocks");
-    write(&m.join("fomod/ModuleConfig.xml"), &utf16(&config(group)));
+    write(&m.join("fomod/ModuleConfig.xml"), utf16(&config(group)));
     write(&m.join("fomod/images/2k.png"), b"\x89PNG\r\n");
     write(&m.join("core/Rocks.esp"), b"esp");
     write(

@@ -2,15 +2,12 @@
 //! file, and is enabled in `data/mods.cfg`; the user's list comes back afterwards.
 
 use std::fs;
-use std::path::Path;
 use umm_core::{Faults, ImportOptions, Session, DEFAULT_PROFILE};
 
-const GAME: &str = "kenshi";
+mod common;
+use common::write;
 
-fn write(p: &Path, bytes: &[u8]) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, bytes).unwrap();
-}
+const GAME: &str = "kenshi";
 
 /// As the game writes it: the user's own mod, enabled in the game's launcher.
 const ORIGINAL: &str = "Theirs.mod\r\n";

@@ -3,15 +3,12 @@
 //! comes back afterwards.
 
 use std::fs;
-use std::path::Path;
 use umm_core::{Faults, ImportOptions, Session, DEFAULT_PROFILE};
 
-const GAME: &str = "xcom2";
+mod common;
+use common::write;
 
-fn write(p: &Path, bytes: &[u8]) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, bytes).unwrap();
-}
+const GAME: &str = "xcom2";
 
 /// As the game's launcher writes it.
 const ORIGINAL: &str =

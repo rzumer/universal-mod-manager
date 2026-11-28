@@ -7,12 +7,10 @@ use std::path::Path;
 use umm_core::{Faults, ImportOptions, Session, DEFAULT_PROFILE};
 use umm_gamedef::steam::SteamApp;
 
-const GAME: &str = "skyrim";
+mod common;
+use common::write;
 
-fn write(p: &Path, text: &str) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, text).unwrap();
-}
+const GAME: &str = "skyrim";
 
 #[test]
 fn a_proton_games_list_and_ini_are_in_its_prefix() {

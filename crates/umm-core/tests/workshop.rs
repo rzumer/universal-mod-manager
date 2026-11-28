@@ -8,6 +8,9 @@ use umm_core::workshop::DETAILS_URL;
 use umm_core::Session;
 use umm_sources::net::FakeHttp;
 
+mod common;
+use common::write;
+
 const RECORD: &str = r#""AppWorkshop"
 {
 	"appid"		"4242"
@@ -55,11 +58,6 @@ const DETAILS: &str = r#"{"response":{"result":1,"resultcount":3,"publishedfiled
   {"publishedfileid":"111","result":1,"title":"Zebra Mod","description":"Stripes","file_size":"2048","time_updated":1700000000,"tags":[{"tag":"Mod"}]},
   {"publishedfileid":"222","result":1,"title":"Apple Mod","description":"","file_size":10,"time_updated":1650000000,"tags":[]},
   {"publishedfileid":"333","result":9}]}}"#;
-
-fn write(p: &Path, text: &str) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, text).unwrap();
-}
 
 #[test]
 fn workshop_items_come_from_steams_record_with_their_details() {
@@ -156,7 +154,7 @@ fn library(
     let items: String = ["1", "2", "3"].iter().map(|i| entry(i)).collect();
     write(
         &steamapps.join(format!("workshop/appworkshop_{app}.acf")),
-        &format!("\"AppWorkshop\"\n{{\n\t\"WorkshopItemsInstalled\"\n\t{{\n{items}\t}}\n\t\"WorkshopItemDetails\"\n\t{{\n{items}\t}}\n}}\n"),
+        format!("\"AppWorkshop\"\n{{\n\t\"WorkshopItemsInstalled\"\n\t{{\n{items}\t}}\n\t\"WorkshopItemDetails\"\n\t{{\n{items}\t}}\n}}\n"),
     );
     for i in ["1", "2", "3"] {
         for (f, body) in files(i) {
@@ -198,7 +196,7 @@ fn a_profile_turns_rimworld_workshop_items_on_and_off() {
     let s = Session::open(Some(tmp.path().join("data"))).unwrap();
     write(
         &s.data().game("rw").def_path(),
-        &format!(
+        format!(
             "schema = 1\nname = \"RimWorld\"\n[detect]\nsteam_app_id = 294100\nmarker = \"Game.exe\"\n\
              [mod_list]\nlist = '{}'\nformat = \"rimworld_xml\"\nfolder = \"Mods\"\n\
              [[install]]\nmatch = \"**\"\ntarget = \"Mods/{{mod}}/\"\n",
@@ -246,7 +244,7 @@ fn a_profile_turns_paradox_workshop_items_on_and_off() {
     let u = user.display().to_string();
     write(
         &s.data().game("ck3").def_path(),
-        &format!(
+        format!(
             "schema = 1\nname = \"CK3\"\n[detect]\nsteam_app_id = 1158310\nmarker = \"Game.exe\"\n\
              [[install]]\nmatch = \"**\"\ntarget = \"@user/mod/{{mod}}/\"\n\
              [folders]\nuser = '{u}'\n[paradox]\nfolder = \"user\"\n"
@@ -307,7 +305,7 @@ fn a_profile_turns_crusader_kings_ii_workshop_items_on_and_off() {
     let u = user.display().to_string();
     write(
         &s.data().game("ck2").def_path(),
-        &format!(
+        format!(
             "schema = 1\nname = \"CK2\"\n[detect]\nsteam_app_id = 203770\nmarker = \"Game.exe\"\n\
              [launch]\nexe = \"Game.exe\"\n\
              [[install]]\nmatch = \"**\"\ntarget = \"@user/mod/{{mod}}/\"\n\
@@ -412,7 +410,7 @@ fn a_profile_turns_xcom_2_workshop_items_on_and_off() {
     let s = Session::open(Some(tmp.path().join("data"))).unwrap();
     write(
         &s.data().game("xcom2").def_path(),
-        &format!(
+        format!(
             "schema = 1\nname = \"XCOM 2\"\n[detect]\nsteam_app_id = 268500\nmarker = \"Game.exe\"\n\
              [[install]]\nmatch = \"**\"\ntarget = \"XComGame/Mods/{{mod}}/\"\n\
              [mod_list]\nlist = \"{}\"\nformat = \"xcom_ini\"\nfolder = \"XComGame/Mods\"\n",

@@ -6,12 +6,10 @@ use std::fs;
 use std::path::Path;
 use umm_core::{Faults, ImportOptions, Session, WeiduState, DEFAULT_PROFILE, WEIDU_SCRATCH};
 
-const GAME: &str = "bgee";
+mod common;
+use common::write;
 
-fn write(p: &Path, bytes: &[u8]) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, bytes).unwrap();
-}
+const GAME: &str = "bgee";
 
 fn weidu_mod(s: &Session, tmp: &Path, m: &str, answers: &str) {
     weidu_mod_with(s, tmp, m, answers, true);

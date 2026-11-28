@@ -3,17 +3,14 @@
 //! mods come back afterwards.
 
 use std::fs;
-use std::io::{Cursor, Write};
 use std::path::Path;
 use umm_core::{Faults, ImportOptions, LoaderSetup, Session, DEFAULT_PROFILE};
 use umm_gamedef::steam::{draft_manual, inspect_folder};
 
-const GAME: &str = "tmodloader";
+mod common;
+use common::{write, zip_of};
 
-fn write(p: &Path, bytes: &[u8]) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, bytes).unwrap();
-}
+const GAME: &str = "tmodloader";
 
 /// A `.tmod` file as tModLoader writes it, up to its name and version.
 fn tmod(name: &str, version: &str) -> Vec<u8> {
@@ -105,7 +102,7 @@ fn tmod_files_go_to_its_mods_folder_named_after_their_mod() {
     let save = tmp.path().join("docs/tModLoader");
     let mods = save.join("Mods");
     let list = mods.join("enabled.json");
-    write(&mods.join("Theirs.tmod"), &tmod("Theirs", "1.0"));
+    write(&mods.join("Theirs.tmod"), tmod("Theirs", "1.0"));
     let original = "[\r\n  \"Theirs\"\r\n]";
     write(&list, original.as_bytes());
 
@@ -199,7 +196,7 @@ fn a_profile_turns_tmodloader_workshop_items_on_and_off() {
     for (i, name) in [("1", "One"), ("2", "Two"), ("3", "Three")] {
         write(
             &steamapps.join(format!("workshop/content/1281930/{i}/2024.9/{name}.tmod")),
-            &tmod(name, "1.0"),
+            tmod(name, "1.0"),
         );
     }
     // The player's own list has 2 and 3 on.
@@ -236,16 +233,6 @@ fn a_profile_turns_tmodloader_workshop_items_on_and_off() {
     assert!(!save.join("Mods/One.tmod").exists());
     s.revert(GAME, false, &mut Faults::none()).unwrap();
     assert_eq!(fs::read_to_string(&list).unwrap(), original);
-}
-
-fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
-    let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    for (name, body) in files {
-        w.start_file(*name, zip::write::SimpleFileOptions::default())
-            .unwrap();
-        w.write_all(body.as_bytes()).unwrap();
-    }
-    w.finish().unwrap().into_inner()
 }
 
 /// The game's settings, with a pack of the player's own, as Terraria writes them.

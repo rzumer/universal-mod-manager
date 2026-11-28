@@ -1,16 +1,13 @@
 //! Placing mods whose archives are not laid out like the game folder: the suggestion at
 //! import, deploying with it, changing it, and keeping a chosen one across an update.
 
-use std::fs;
 use std::path::Path;
 use umm_core::{CoreError, Faults, ImportOptions, Placement, Session, DEFAULT_PROFILE};
 
-const GAME: &str = "rocks";
+mod common;
+use common::write;
 
-fn write(p: &Path, text: &str) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, text).unwrap();
-}
+const GAME: &str = "rocks";
 
 fn import(s: &Session, src: &Path, id: &str) -> umm_core::ModMeta {
     s.import(

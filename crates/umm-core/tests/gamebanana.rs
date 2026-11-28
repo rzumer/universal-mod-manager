@@ -2,23 +2,15 @@
 //! downloaded, checked against its checksum and installed, and a newer upload of it offered
 //! as an update. Answers are shaped as GameBanana's API gives them.
 
-use std::io::{Cursor, Write};
 use std::sync::Arc;
 use umm_core::{GbSearch, GbSort, GbUpdateState, Session, DEFAULT_PROFILE};
 use umm_sources::net::FakeHttp;
 
+mod common;
+use common::zip_of;
+
 const GAME: &str = "undertale";
 const API: &str = "https://gamebanana.com/apiv11";
-
-fn zip_of(files: &[(&str, &[u8])]) -> Vec<u8> {
-    let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    for (name, body) in files {
-        w.start_file(*name, zip::write::SimpleFileOptions::default())
-            .unwrap();
-        w.write_all(body).unwrap();
-    }
-    w.finish().unwrap().into_inner()
-}
 
 fn md5(bytes: &[u8]) -> String {
     use md5::Digest;
@@ -69,7 +61,7 @@ fn file(id: u64, name: &str, added: u64, body: &[u8]) -> serde_json::Value {
 #[test]
 fn a_gamebanana_mod_is_found_downloaded_checked_installed_and_updated() {
     let tmp = tempfile::tempdir().unwrap();
-    let v1 = zip_of(&[
+    let v1 = zip_of::<&[u8]>(&[
         ("Gaster/gaster.xdelta", b"patch v1"),
         ("Gaster/DeltaPatcher.exe", b"exe"),
     ]);

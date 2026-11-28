@@ -3,14 +3,15 @@
 //! package of the profile needs is refused until that package is downgraded or the pin
 //! removed; versions no profile is pinned to are removed.
 
-use flate2::write::GzEncoder;
 use std::fs;
-use std::io::{Cursor, Write};
 use std::sync::Arc;
 use umm_core::{CoreError, DepProblem, LoaderSetup, PinConflictChoice, Session, DEFAULT_PROFILE};
 use umm_sources::net::FakeHttp;
 use umm_sources::thunderstore::ecosystem::ECOSYSTEM_URL;
 use umm_store::versions::other_versions;
+
+mod common;
+use common::{gz, zip_of};
 
 const GAME: &str = "jokers";
 
@@ -36,22 +37,6 @@ const LISTING: &str = r#"[
    "versions": [{"version_number": "1.0.0", "dependencies": ["Lib-Core-1.5.0"]},
                 {"version_number": "0.9.0", "dependencies": ["Lib-Core-1.0.0"]}]}
 ]"#;
-
-fn gz(s: &str) -> Vec<u8> {
-    let mut e = GzEncoder::new(Vec::new(), flate2::Compression::default());
-    e.write_all(s.as_bytes()).unwrap();
-    e.finish().unwrap()
-}
-
-fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
-    let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    for (name, body) in files {
-        w.start_file(*name, zip::write::SimpleFileOptions::default())
-            .unwrap();
-        w.write_all(body.as_bytes()).unwrap();
-    }
-    w.finish().unwrap().into_inner()
-}
 
 fn package(name: &str, version: &str, deps: &[&str], file: &str) -> Vec<u8> {
     let deps = deps

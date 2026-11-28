@@ -18,6 +18,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use umm_core::{Faults, ImportOptions, Session, DEFAULT_PROFILE};
 
+mod common;
+use common::write;
+
 const GAME: &str = "fixture";
 
 /// The placeholder for the temporary folder holding `data`, `game` and `user`, in each way
@@ -28,11 +31,6 @@ const ROOT_FWD: &str = "@@ROOT_FWD@@";
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
-}
-
-fn write(p: &Path, text: &str) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, text).unwrap();
 }
 
 /// Every file under `dir`, by `/`-separated path, with its bytes.
@@ -90,7 +88,7 @@ fn scenario(root: &Path) -> Session {
     let u = user.display().to_string();
     write(
         &s.data().game(GAME).def_path(),
-        &format!(
+        format!(
             "schema = 1\nname = \"Fixture\"\nprotect = [\"*.exe\"]\nwritable = [\"**/*.ini\"]\n\
              [detect]\nmarker = \"Game.exe\"\n\
              [launch]\nexe = \"Game.exe\"\n\

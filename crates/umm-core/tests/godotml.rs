@@ -1,15 +1,15 @@
 //! Brotato-style games with the Godot Mod Loader built in, from Thunderstore, against fake
 //! Thunderstore data.
 
-use flate2::write::GzEncoder;
 use std::fs;
-use std::io::{Cursor, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use umm_core::{Faults, LoaderSetup, Session, TsQuery, DEFAULT_PROFILE};
 use umm_sources::net::FakeHttp;
-use umm_sources::thunderstore::ecosystem::ECOSYSTEM_URL;
+
+mod common;
+use common::{thunderstore, zip_of};
 
 const INDEX: &str = "https://thunderstore.io/c/potato/api/v1/package-listing-index/";
 
@@ -35,22 +35,6 @@ const LISTING: &str = r#"[
    "versions": [{"version_number": "1.0.0", "dependencies": ["GodotModding-GodotModLoader-6.3.0"]}]}
 ]"#;
 
-fn gz(s: &str) -> Vec<u8> {
-    let mut e = GzEncoder::new(Vec::new(), flate2::Compression::default());
-    e.write_all(s.as_bytes()).unwrap();
-    e.finish().unwrap()
-}
-
-fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
-    let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    for (name, body) in files {
-        w.start_file(*name, zip::write::SimpleFileOptions::default())
-            .unwrap();
-        w.write_all(body.as_bytes()).unwrap();
-    }
-    w.finish().unwrap().into_inner()
-}
-
 fn mine() -> Vec<u8> {
     zip_of(&[
         (
@@ -71,10 +55,7 @@ fn fake() -> Arc<FakeHttp> {
         ("addons/mod_loader/mod_loader_setup.gd", "extends SceneTree"),
     ]);
     Arc::new(
-        FakeHttp::default()
-            .with(ECOSYSTEM_URL, ECOSYSTEM)
-            .with(INDEX, gz(r#"["https://cdn/chunk1"]"#))
-            .with("https://cdn/chunk1", gz(LISTING))
+        thunderstore(ECOSYSTEM, INDEX, LISTING)
             .with(
                 "https://thunderstore.io/package/download/GodotModding/GodotModLoader/6.3.0/",
                 pack,

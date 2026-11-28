@@ -1,19 +1,14 @@
 //! Icons for the interface: a mod's from its package, and a game's from its exe, kept once
 //! found.
 
-use flate2::write::GzEncoder;
 use std::fs;
-use std::io::{Cursor, Write};
-use std::path::Path;
 use std::sync::Arc;
 use umm_core::{ImportOptions, LoaderSetup, Session, DEFAULT_PROFILE};
 use umm_sources::net::FakeHttp;
 use umm_sources::thunderstore::ecosystem::ECOSYSTEM_URL;
 
-fn write(p: &Path, bytes: &[u8]) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, bytes).unwrap();
-}
+mod common;
+use common::{gz, write, zip_of};
 
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\nnot really";
 
@@ -64,7 +59,7 @@ fn a_game_shows_its_exe_icon() {
     }
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("game");
-    write(&root.join("Game.exe"), &fs::read(&explorer).unwrap());
+    write(&root.join("Game.exe"), fs::read(&explorer).unwrap());
     let s = Session::open(Some(tmp.path().join("data"))).unwrap();
     write(
         &s.data().game("g").def_path(),
@@ -92,22 +87,6 @@ const ECOSYSTEM: &str = r#"{
 }"#;
 
 const ICON_URL: &str = "https://gcdn.thunderstore.io/live/repository/icons/Me-Mine-1.0.0.png";
-
-fn gz(s: &str) -> Vec<u8> {
-    let mut e = GzEncoder::new(Vec::new(), flate2::Compression::default());
-    e.write_all(s.as_bytes()).unwrap();
-    e.finish().unwrap()
-}
-
-fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
-    let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    for (name, body) in files {
-        w.start_file(*name, zip::write::SimpleFileOptions::default())
-            .unwrap();
-        w.write_all(body.as_bytes()).unwrap();
-    }
-    w.finish().unwrap().into_inner()
-}
 
 /// A package installed before UMM kept package files (with their icon) gets the icon
 /// Thunderstore lists for it, once.

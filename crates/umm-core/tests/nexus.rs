@@ -2,13 +2,15 @@
 //! hash, and updates by file group. Against fake Nexus answers.
 
 use std::fs;
-use std::io::{Cursor, Write};
 use std::sync::Arc;
 use umm_core::{
     CollectionFileState, CoreError, DownloadWatch, ExpectedFile, NexusSearch, NexusUpdateState,
     Session, DEFAULT_PROFILE,
 };
 use umm_sources::net::FakeHttp;
+
+mod common;
+use common::zip_of;
 
 const GQL: &str = "https://api.nexusmods.com/v2/graphql";
 
@@ -33,16 +35,6 @@ const FILES: &str = r#"{"data": {"modFiles": [
   {"fileId": 507, "name": "Glow 3.1", "version": "3.1", "category": "MAIN", "date": 300, "uri": "Glow 3.1-14-3-1-300.zip", "groupId": 9},
   {"fileId": 733, "name": "Extras", "version": "1", "category": "OPTIONAL", "date": 250, "uri": "e5/de/59/e5de594b", "groupId": 11}
 ]}}"#;
-
-fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
-    let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    for (name, body) in files {
-        w.start_file(*name, zip::write::SimpleFileOptions::default())
-            .unwrap();
-        w.write_all(body.as_bytes()).unwrap();
-    }
-    w.finish().unwrap().into_inner()
-}
 
 fn md5_hex(b: &[u8]) -> String {
     use md5::Digest;
