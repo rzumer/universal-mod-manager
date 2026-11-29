@@ -1,5 +1,106 @@
 # Universal Mod Manager
 
-I like r2modman, but sometimes I need to patch a game that's not supported, and I want to keep my game folders clean and my mods available in case I uninstall and reinstall a game. So I talked to my friend Claude about it and ended up with this 100% vibecoded slopware that does just that.
+One day, I was installing a mod by replacing a DLL and thought: why can't a mod manager do this for me?
+I brought this up to my friend Claude, and soon we had UMM.
 
-UMM copies mod files to game folders, checks for conflicts, lets you toggle mods on or off, and lets you revert deployed mod files manually in case your system crashes mid-session. It's also written in Rust so no one can hack your computer while you do it!
+## Goals
+
+"Like r2modman, but works with everything."
+
+- Mods applied with UMM are **always** fully reversible, even patches and installers
+- Handle as many types of mods, launchers, and engines as possible
+- Browse and install mods from Thunderstore, Nexus Mods, GameBanana, and Steam Workshop
+- Detect mod deployment location automatically
+- Manage dependencies and conflicts gracefully
+- Multiple mod profiles
+- Config editor
+- Safe (written in Rust)
+
+## How it works
+
+Mods live in UMM's own data folder, never in the game folder. When you press **Launch**, UMM puts the profile's mods in place, starts the game, waits for it to close, and puts the game folder back exactly as it was. Every change is written to a journal first, so a crash, a power cut or a closed window is undone the next time UMM starts. Uninstalling or reinstalling a game loses nothing: its mods and profiles stay in UMM.
+
+Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI and most others) keep their mods and settings in a folder for each profile, outside the game, so only a proxy DLL or two ever goes into the game folder.
+
+## Features
+
+- **Any game.** Add games from Steam, or any folder by hand. UMM recognises the engine (Unity, Unreal, GameMaker, Gamebryo/Creation) and drafts a game definition with install rules, which you can edit.
+- **Mod sources**
+  - **Thunderstore**: browse, install with dependencies, update, pin versions, and share profiles as r2modman-compatible codes and `.r2z` files.
+  - **Nexus Mods**: browse and download without an account or API key, updates by file group, collections as a checklist, FOMOD installers, `nxm://` links.
+  - **GameBanana**: browse, install (checked against GameBanana's checksums) and update.
+  - **Steam Workshop**: turn subscribed items on or off per profile for games that list them.
+  - **Files**: drop in a zip, 7z, rar or folder. UMM suggests where its files go from what the game folder holds, and you can change it.
+- **Mod loaders**: BepInEx 5 and 6 (Mono and IL2CPP), MelonLoader, Unity Mod Manager, Shimloader (UE4SS), Lovely, GDWeave, Godot Mod Loader, Return of Modding, Northstar, MIO Mod Loader, Rivet, BepisLoader and SMAPI. Standalone UE4SS and Interpose work as mods for Unreal games.
+- ***Games' own mod lists*, written while mods are deployed and put back afterwards: Bethesda plugin lists (Morrowind to Starfield), Paradox launchers, Baldur's Gate 3 and Divinity: Original Sin 2, Bannerlord, XCOM 2, Factorio, tModLoader, RimWorld, Oxygen Not Included and Kenshi.
+- **Patches**: xdelta, G3M patches and UndertaleModTool scripts for GameMaker games (merged when two mods patch the same file), patcher programs, and WeiDU mods for the Infinity Engine games.
+- **Profiles**: as many as you like, each with its own mods, load order and launch options.
+- **Conflicts**: which mod wins each file, before you launch.
+- **Health checks**, a config editor for mods' settings, and installer buttons on mod sites.
+- **Updates**: UMM checks for new versions of itself and, on Windows, installs them.
+- **Linux**: Windows games that Steam runs through Proton.
+- **A command-line tool**, `umm`, with the same engine as the app.
+
+## Getting started
+
+1. Download the installer from the [releases](https://github.com/rzumer/universal-mod-manager/releases) and run it.
+2. In UMM, **+ Add from Steam…** lists your installed Steam games; pick some. **+ Add manually…** takes any game folder.
+3. Pick a game. Install mods from the Thunderstore, Nexus Mods or GameBanana tabs, or drop files on the window.
+4. Turn mods on or off and drag them to set their order in the **Mods** tab.
+5. Press **Launch**. Play. When the game closes, the game folder is clean again.
+
+For a game whose mods need a loader, the **Actions** tab sets it up: from Thunderstore, with your own BepInEx pack, or the loader the game is known to use (SMAPI for Stardew Valley).
+
+## Command line
+
+```
+umm games                         # the games UMM knows, and whether each was found
+umm steam add <app id>            # add a Steam game
+umm import <game> <file or folder>
+umm profile show <game>
+umm plan <game>                   # what a deploy would do, without doing it
+umm launch <game>                 # deploy, play, revert
+umm revert <game>                 # put the game folder back
+umm doctor <game>
+umm self-update [--download]
+```
+
+`umm help <command>` explains each one.
+
+## Where things are
+
+- **Data**: `%APPDATA%\umm` on Windows, `~/.local/share/umm` on Linux, or the folder `UMM_DATA` names. Each game's definition, mods, profiles and runtime folders are in `games/<game>/`.
+- **Game definitions** are TOML (`games/<game>/game.toml`), commented and meant to be edited.
+- **Upgrades**: a newer UMM upgrades an older data folder when it opens it, after copying its records to `migration-backups/`. An older UMM refuses a newer folder rather than misread it.
+
+## Linux
+
+UMM runs on Linux for Windows games that Steam runs through Proton. Plugin lists, ini settings and user folders are the ones in the game's Proton prefix. The game always starts through Steam. Some things need a step in Steam: a loader that replaces a Windows DLL needs `WINEDLLOVERRIDES` in the game's launch options, and SMAPI needs Steam to start it. UMM's session log says exactly what to add. Native Linux games are not supported yet, nor are games run through Heroic or Lutris.
+
+## Not yet checked on real games
+
+These work in tests and with copies of game folders, but haven't been tried for real:
+
+- SMAPI with Stardew Valley.
+- The mod lists of Baldur's Gate 3, Divinity: Original Sin 2, Oxygen Not Included, Kenshi, Bannerlord and XCOM 2.
+- Bethesda plugin lists in a real Bethesda game.
+- Standalone UE4SS and Interpose imported as mods (Escape the Backrooms).
+- Northstar started through Steam or the EA app.
+- A FOMOD mod installed and played from the app.
+- Importing a profile code made by r2modman, and the `ror2mm://` and `nxm://` link handlers in the installed app.
+- Installing an update from within UMM (no release has had one to install yet).
+- Linux and Proton on a real Linux PC or Steam Deck.
+
+If you try one, please open an issue and say how it went.
+
+## Building
+
+Rust (stable) is all it takes: the app's interface is plain HTML, CSS and JavaScript, with no npm step.
+
+```
+cargo build --release -p umm-cli      # the umm command
+cargo build --release -p umm-app      # the app
+cargo test --workspace
+```
+
+Installers come from Tauri's bundler (`cargo install tauri-cli`, then `cargo tauri build` in `crates/umm-app`). On Linux the app needs WebKitGTK (`libwebkit2gtk-4.1-dev` and friends, as for any Tauri app).
