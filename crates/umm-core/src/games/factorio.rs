@@ -277,10 +277,8 @@ impl umm_gamedef::GameKind for Factorio {
         umm_gamedef::Shape {
             notes: vec![umm_gamedef::steam::Note::new(
                 "factorio",
-                "Factorio: each mod goes in its own folder in the game's mods folder, named after \
-                 the name in its info.json, and is enabled in mod-list.json while mods are deployed \
-                 (your own list comes back afterwards). Import mods as the .zip files from the mod \
-                 portal.",
+                "Factorio: import mods as the mod portal's .zip files; enabled in mod-list.json \
+                 while deployed",
             )],
             user_folder: user,
             install: umm_gamedef::kind::mod_folder_rules(&mods),

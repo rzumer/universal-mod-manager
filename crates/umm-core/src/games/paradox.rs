@@ -500,21 +500,16 @@ impl umm_gamedef::GameKind for Paradox {
         let Some(g) = paradox_game(root) else {
             return umm_gamedef::Shape::default();
         };
-        let (list, launcher) = match g.list {
-            ParadoxList::DlcLoad => (
-                "dlc_load.json",
-                "Paradox's launcher, which would replace the list with its playset",
-            ),
-            ParadoxList::Settings => ("settings.txt", "its launcher"),
+        let list = match g.list {
+            ParadoxList::DlcLoad => "dlc_load.json",
+            ParadoxList::Settings => "settings.txt",
         };
         umm_gamedef::Shape {
             notes: vec![umm_gamedef::steam::Note::new(
                 "paradox",
                 format!(
-                    "Paradox game: each mod goes in its own folder in Documents\\Paradox Interactive\\{}\\mod, \
-                     with a descriptor UMM writes, and is enabled in {list} while mods are deployed \
-                     (your own list comes back afterwards). UMM starts the game directly, not through \
-                     {launcher}.",
+                    "Paradox game: mods go to Documents\\Paradox Interactive\\{}\\mod, enabled in \
+                     {list} while deployed; UMM skips the launcher",
                     g.user,
                 ),
             )],

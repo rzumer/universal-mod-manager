@@ -104,7 +104,7 @@ impl umm_gamedef::GameKind for Morrowind {
         let mut shape = crate::games::bethesda::data_shape(root, setup);
         shape.notes.push(umm_gamedef::steam::Note::new(
             "plugins",
-            "Morrowind: while mods are deployed, UMM enables their plugins in the [Game Files] section of Morrowind.ini. The game loads plugins in the order of their file dates.",
+            "Morrowind: plugins enabled in Morrowind.ini while deployed; the game orders them by file date",
         ));
         shape.plugins = Some(umm_gamedef::Plugins {
             list: "Morrowind.ini".into(),

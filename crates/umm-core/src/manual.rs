@@ -126,7 +126,7 @@ impl Session {
         if let Some(l) = &fit.other_loader {
             draft.notes.push(Note::new(
                 "thunderstore-other-loader",
-                format!("On Thunderstore this game uses {l}, which UMM does not support yet."),
+                format!("Uses {l} on Thunderstore, which UMM doesn't support yet"),
             ));
         }
         let folder_name = folder

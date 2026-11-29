@@ -85,11 +85,8 @@ impl GameKind for FromSoft {
         Shape {
             notes: vec![Note::new(
                 "me3",
-                "Mods run with me3 (Mod Engine 3), which UMM starts the game with: install it \
-                 from github.com/garyttierney/me3/releases. Loose files (a Mod Engine 2 mod \
-                 folder, regulation.bin, the game's data folders) and DLL mods are kept with \
-                 the profile rather than in the game folder. me3 keeps the game offline unless \
-                 told otherwise.",
+                "Needs me3 (Mod Engine 3): install it from github.com/garyttierney/me3/releases. \
+                 Mods stay with the profile, not in the game folder; me3 keeps the game offline",
             )],
             install: Me3.install_rules(ME3_KIND),
             loader: Some(me3_loader()),

@@ -355,18 +355,13 @@ impl umm_gamedef::GameKind for Larian {
             notes: vec![umm_gamedef::steam::Note::new(
                 "larian",
                 format!(
-                    "Larian game: .pak mods go to the Mods folder in {}, and are enabled in \
-                     {} while mods are deployed (your own mods there stay). The game must \
-                     have been started once, so that it has written that file. Script \
-                     Extender and {}/ or {}/ files go to the game folder. UMM starts the \
-                     game directly, not through Larian's launcher.",
+                    "Larian game: start it once first. .pak mods go to {}\\Mods, enabled in {} \
+                     while deployed; UMM skips the launcher",
                     g.user.replace('/', "\\"),
                     match g.format {
                         LarianFormat::Bg3 => "modsettings.lsx",
                         LarianFormat::Dos2 => "each player profile's modsettings.lsx",
                     },
-                    g.format.bin(),
-                    g.format.data(),
                 ),
             )],
             user_folder: Some(g.user.to_string()),

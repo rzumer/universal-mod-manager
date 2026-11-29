@@ -109,7 +109,7 @@ impl umm_gamedef::GameKind for Kenshi {
         umm_gamedef::Shape {
             notes: vec![umm_gamedef::steam::Note::new(
                 "plugins",
-                "Kenshi: each mod goes in its own folder in mods/, named after its .mod file as the game wants, and while mods are deployed, UMM enables them in data/mods.cfg, in load order (your own list comes back afterwards). Steam Workshop items can be turned on or off in a profile too.",
+                "Kenshi: mods go to mods/, enabled in data/mods.cfg in load order while deployed; Workshop items too",
             )],
             install: umm_gamedef::kind::mod_folder_rules(MODS),
             plugins: Some(umm_gamedef::Plugins {

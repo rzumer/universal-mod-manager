@@ -156,11 +156,8 @@ impl umm_gamedef::GameKind for Xcom2 {
             notes: vec![umm_gamedef::steam::Note::new(
                 "xcom2",
                 format!(
-                    "XCOM 2{}: each mod goes in its own folder in {}XComGame/Mods/, named after its \
-                     .XComMod file as the game wants, and while mods are deployed, UMM enables them \
-                     in XComModOptions.ini in Documents\\My Games (your own list comes back \
-                     afterwards). Steam Workshop items can be turned on or off in a profile too. UMM \
-                     starts the game directly, not through 2K's launcher.",
+                    "XCOM 2{}: mods go to {}XComGame/Mods/, enabled in XComModOptions.ini while \
+                     deployed; Workshop items too. UMM skips 2K's launcher",
                     if wotc { ": War of the Chosen" } else { "" },
                     if wotc { "XCom2-WarOfTheChosen/" } else { "" },
                 ),
@@ -169,7 +166,11 @@ impl umm_gamedef::GameKind for Xcom2 {
             plugins: Some(umm_gamedef::Plugins {
                 list: format!(
                     "%DOCUMENTS%/My Games/{}/XComGame/Config/XComModOptions.ini",
-                    if wotc { "XCOM2 War of the Chosen" } else { "XCOM2" }
+                    if wotc {
+                        "XCOM2 War of the Chosen"
+                    } else {
+                        "XCOM2"
+                    }
                 ),
                 format: PluginListFormat::XcomIni,
                 folder: mods,

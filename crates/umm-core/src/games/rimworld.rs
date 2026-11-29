@@ -151,7 +151,7 @@ impl umm_gamedef::GameKind for RimWorld {
             notes: vec![umm_gamedef::steam::Note::new(
                 "plugins",
                 format!(
-                    "RimWorld: each mod goes in its own folder in Mods/, and while mods are deployed, UMM activates them in {LIST}, in load order."
+                    "RimWorld: mods go to Mods/, activated in {LIST} in load order while deployed"
                 ),
             )],
             install: umm_gamedef::kind::mod_folder_rules(MODS),

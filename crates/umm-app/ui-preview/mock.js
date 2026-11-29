@@ -696,13 +696,13 @@ More text.` : "",
       mods[id] = [];
       profiles[id] = { Default: { name: "Default", mods: [] } };
       const notes = {
-        thunderstore: [{ key: "thunderstore", text: "This game is set up for BepInEx 5. You can download mods directly from the Thunderstore tab." }],
-        bepinex: [{ key: "bepinex", text: "Set up for BepInEx 5 through Doorstop. Import the BepInEx 5 pack (5.4.22 or later) with the mod id `bepinex`." }],
+        thunderstore: [{ key: "thunderstore", text: "Set up for BepInEx 5: get mods from the Thunderstore tab" }],
+        bepinex: [{ key: "bepinex", text: "Set up for BepInEx: import a BepInEx 5.4 or 6 pack with the mod id `bepinex`" }],
         generic: {
-          "Unity (Mono)": [{ key: "generic-unity", text: "Unity game set up as generic: mod files are copied as they are. To use BepInEx mods, change the mod loader in the Actions tab." }],
-          "Unity (IL2CPP)": [{ key: "unity-il2cpp", text: "IL2CPP Unity game: its mods need BepInEx 6 or MelonLoader, which UMM does not support yet. Set up as generic: mod files are copied as they are." }],
-          "Unreal Engine": [{ key: "unreal", text: "Unreal Engine game: loose .pak/.utoc/.ucas files go to NightCourier/Content/Paks/~mods/. Everything else keeps its path." }],
-          "Unknown engine": [{ key: "unknown-engine", text: "Engine not recognised: mod files keep their paths relative to the game folder." }],
+          "Unity (Mono)": [{ key: "generic-unity", text: "Unity game, no mod loader: for BepInEx mods, pick one in the Actions tab" }],
+          "Unity (IL2CPP)": [{ key: "unity-il2cpp", text: "IL2CPP Unity game, no mod loader: for BepInEx 6 mods, pick one in the Actions tab" }],
+          "Unreal Engine": [{ key: "unreal", text: "Unreal Engine game: .pak/.utoc/.ucas to NightCourier/Content/Paks/~mods/, LogicMods to NightCourier/Content/Paks/LogicMods/; UE4SS and Interpose work as mods" }],
+          "Unknown engine": [{ key: "unknown-engine", text: "Engine not recognised: mod files keep their paths in the game folder" }],
         }[g.engine],
       }[setup] || [];
       return { appId, ok: true, id, name: g.name, message: `Added ${g.name} (${label})`, notes };
@@ -1127,7 +1127,7 @@ More text.` : "",
     loaders[id] = { defined: setup, community: "lantern-keepers", otherLoader: null };
     mods[id] = [];
     profiles[id] = { Default: { name: "Default", mods: [] } };
-    const notes = setup === "thunderstore" ? [{ key: "thunderstore", text: "This game is set up for BepInEx 5. You can download mods directly from the Thunderstore tab." }] : [];
+    const notes = setup === "thunderstore" ? [{ key: "thunderstore", text: "Set up for BepInEx 5: get mods from the Thunderstore tab" }] : [];
     return { appId: 0, ok: true, id, name, message: `Added ${name} (${SETUP_LABELS[setup || "generic"]})`, notes };
   },
 };

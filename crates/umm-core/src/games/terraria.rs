@@ -29,9 +29,8 @@ impl GameKind for Terraria {
         if exe.eq_ignore_ascii_case(EXE) {
             shape.notes.push(Note::new(
                 "terraria",
-                "Terraria loads no mods by itself: they need tModLoader, a free game of its own on \
-                 Steam. Install it there, then remove Terraria from UMM and add it again: UMM sets \
-                 it up with tModLoader.",
+                "Terraria mods need tModLoader (free on Steam): install it, then remove Terraria \
+                 from UMM and add it again",
             ));
         }
         shape

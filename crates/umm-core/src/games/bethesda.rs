@@ -364,9 +364,8 @@ pub(crate) fn data_shape(root: &Path, setup: umm_gamedef::LoaderSetup) -> umm_ga
         shape.notes.push(umm_gamedef::steam::Note::new(
             "bethesda",
             format!(
-                "Bethesda game: plugins, archives and asset folders (meshes, textures, \
-                 sound, script extender plugins…) go to {d}/, and FOMOD installers \
-                 install there. Everything else keeps its path."
+                "Bethesda game: plugins, archives and asset folders go to {d}/; anything \
+                 else keeps its path"
             ),
         ));
     }
@@ -411,7 +410,7 @@ impl umm_gamedef::GameKind for Bethesda {
         shape.notes.push(umm_gamedef::steam::Note::new(
             "plugins",
             format!(
-                "Bethesda game: while mods are deployed, UMM enables their plugins in {}.",
+                "Bethesda game: plugins enabled in {} while deployed",
                 plugins.list
             ),
         ));
@@ -419,7 +418,7 @@ impl umm_gamedef::GameKind for Bethesda {
         if !shape.ini.is_empty() {
             shape.notes.push(umm_gamedef::steam::Note::new(
                 "ini",
-                "Bethesda game: UMM sets the ini settings it needs to load mods (listed in this file) while they are deployed, and puts them back afterwards.",
+                "Bethesda game: ini settings for loading mods set while deployed, then put back",
             ));
         }
         shape.plugins = Some(plugins);

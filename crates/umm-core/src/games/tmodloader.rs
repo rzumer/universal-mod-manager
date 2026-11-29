@@ -484,13 +484,8 @@ impl umm_gamedef::GameKind for TModLoader {
         umm_gamedef::Shape {
             notes: vec![umm_gamedef::steam::Note::new(
                 "tmodloader",
-                "tModLoader: .tmod mods go to its Mods folder in Documents\\My Games\\Terraria\\\
-                 tModLoader, named after the mod in each as it wants, and are enabled in its \
-                 enabled.json there while mods are deployed (your own list comes back afterwards). \
-                 Resource packs (folders or .zip files with a pack.json) go to its ResourcePacks \
-                 folder beside it and are turned on in its config.json while deployed, the rest of \
-                 your settings left as they are. Steam Workshop items can be turned on or off in a \
-                 profile too. UMM starts tModLoader directly, not through Steam.",
+                "tModLoader: .tmod mods and resource packs enabled in Documents\\My Games\\\
+                 Terraria\\tModLoader while deployed; Workshop items too. UMM skips Steam",
             )],
             user_folder: Some(TML_USER.to_string()),
             install: tmodloader_rules(&mods),

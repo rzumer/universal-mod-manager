@@ -40,10 +40,8 @@ impl GameKind for Stardew {
         Shape {
             notes: vec![Note::new(
                 "smapi",
-                "Stardew Valley: mods are SMAPI's. Add SMAPI itself as a mod (its installer from \
-                 Nexus Mods or smapi.io, as downloaded): UMM puts it in the game folder while mods \
-                 are deployed and starts the game through it. Each mod gets a folder of its own, \
-                 kept with the profile rather than in the game's Mods folder.",
+                "Needs SMAPI: import its installer (Nexus Mods or smapi.io) as a mod; UMM starts \
+                 the game through it. Mods stay with the profile",
             )],
             install: Smapi.install_rules(SMAPI_KIND),
             loader: Some(smapi_loader()),

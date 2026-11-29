@@ -158,10 +158,8 @@ impl GameKind for Cyberpunk {
         Shape {
             notes: vec![Note::new(
                 "cyberpunk",
-                "Cyberpunk 2077: mods laid out from the game folder keep their paths; loose \
-                 .archive and .xl files go to archive/pc/mod/, .reds scripts to r6/scripts/ and \
-                 TweakXL tweaks to r6/tweaks/. REDmod mods (in mods/) need REDmod's own deploy, \
-                 which UMM does not run.",
+                "Cyberpunk 2077: .archive/.xl to archive/pc/mod/, .reds to r6/scripts/, tweaks \
+                 to r6/tweaks/. REDmod mods need REDmod's own deploy, which UMM doesn't run",
             )],
             install: cyberpunk_rules(),
             ..Default::default()
@@ -203,9 +201,8 @@ impl GameKind for Witcher3 {
         Shape {
             notes: vec![Note::new(
                 "witcher3",
-                "The Witcher 3: each mod's mod<Name> folder goes to mods/ and each dlc<Name> \
-                 folder to dlc/. When two mods change the same script, merge them with Script \
-                 Merger, which UMM does not run.",
+                "The Witcher 3: mod* folders to mods/, dlc* folders to dlc/. Clashing scripts \
+                 need Script Merger, which UMM doesn't run",
             )],
             install: witcher_rules(),
             ..Default::default()

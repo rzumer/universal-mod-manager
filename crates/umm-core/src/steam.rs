@@ -214,7 +214,7 @@ impl Session {
         if let Some(l) = &c.other_loader {
             draft.notes.push(Note::new(
                 "thunderstore-other-loader",
-                format!("On Thunderstore this game uses {l}, which UMM does not support yet."),
+                format!("Uses {l} on Thunderstore, which UMM doesn't support yet"),
             ));
         }
         draft.def.id = self.free_game_id(&draft.def.id, &app.app_id.to_string())?;

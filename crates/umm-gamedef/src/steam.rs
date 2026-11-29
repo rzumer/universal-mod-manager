@@ -460,34 +460,22 @@ fn build(
                 notes.push(Note::new(
                     "unreal",
                     format!(
-                        "Unreal Engine game: loose .pak/.utoc/.ucas files go to {p}/Content/Paks/~mods/, \
-                         and Blueprint mods in a LogicMods folder to {p}/Content/Paks/LogicMods/. \
-                         Interpose, imported as a mod, goes to {p}/Content/Paks/interpose_mods/. \
-                         UE4SS, imported as a mod, goes beside the game's exe in {bin}, and each \
-                         UE4SS mod (a Scripts or dlls folder) in a folder of its own in its Mods \
-                         folder, turned on with an enabled.txt. Everything else keeps its path.",
-                        bin = crate::unreal_binaries_dir(p)
+                        "Unreal Engine game: .pak/.utoc/.ucas to {p}/Content/Paks/~mods/, \
+                         LogicMods to {p}/Content/Paks/LogicMods/; UE4SS and Interpose work as \
+                         mods"
                     ),
                 ));
             }
         }
         Engine::GameMaker => notes.push(Note::new(
             "gamemaker",
-            "GameMaker: mods replace files in the game folder, data files included (one going \
-             where the game's data file of the same name is, as a DELTARUNE chapter's), or \
-             patch them with .xdelta files, G3M patches (.g3mpatch) or UndertaleModTool \
-             scripts (.csx), which UMM applies while mods are deployed and takes back \
-             afterwards. UMM finds the file each patch is for by trying it, and follows a \
-             DELTAMOD package's modding.xml. Two mods' xdelta patches for the same data file, \
-             each made for the game's own, are merged, and G3M patches and scripts apply on top \
-             of other mods' changes, with G3MTool (downloaded the first time), the later mod \
-             winning where both change the same thing; if that fails, UMM says why and launches \
-             nothing until one is disabled.",
+            "GameMaker: mods replace game files or patch them (.xdelta, .g3mpatch, .csx) while \
+             deployed; clashing patches are merged with G3MTool, downloaded when first needed",
         )),
         Engine::Unknown if found.game.is_none() && setup == LoaderSetup::Generic => {
             notes.push(Note::new(
                 "unknown-engine",
-                "Engine not recognised: mod files keep their paths relative to the game folder.",
+                "Engine not recognised: mod files keep their paths in the game folder",
             ))
         }
         Engine::Unknown | Engine::Game(_) => {}
@@ -506,37 +494,31 @@ fn build(
         {
             notes.push(Note::new(
                 "thunderstore",
-                "This game is set up for Shimloader (UE4SS). You can download mods directly \
-                 from the Thunderstore tab.",
+                "Set up for Shimloader (UE4SS): get mods from the Thunderstore tab",
             ))
         }
         (LoaderSetup::Thunderstore, _) => notes.push(Note::new(
             "thunderstore",
             format!(
-                "This game is set up for {}. You can download mods directly from the \
-                 Thunderstore tab.",
+                "Set up for {}: get mods from the Thunderstore tab",
                 crate::loader_name(community.map_or(crate::BEPINEX_KIND, |c| c.loader))
             ),
         )),
         (LoaderSetup::Bepinex, Engine::UnityIl2cpp) => notes.push(Note::new(
             "bepinex",
-            "Set up for BepInEx through Doorstop. Import a BepInEx 6 IL2CPP pack with the mod \
-             id `bepinex`.",
+            "Set up for BepInEx: import a BepInEx 6 IL2CPP pack with the mod id `bepinex`",
         )),
         (LoaderSetup::Bepinex, _) => notes.push(Note::new(
             "bepinex",
-            "Set up for BepInEx through Doorstop. Import a BepInEx pack (BepInEx 5.4 or 6) with \
-             the mod id `bepinex`.",
+            "Set up for BepInEx: import a BepInEx 5.4 or 6 pack with the mod id `bepinex`",
         )),
         (LoaderSetup::Generic, Engine::UnityMono) => notes.push(Note::new(
             "generic-unity",
-            "Unity game set up as generic: mod files are copied as they are. To use BepInEx \
-             mods, change the mod loader in the Actions tab.",
+            "Unity game, no mod loader: for BepInEx mods, pick one in the Actions tab",
         )),
         (LoaderSetup::Generic, Engine::UnityIl2cpp) => notes.push(Note::new(
             "unity-il2cpp",
-            "IL2CPP Unity game set up as generic: mod files are copied as they are. To use \
-             BepInEx 6 mods, change the mod loader in the Actions tab.",
+            "IL2CPP Unity game, no mod loader: for BepInEx 6 mods, pick one in the Actions tab",
         )),
         (LoaderSetup::Generic, _) => {}
     }
@@ -544,7 +526,7 @@ fn build(
     let launch = if exe.is_empty() {
         notes.push(Note::new(
             "no-exe",
-            "No game exe found; add a [launch] section by hand to launch from UMM.",
+            "No game exe found: add a [launch] section to the definition to launch it",
         ));
         None
     } else {

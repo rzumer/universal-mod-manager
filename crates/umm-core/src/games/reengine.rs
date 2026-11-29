@@ -126,11 +126,9 @@ impl GameKind for ReEngine {
         Shape {
             notes: vec![Note::new(
                 "reframework",
-                "RE Engine: add REFramework as a mod (the zip for this game from its GitHub \
-                 releases, such as MHRISE.zip): UMM puts its dinput8.dll in the game folder \
-                 while mods are deployed, leaving out its VR files. Lua scripts go to \
-                 reframework/autorun/, and natives/ folders (Fluffy Mod Manager's mods) keep \
-                 their paths, read by REFramework's loose file loader (1.5.5 and later).",
+                "Needs REFramework: import this game's zip from its GitHub releases (e.g. \
+                 MHRISE.zip) as a mod. Lua scripts go to reframework/autorun/; natives/ mods keep \
+                 their paths (REFramework 1.5.5+)",
             )],
             install: rules(),
             ..Default::default()

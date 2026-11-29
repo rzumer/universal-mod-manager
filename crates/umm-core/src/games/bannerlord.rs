@@ -407,10 +407,8 @@ impl umm_gamedef::GameKind for Bannerlord {
         umm_gamedef::Shape {
             notes: vec![umm_gamedef::steam::Note::new(
                 "bannerlord",
-                "Bannerlord: each mod goes in its own folder in Modules/, named after the module's \
-                 id as the game wants. UMM starts the game past its launcher with the modules to \
-                 load: the game's own, your profile's (Steam Workshop items included), and those \
-                 you selected in the launcher, each after the ones it depends on.",
+                "Bannerlord: mods go to Modules/; UMM skips the launcher and loads your \
+                 profile's modules, Workshop items included",
             )],
             install: umm_gamedef::kind::mod_folder_rules(MODULES),
             bannerlord: Some(umm_gamedef::Bannerlord {

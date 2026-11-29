@@ -310,10 +310,8 @@ impl umm_gamedef::GameKind for Oni {
         umm_gamedef::Shape {
             notes: vec![umm_gamedef::steam::Note::new(
                 "oni",
-                "Oxygen Not Included: each mod goes in its own folder in \
-                 Documents\\Klei\\OxygenNotIncluded\\mods\\Local, and is enabled in mods.json \
-                 there while mods are deployed (your own list comes back afterwards). The game \
-                 loads mods with its own loader; no BepInEx is needed.",
+                "Oxygen Not Included: mods go to Documents\\Klei\\OxygenNotIncluded\\mods\\Local, \
+                 enabled in mods.json while deployed; no BepInEx needed",
             )],
             protect: vec!["UnityPlayer.dll".into()],
             user_folder: Some(ONI_USER.to_string()),
