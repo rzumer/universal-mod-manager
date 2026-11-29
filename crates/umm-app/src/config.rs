@@ -10,6 +10,8 @@ use umm_core::{ConfigChange, ConfigFile, ConfigView};
 #[serde(rename_all = "camelCase")]
 pub struct ConfigFileDto {
     pub path: String,
+    /// For a mod's settings file in the game folder: the mod.
+    pub owner: Option<String>,
     pub name: String,
     pub version: Option<String>,
     pub guid: Option<String>,
@@ -22,6 +24,7 @@ impl From<ConfigFile> for ConfigFileDto {
     fn from(f: ConfigFile) -> Self {
         ConfigFileDto {
             path: f.path,
+            owner: f.owner,
             name: f.name,
             version: f.version,
             guid: f.guid,

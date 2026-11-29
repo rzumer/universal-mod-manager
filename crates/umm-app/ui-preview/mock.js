@@ -120,6 +120,11 @@ const mockConfigs = {
     file: { path: "BepInEx/config/lantern/settings.json", name: "settings.json", version: null, guid: null, size: 60, modifiedUnix: 1795300000, bepinex: false },
     text: '{\n  "brightness": 1.4,\n  "warm": true\n}\n',
   },
+  // A mod's settings file in the game folder: the profile's copy.
+  "@game/Example_Data/hd-textures.ini": {
+    file: { path: "@game/Example_Data/hd-textures.ini", owner: "hd-textures", name: "hd-textures.ini", version: null, guid: null, size: 48, modifiedUnix: 1795400000, bepinex: false },
+    text: "[Textures]\nresolution=4096\nsharpen=true\n",
+  },
 };
 function mockConfigView(path) {
   const c = mockConfigs[path];

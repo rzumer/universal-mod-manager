@@ -282,7 +282,7 @@ fn crash_at_every_revert_step_is_recoverable() {
 }
 
 #[test]
-fn files_changed_during_play_are_quarantined_not_lost() {
+fn files_changed_during_play_are_kept_not_lost() {
     let fx = setup();
     fx.deploy(&mut Faults::none()).unwrap();
     // The game rewrites a mod config, and a game update replaces a file a mod also replaced.
@@ -291,7 +291,16 @@ fn files_changed_during_play_are_quarantined_not_lost() {
     fs::write(fx.game_root.join("Data/level1"), "patched level").unwrap();
 
     let report = fx.revert(&mut Faults::none()).unwrap().unwrap();
-    assert_eq!(report.quarantined, ["config/a.cfg"]);
+    // The config is the profile's copy: the game's edit is kept there for next time.
+    assert_eq!(report.saved_settings, ["config/a.cfg"]);
+    assert!(report.quarantined.is_empty(), "{:?}", report.quarantined);
+    assert_eq!(
+        read(
+            &fx.session.game_dir(GAME).settings_dir(DEFAULT_PROFILE),
+            "config/a.cfg"
+        ),
+        "edited by game"
+    );
     assert_eq!(report.kept_game_versions, ["Data/level1"]);
     assert_eq!(
         read(&fx.game_root, "Data/level1"),
@@ -303,7 +312,6 @@ fn files_changed_during_play_are_quarantined_not_lost() {
 
     let q = fx.session.game_dir(GAME).quarantine_dir();
     let stamp = fs::read_dir(&q).unwrap().next().unwrap().unwrap().path();
-    assert_eq!(read(&stamp, "config/a.cfg"), "edited by game");
     assert_eq!(
         read(&stamp, "Data/level1"),
         "orig level",

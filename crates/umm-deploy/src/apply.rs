@@ -147,6 +147,7 @@ pub fn prepare(
             Method::Hardlink
         };
         let p = to_path(&target);
+        let keep_edits = plan.keep_edits.contains(&f.target.key());
         let op = match fs::symlink_metadata(&p) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Op::Add {
                 path: target.clone(),
@@ -154,6 +155,7 @@ pub fn prepare(
                 src: f.source.clone(),
                 hash: f.hash.clone(),
                 size: f.size,
+                keep_edits,
             },
             Err(e) => {
                 return Err(
@@ -171,6 +173,7 @@ pub fn prepare(
                 hash: f.hash.clone(),
                 size: f.size,
                 orig_hash: hash_file(&p).ctx(|| format!("hashing {}", p.display()))?,
+                keep_edits,
             },
         };
         file_ops.push(op);

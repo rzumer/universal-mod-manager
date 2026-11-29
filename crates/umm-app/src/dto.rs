@@ -389,6 +389,8 @@ pub struct ReportDto {
     pub quarantined: Vec<String>,
     pub kept_game_versions: Vec<String>,
     pub dirs_left: Vec<String>,
+    /// Mods' settings files the game edited, kept for the profile.
+    pub saved_settings: Vec<String>,
     pub errors: Vec<String>,
 }
 
@@ -400,6 +402,7 @@ impl From<RevertReport> for ReportDto {
             quarantined: r.quarantined,
             kept_game_versions: r.kept_game_versions,
             dirs_left: r.dirs_left,
+            saved_settings: r.saved_settings,
             errors: r.errors,
         }
     }

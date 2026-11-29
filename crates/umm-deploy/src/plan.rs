@@ -25,6 +25,9 @@ pub struct Plan {
     pub folders: BTreeMap<String, PathBuf>,
     /// Mods' files over protected game files: those left out, and those allowed.
     pub protected: Vec<ProtectedFile>,
+    /// Targets (by [`RelPath::key`]) placed from a profile's copy of a mod's settings file:
+    /// the game's edits to them are saved back into that copy when mods are restored.
+    pub keep_edits: std::collections::BTreeSet<String>,
 }
 
 /// An ini setting UMM sets while mods are deployed. Skipped when the file does not exist (the
@@ -326,5 +329,6 @@ pub fn build_plan(
         lists: Vec::new(),
         folders: BTreeMap::new(),
         protected,
+        keep_edits: Default::default(),
     })
 }

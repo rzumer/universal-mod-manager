@@ -248,11 +248,15 @@ export function configEditor(o) {
       ),
       h("button", { id: "config-save", class: "primary small", disabled: !configDirty(), onclick: saveConfig }, "Save"),
     ),
-    h("p", { class: "muted small path-text" }, f.path, f.guid && ` · ${f.guid}`),
+    h("p", { class: "muted small path-text" }, shownPath(f), f.guid && ` · ${f.guid}`),
     playing && h("div", { class: "ts-banner warn" }, "The game is running: a plugin may write over your changes when it saves its settings or closes."),
     o.raw ? area : configSettings(o),
   );
 }
+
+// A config file's path as shown: a mod's settings file in the game folder without the prefix
+// it is listed under.
+const shownPath = (f) => (f.owner ? f.path.replace(/^@game\//, "") : f.path);
 
 export function configTab(d) {
   const C = S.config;
@@ -278,7 +282,7 @@ export function configTab(d) {
         "div",
         { class: "mod-main" },
         h("div", { class: "mod-name" }, f.name, f.version && h("span", { class: "version" }, f.version)),
-        h("div", { class: "mod-meta" }, h("span", { class: "path-text" }, f.path), f.modifiedUnix ? h("span", {}, `changed ${new Date(f.modifiedUnix * 1000).toLocaleString()}`) : null),
+        h("div", { class: "mod-meta" }, h("span", { class: "path-text" }, shownPath(f)), f.owner && h("span", {}, `game folder, from ${f.owner}`), f.modifiedUnix ? h("span", {}, `changed ${new Date(f.modifiedUnix * 1000).toLocaleString()}`) : null),
       ),
       h("button", { class: "small", onclick: () => openConfig(f.path) }, f.bepinex ? "Edit…" : "Edit as text…"),
     );
@@ -292,7 +296,7 @@ export function configTab(d) {
       h("button", { class: "ghost small", disabled: !list?.files?.length, onclick: () => attempt(() => api.openFolder(list.dir)), title: "Show the profile's runtime folder" }, "Show folder"),
       h("button", { class: "ghost small", onclick: loadConfigs }, "Refresh"),
     ),
-    h("p", { class: "muted small" }, `The mod loader's config files in the profile “${S.profileName}”. Your edits stay: UMM never writes over a config file you changed.`),
+    h("p", { class: "muted small" }, `Mods' config files in the profile “${S.profileName}”. Your edits stay, and so do the game's to mods' settings in its folder.`),
     !list
       ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Loading configs…")
       : list.error

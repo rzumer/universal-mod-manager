@@ -713,6 +713,9 @@ fn print_report(r: &RevertReport) {
     for p in &r.dirs_left {
         println!("  left folder with new files in it: {p}");
     }
+    for p in &r.saved_settings {
+        println!("  kept the game's changes to {p} for this profile");
+    }
 }
 
 fn run(cli: Cli) -> Result<()> {

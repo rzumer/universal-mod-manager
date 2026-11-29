@@ -11,6 +11,7 @@ mod manual;
 mod patching;
 mod placement;
 mod runtime;
+mod settings;
 mod setup;
 mod sources;
 mod steam;
@@ -555,7 +556,8 @@ impl Session {
         Ok(p)
     }
 
-    /// Deletes a profile, its runtime folder (configs the game wrote for that profile) and its
+    /// Deletes a profile, its runtime folder (configs the game wrote for that profile), its
+    /// copies of mods' settings files and its
     /// WeiDU install. Explicit user action only. The Default profile and mods in the store
     /// are kept.
     pub fn delete_profile(&self, id: &str, name: &str) -> Result<()> {
@@ -575,9 +577,10 @@ impl Session {
         self.profile(id, name)?;
         let file = game.profiles_dir().join(format!("{name}.toml"));
         fs::remove_file(&file).ctx(|| format!("removing {}", file.display()))?;
-        let runtime = game.runtime_dir(name);
-        if runtime.exists() {
-            fs::remove_dir_all(&runtime).ctx(|| format!("removing {}", runtime.display()))?;
+        for dir in [game.runtime_dir(name), game.settings_dir(name)] {
+            if dir.exists() {
+                fs::remove_dir_all(&dir).ctx(|| format!("removing {}", dir.display()))?;
+            }
         }
         weidu::forget_profile(&game, name).ctx(|| format!("removing {name}'s WeiDU install"))?;
         drop(_lock);

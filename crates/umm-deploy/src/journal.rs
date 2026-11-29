@@ -37,6 +37,10 @@ pub enum Op {
         src: PathBuf,
         hash: String,
         size: u64,
+        /// A profile's copy of a mod's settings file: the game's edits to it are saved back
+        /// into `src` when mods are restored, rather than set aside.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        keep_edits: bool,
     },
     /// A game file moved to `backup_root/<path>` and replaced by a mod file.
     Replace {
@@ -46,6 +50,10 @@ pub enum Op {
         hash: String,
         size: u64,
         orig_hash: String,
+        /// A profile's copy of a mod's settings file: the game's edits to it are saved back
+        /// into `src` when mods are restored, rather than set aside.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        keep_edits: bool,
     },
     /// A file outside the game folder that UMM writes while mods are deployed (a game's
     /// plugin list): its original copied to `backup` first, if there was one.

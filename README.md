@@ -39,6 +39,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 - **Conflicts**: which mod wins each file, before you launch.
 - **Protected game files**: mods don't replace a game's exe by accident. For a patch that ships a rebuilt one, **Allow…** in the **Files** tab (or `umm allow-replace`) lets that mod replace it; the original comes back when the game closes.
 - **Health checks**, a config editor for mods' settings, and installer buttons on mod sites.
+- **Mods' settings per profile**: an `.ini`, `.cfg` or `.json` a mod puts in the game folder is kept for each profile and shows in the **Configs** tab. Changes the game makes to it while you play are kept for next time.
 - **Updates**: UMM checks for new versions of itself and, on Windows, installs them.
 - **Linux**: Windows games that Steam runs through Proton.
 - **A command-line tool**, `umm`, with the same engine as the app.

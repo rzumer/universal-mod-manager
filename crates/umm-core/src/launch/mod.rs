@@ -180,6 +180,9 @@ impl Session {
             }
             None => None,
         };
+        // Mods' settings files in the game folder: the profile's copies, which keep the
+        // game's edits.
+        self.use_profile_settings(&game, &profile.name, &mut plan)?;
         let shim_bin = injection.as_ref().and_then(|i| i.exe_dir());
 
         if let (Some(launch), Some(app_id)) = (&def.def.launch, def.def.detect.steam_app_id) {

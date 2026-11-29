@@ -23,6 +23,8 @@ pub struct RevertReport {
     pub kept_game_versions: Vec<String>,
     /// Folders UMM created that were not empty, so were left in place.
     pub dirs_left: Vec<String>,
+    /// Mods' settings files the game edited, saved into the profile's copy of them.
+    pub saved_settings: Vec<String>,
     pub errors: Vec<String>,
 }
 
@@ -215,6 +217,7 @@ fn revert_op(
             src,
             hash,
             size,
+            keep_edits,
             ..
         } => {
             let dst = j.target(path);
@@ -226,6 +229,12 @@ fn revert_op(
             if is_placed(&dst, src, hash, *size).ctx(|| format!("checking {}", dst.display()))? {
                 remove_file_force(&dst).ctx(|| format!("removing {}", dst.display()))?;
                 report.removed += 1;
+            } else if *keep_edits {
+                // The profile's settings, edited by the game: kept for next time.
+                save_edits(&dst, src, faults)?;
+                remove_file_force(&dst).ctx(|| format!("removing {}", dst.display()))?;
+                report.removed += 1;
+                report.saved_settings.push(path.to_string());
             } else {
                 quarantine_file(&dst, path, quarantine)?;
                 report.quarantined.push(path.to_string());
@@ -238,6 +247,7 @@ fn revert_op(
             hash,
             size,
             orig_hash,
+            keep_edits,
             ..
         } => {
             let dst = j.target(path);
@@ -259,6 +269,13 @@ fn revert_op(
                     remove_file_force(&dst).ctx(|| format!("removing {}", dst.display()))?;
                     report.removed += 1;
                     faults.tick()?;
+                } else if *keep_edits {
+                    // The profile's settings, edited by the game: kept for next time, and the
+                    // game's own file put back.
+                    save_edits(&dst, src, faults)?;
+                    remove_file_force(&dst).ctx(|| format!("removing {}", dst.display()))?;
+                    report.removed += 1;
+                    report.saved_settings.push(path.to_string());
                 } else if is_original()? {
                     faults.tick()?;
                     remove_file_force(&backup).ctx(|| format!("removing {}", backup.display()))?;
@@ -289,6 +306,15 @@ fn revert_op(
             }
         }
     }
+}
+
+/// Saves a settings file the game edited into the profile's copy it was placed from. Run
+/// again after a crash, it saves the same file again.
+fn save_edits(edited: &Path, copy: &Path, faults: &mut Faults) -> Result<(), DeployError> {
+    if let Some(parent) = copy.parent() {
+        fs::create_dir_all(parent).ctx(|| format!("creating {}", parent.display()))?;
+    }
+    copy_into(edited, copy, faults)
 }
 
 /// Copies `from` over `to` through a temporary sibling, so `to` never holds a partial file.

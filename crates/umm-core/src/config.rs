@@ -1,7 +1,8 @@
 //! Mods' config files, to read and edit from UMM: those the mod loader keeps in a profile's
-//! runtime folder (`BepInEx/config/*.cfg`, MelonLoader's `UserData/`, …). Plugins create
-//! them on the game's first run; UMM's sync leaves files the user edited alone, so edits made
-//! here stay.
+//! runtime folder (`BepInEx/config/*.cfg`, MelonLoader's `UserData/`, …), and the profile's
+//! copies of settings files mods put in the game folder (see [`crate::settings`]), listed
+//! under [`GAME_SETTINGS`]. Plugins create the first kind on the game's first run; UMM's sync
+//! leaves files the user edited alone, so edits made here stay.
 //!
 //! BepInEx's files get a structured view: each setting with its description, type, default
 //! and the values it accepts. Saving one only rewrites the lines of the settings changed.
@@ -16,8 +17,11 @@ use umm_store::fsutil::{write_atomic, IoCtx};
 /// A config file in a profile's runtime folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigFile {
-    /// Relative to the runtime folder, `/`-separated.
+    /// Relative to the runtime folder, `/`-separated; or, for a mod's settings file in the
+    /// game folder, its path there after [`GAME_SETTINGS`].
     pub path: String,
+    /// For a mod's settings file in the game folder: the mod.
+    pub owner: Option<String>,
     /// The plugin that made it (from a BepInEx file's header), else the file's name.
     pub name: String,
     pub version: Option<String>,
@@ -64,6 +68,9 @@ pub struct ConfigChange {
     pub key: String,
     pub value: String,
 }
+
+/// Where a mod's settings file in the game folder is listed, before its path there.
+pub const GAME_SETTINGS: &str = "@game/";
 
 /// The loader's config folders, as the game definition's writable paths name them (not the
 /// catch-all `**/*.cfg` kind, which would list packages' manifests).
@@ -243,11 +250,19 @@ impl Session {
     pub fn config_files(&self, game_id: &str, profile: &str) -> Result<Vec<ConfigFile>> {
         let def = self.def(game_id)?;
         let dir = self.config_dir(game_id, profile);
-        if !dir.is_dir() {
-            return Ok(Vec::new());
-        }
         let globs = config_globs(&def)?;
         let mut out = Vec::new();
+        // Mods' settings files in the game folder: the profile's copy, or the mod's own
+        // until it has one.
+        let game = self.data.game(game_id);
+        let p = umm_store::load_profile(&game, profile)?;
+        for s in self.mod_settings(&def, &game, &p)? {
+            let copy = s.target.to_path(&game.settings_dir(profile));
+            let at = if copy.is_file() { copy } else { s.source };
+            let mut f = describe(&at, &format!("{GAME_SETTINGS}{}", s.target));
+            f.owner = Some(s.owner);
+            out.push(f);
+        }
         for e in walkdir::WalkDir::new(&dir)
             .min_depth(1)
             .into_iter()
@@ -271,9 +286,22 @@ impl Session {
         Ok(out)
     }
 
-    /// A config file's path, checked: inside the runtime folder, and one of its configs.
+    /// A config file's path, checked: inside the runtime folder, and one of its configs; or
+    /// the profile's copy of a mod's settings file (made from the mod's when it has none).
     fn config_path(&self, game_id: &str, profile: &str, path: &str) -> Result<PathBuf> {
         let def = self.def(game_id)?;
+        if let Some(target) = path.strip_prefix(GAME_SETTINGS) {
+            let game = self.data.game(game_id);
+            let p = umm_store::load_profile(&game, profile)?;
+            let setting = self
+                .mod_settings(&def, &game, &p)?
+                .into_iter()
+                .find(|s| s.target.as_str().eq_ignore_ascii_case(target))
+                .ok_or_else(|| {
+                    CoreError::Invalid(format!("{target} is not an enabled mod's settings file"))
+                })?;
+            return self.profile_setting(&game, profile, &setting);
+        }
         let rel = RelPath::parse(path).map_err(|e| CoreError::Invalid(e.to_string()))?;
         if !config_globs(&def)?.is_match(rel.as_str()) || !is_settings(rel.as_str()) {
             return Err(CoreError::Invalid(format!("{path} is not a config file")));
@@ -349,6 +377,7 @@ fn describe(p: &Path, rel: &str) -> ConfigFile {
         .unwrap_or((file_name, None, None));
     ConfigFile {
         path: rel.to_string(),
+        owner: None,
         name,
         version,
         guid,

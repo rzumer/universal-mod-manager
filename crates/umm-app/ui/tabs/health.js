@@ -20,6 +20,7 @@ export function reportView(r) {
     h("p", {}, lines),
     r.keptGameVersions?.length > 0 && h("p", {}, `Kept the game's newer version of: ${r.keptGameVersions.join(", ")}`),
     r.quarantined?.length > 0 && h("p", {}, `Quarantined (changed during play): ${r.quarantined.join(", ")}`),
+    r.savedSettings?.length > 0 && h("p", {}, `Settings kept for this profile: ${r.savedSettings.join(", ")}`),
     r.dirsLeft?.length > 0 && h("p", { class: "muted" }, `Folders left because the game added files: ${r.dirsLeft.join(", ")}`),
   );
 }

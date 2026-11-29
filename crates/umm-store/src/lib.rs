@@ -286,6 +286,12 @@ impl GameDir {
     pub fn runtime_dir(&self, profile: &str) -> PathBuf {
         self.root.join("runtime").join(profile)
     }
+    /// A profile's copies of mods' settings files that go in the game folder (or a folder of
+    /// the game's outside it), by their path there: placed instead of the mods' own, and
+    /// updated with the game's edits when mods are restored.
+    pub fn settings_dir(&self, profile: &str) -> PathBuf {
+        self.root.join("settings").join(profile)
+    }
     /// Files UMM generates itself (e.g. `steam_appid.txt`).
     pub fn generated_dir(&self) -> PathBuf {
         self.root.join("generated")
