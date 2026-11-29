@@ -27,7 +27,7 @@ pub use doctor::{Finding, Level};
 pub use fomod::{FomodGroupView, FomodOptionView, FomodStepView, FomodView};
 pub use games::plugins::{IniPreview, PluginEntry, PluginList};
 pub use launch::{LaunchEvent, LaunchOutcome};
-pub use manual::FolderInfo;
+pub use manual::{FolderInfo, StoreCandidate};
 pub use patching::delta::{is_delta_patch, is_resource_patch};
 pub use patching::godotml::{
     setup_cache as godotml_setup_cache, SetupRunner, SETUP_ARGS as GODOTML_SETUP_ARGS,

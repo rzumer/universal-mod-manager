@@ -118,6 +118,7 @@ macro_rules! umm_handlers {
             crate::patcher::set_weidu_choice,
             crate::fomod::fomod_apply,
             crate::fomod::mod_image,
+            crate::steam::store_games,
             crate::update::check_update,
             crate::update::app_version,
             crate::update::open_release_page,

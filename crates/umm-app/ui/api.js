@@ -126,6 +126,7 @@ export const api = {
   openWebPage: (url) => backend.invoke("open_web_page", { url }),
   takePendingLink: () => backend.invoke("take_pending_link"),
   resolveLink: (url) => backend.invoke("resolve_link", { url }),
+  storeGames: () => backend.invoke("store_games"),
   checkUpdate: () => backend.invoke("check_update"),
   appVersion: () => backend.invoke("app_version"),
   openReleasePage: () => backend.invoke("open_release_page"),

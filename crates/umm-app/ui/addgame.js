@@ -145,6 +145,66 @@ export async function addFromSteam() {
   }
 }
 
+// ----- Add from GOG Galaxy or the Epic Games Launcher: each added like a folder by hand -----
+
+export async function addFromStores() {
+  const list = await attempt(api.storeGames);
+  if (!list) return;
+  if (!list.length) {
+    await modal({
+      title: "No GOG or Epic games found",
+      body: h("p", {}, "UMM found no games installed by GOG Galaxy or the Epic Games Launcher. For other games, add them manually by picking their folder."),
+      actions: [
+        { label: "Close", value: null, class: "ghost" },
+        { label: "Add manually…", value: "manual", class: "primary", focus: true },
+      ],
+    }).then((v) => v === "manual" && addManually());
+    return;
+  }
+  const checks = [];
+  const rows = list.map((g) => {
+    const box = h("input", { type: "checkbox", disabled: !!g.definedAs, "aria-label": `Add ${g.name}` });
+    if (!g.definedAs) checks.push({ box, g });
+    const meta = [g.store, g.engine, g.exe || "no exe found"].join(" · ");
+    return h(
+      "div",
+      { class: `steam-row ${g.definedAs ? "added" : ""}` },
+      h(
+        "label",
+        { class: "steam-pick" },
+        box,
+        h("div", { class: "mod-main" }, h("div", { class: "mod-name" }, g.name), h("div", { class: "mod-meta", title: `${meta}\n${g.path}` }, meta)),
+      ),
+      g.definedAs && h("span", { class: "chip" }, "Added"),
+    );
+  });
+  const choice = await modal({
+    title: "Add games from GOG and Epic",
+    body: [
+      h("p", { class: "muted" }, `${list.length} installed game${list.length === 1 ? "" : "s"}. UMM drafts a game definition for each one you pick, as for a game added by hand; it starts them directly, not through their launcher.`),
+      h("div", { class: "steam-list" }, rows),
+    ],
+    actions: [
+      { label: "Cancel", value: null, class: "ghost" },
+      { label: "Add selected", value: "add", class: "primary" },
+    ],
+  });
+  if (choice !== "add") return;
+  const picks = checks.filter((c) => c.box.checked).map((c) => c.g);
+  if (!picks.length) return toast("No games selected.");
+  const added = [];
+  for (const g of picks) {
+    const r = await attempt(() => api.addManualGame(g.path, g.name, g.exe, null));
+    if (r) added.push(r);
+  }
+  if (!added.length) return;
+  toast(`Added ${added.map((r) => r.message.replace(/^Added /, "")).join(", ")}`, "ok");
+  S.gameId = added[0].id;
+  S.profileName = "Default";
+  await refreshAll();
+  await showNotes(added);
+}
+
 // Kinds of note the user asked never to see again ("bepinex", "unknown-engine", ...). A
 // convenience of this window only, so it lives in the webview's storage, not in UMM's data.
 export const HIDDEN_NOTES = "umm.hiddenNotes";

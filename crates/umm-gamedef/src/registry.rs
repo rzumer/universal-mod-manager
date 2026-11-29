@@ -80,6 +80,44 @@ pub fn read_string(hive: Hive, key: &str, value: &str) -> Option<String> {
     }
 }
 
+/// The names of a key's subkeys; none when the key is missing.
+pub fn subkeys(hive: Hive, key: &str) -> Vec<String> {
+    use windows_sys::Win32::System::Registry::{RegEnumKeyExW, RegOpenKeyExW, KEY_READ};
+    let key = wide(key);
+    let mut handle: HKEY = null_mut();
+    // SAFETY: `key` is NUL-terminated; `handle` receives the opened key, closed below.
+    if unsafe { RegOpenKeyExW(hive.key(), key.as_ptr(), 0, KEY_READ, &mut handle) } != ERROR_SUCCESS
+    {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    // Key names are at most 255 characters.
+    let mut name = [0u16; 256];
+    for i in 0.. {
+        let mut len = name.len() as u32;
+        // SAFETY: `name` holds `len` characters; the optional out-parameters are null.
+        let status = unsafe {
+            RegEnumKeyExW(
+                handle,
+                i,
+                name.as_mut_ptr(),
+                &mut len,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null_mut(),
+            )
+        };
+        if status != ERROR_SUCCESS {
+            break;
+        }
+        out.push(String::from_utf16_lossy(&name[..len as usize]));
+    }
+    // SAFETY: `handle` was opened above.
+    unsafe { RegCloseKey(handle) };
+    out
+}
+
 /// Sets a string value (`""`: the key's default value), creating the key as needed.
 pub fn write_string(hive: Hive, key: &str, value: &str, data: &str) -> io::Result<()> {
     let key = wide(key);

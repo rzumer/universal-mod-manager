@@ -856,6 +856,11 @@ More text.` : "",
     return { profile: name, installed: { installed: [{ fullName: "Bob-Quiet_Footsteps", version: "0.4.0", replaced: null }], missing: [] }, notes: [], files: 3, skipped: [] };
   },
   profile_import_file: () => null,
+  store_games: () => [
+    { store: "GOG", name: "The Witcher 3: Wild Hunt", path: "D:\\GOG Games\\The Witcher 3", exe: "bin/x64/witcher3.exe", engine: "Unknown engine", definedAs: null },
+    { store: "Epic Games", name: "Cyberpunk 2077", path: "C:\\Program Files\\Epic Games\\Cyberpunk2077", exe: "bin/x64/Cyberpunk2077.exe", engine: "Unknown engine", definedAs: null },
+    { store: "GOG", name: "Stardew Valley", path: "D:\\GOG Games\\Stardew Valley", exe: "Stardew Valley.exe", engine: "MonoGame", definedAs: "stardew-valley" },
+  ],
   app_version: () => "0.4.0",
   check_update: () => ({
     current: "0.4.0",

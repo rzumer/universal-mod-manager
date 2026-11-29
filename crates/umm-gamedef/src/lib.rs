@@ -13,6 +13,7 @@ pub mod relpath;
 pub mod schema;
 pub mod setup;
 pub mod steam;
+pub mod stores;
 pub mod vdf;
 
 pub use detect::{detect_install, proton_user, Detected};

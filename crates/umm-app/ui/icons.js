@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { addFromSteam, addManually, hiddenNotes, setHiddenNotes } from "./addgame.js";
+import { addFromSteam, addFromStores, addManually, hiddenNotes, setHiddenNotes } from "./addgame.js";
 import { loadGame, reloadDefinitions } from "./data.js";
 import { $, h, icon } from "./dom.js";
 import { linkSettings } from "./links.js";
@@ -79,8 +79,9 @@ export function renderSidebar() {
         "div",
         { class: "sidebar-empty" },
         h("strong", {}, "No games yet"),
-        h("p", {}, "Pick the games you want to mod from your Steam libraries."),
+        h("p", {}, "Pick the games you want to mod from your Steam, GOG or Epic libraries."),
         h("button", { class: "primary small", onclick: addFromSteam }, "Add from Steam…"),
+        h("button", { class: "small", onclick: addFromStores }, "Add from GOG / Epic…"),
         h(
           "p",
           { class: "fine" },
@@ -98,6 +99,7 @@ export function renderSidebar() {
           "div",
           { class: "add-games" },
           h("button", { class: "ghost small", onclick: addFromSteam }, "+ Add from Steam…"),
+          h("button", { class: "ghost small", onclick: addFromStores }, "+ Add from GOG/Epic…"),
           h("button", { class: "ghost small", onclick: addManually }, "+ Add manually…"),
         )
       : "",

@@ -4343,6 +4343,7 @@ dependencies = [
  "dirs",
  "globset",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror 1.0.69",
  "toml 1.2.3+spec-1.1.0",

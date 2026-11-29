@@ -138,3 +138,55 @@ impl Session {
         Ok(draft)
     }
 }
+
+/// A game GOG Galaxy or the Epic Games Launcher installed, to add from there.
+#[derive(Debug, Clone)]
+pub struct StoreCandidate {
+    pub game: umm_gamedef::stores::StoreGame,
+    pub engine: Engine,
+    /// The exe to start it with (relative to its folder): the store's, else the likely one.
+    pub exe: String,
+    /// Id of the game definition that already has its folder, if any.
+    pub defined_as: Option<String>,
+}
+
+impl Session {
+    /// The games GOG Galaxy and the Epic Games Launcher have installed (Windows only).
+    pub fn store_games(&self) -> Vec<StoreCandidate> {
+        let (defs, _) = self.defs();
+        let key = |p: &Path| {
+            p.to_string_lossy()
+                .replace('\\', "/")
+                .trim_end_matches('/')
+                .to_lowercase()
+        };
+        let known: Vec<(String, String)> = defs
+            .iter()
+            .filter_map(|d| {
+                let (path, _) = self.install_path(d).ok()??;
+                Some((key(&path), d.id.clone()))
+            })
+            .collect();
+        umm_gamedef::stores::installed()
+            .into_iter()
+            .map(|game| {
+                let found = inspect_folder(&game.path);
+                let exe = game
+                    .exe
+                    .clone()
+                    .filter(|e| game.path.join(e).is_file())
+                    .unwrap_or(found.exe);
+                let k = key(&game.path);
+                StoreCandidate {
+                    defined_as: known
+                        .iter()
+                        .find(|(p, _)| *p == k)
+                        .map(|(_, id)| id.clone()),
+                    engine: found.engine,
+                    exe,
+                    game,
+                }
+            })
+            .collect()
+    }
+}

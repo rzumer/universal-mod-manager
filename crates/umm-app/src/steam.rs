@@ -398,3 +398,35 @@ mod tests {
         assert!(!is_steam("github.com"));
     }
 }
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoreGameDto {
+    /// `GOG` or `Epic Games`.
+    pub store: String,
+    pub name: String,
+    pub path: String,
+    pub exe: String,
+    pub engine: String,
+    pub defined_as: Option<String>,
+}
+
+/// Games GOG Galaxy and the Epic Games Launcher have installed; each is added like a game
+/// added by hand, from its folder.
+#[tauri::command]
+pub async fn store_games(state: State<'_, AppState>) -> Res<Vec<StoreGameDto>> {
+    blocking(&state, |s| {
+        Ok(s.store_games()
+            .into_iter()
+            .map(|c| StoreGameDto {
+                store: c.game.store.label().to_string(),
+                name: c.game.name,
+                path: c.game.path.display().to_string(),
+                exe: c.exe,
+                engine: c.engine.label().to_string(),
+                defined_as: c.defined_as,
+            })
+            .collect())
+    })
+    .await
+}

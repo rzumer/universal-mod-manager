@@ -285,6 +285,9 @@ struct Cli {
 enum Cmd {
     /// List game definitions and whether each game was found
     Games,
+    /// List games installed by GOG Galaxy and the Epic Games Launcher (add one with
+    /// `umm game add <folder>`)
+    Stores,
     /// Check for a newer version of UMM; with --download, download its installer (checked
     /// against the release's checksum) and say where it is
     SelfUpdate {
@@ -691,6 +694,25 @@ fn run(cli: Cli) -> Result<()> {
         );
     }
     match cli.cmd {
+        Cmd::Stores => {
+            let games = s.store_games();
+            if games.is_empty() {
+                println!("no games installed by GOG Galaxy or the Epic Games Launcher");
+            }
+            for c in games {
+                let added = c
+                    .defined_as
+                    .map(|id| format!(" [added as {id}]"))
+                    .unwrap_or_default();
+                println!(
+                    "{} ({}, {}): {}{added}",
+                    c.game.name,
+                    c.game.store.label(),
+                    c.engine.label(),
+                    c.game.path.display()
+                );
+            }
+        }
         Cmd::SelfUpdate { download } => {
             let current = umm_core::update::CURRENT_VERSION;
             let Some(r) = s.check_update()? else {
