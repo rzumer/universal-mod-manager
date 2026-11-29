@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use umm_core::{
-    Finding, GameStatus, LaunchEvent, Level, LoaderChoice, LoaderSetup, ModMeta, Plan,
+    Finding, Fix, GameStatus, LaunchEvent, Level, LoaderChoice, LoaderSetup, ModMeta, Plan,
     RevertReport, SyncReport,
 };
 
@@ -508,6 +508,17 @@ impl SessionEvent {
 pub struct FindingDto {
     pub level: &'static str,
     pub message: String,
+    /// What fixes it, for the button the Health tab shows.
+    pub fix: Option<FixDto>,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum FixDto {
+    Revert,
+    SetGameFolder,
+    OpenFolder { path: String },
+    ImportLoader { id: String },
 }
 
 impl From<Finding> for FindingDto {
@@ -520,6 +531,14 @@ impl From<Finding> for FindingDto {
                 Level::Error => "error",
             },
             message: f.message,
+            fix: f.fix.map(|fix| match fix {
+                Fix::Revert => FixDto::Revert,
+                Fix::SetGameFolder => FixDto::SetGameFolder,
+                Fix::OpenFolder(p) => FixDto::OpenFolder {
+                    path: p.display().to_string(),
+                },
+                Fix::ImportLoader(id) => FixDto::ImportLoader { id },
+            }),
         }
     }
 }

@@ -360,7 +360,7 @@ fn health_checks_a_profiles_workshop_items_against_steam() {
         .collect();
     assert_eq!(
         warnings,
-        ["profile `Default` lists Workshop item 9, which is not subscribed to in Steam"]
+        ["Profile `Default`: Workshop item 9 not subscribed in Steam"]
     );
 }
 

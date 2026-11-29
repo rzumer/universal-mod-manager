@@ -105,7 +105,7 @@ fn interpose_ue4ss_and_their_mods_go_where_each_reads_them() {
     assert!(
         findings
             .iter()
-            .any(|f| f.level == Level::Warn && f.message.contains("both UE4SS and Interpose")),
+            .any(|f| f.level == Level::Warn && f.message.contains("UE4SS and Interpose both on")),
         "{findings:?}"
     );
 

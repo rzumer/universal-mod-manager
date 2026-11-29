@@ -646,16 +646,19 @@ More text.` : "",
     return { restored: 1, removed: 4, quarantined: [], keptGameVersions: [], dirsLeft: [], errors: [] };
   },
   doctor: async ({ game, verify }) => {
+    const data = `C:\\Users\\you\\AppData\\Roaming\\umm\\games\\${game}`;
+    if (!games[game].install) return [{ level: "warn", message: "Game folder not found", fix: { kind: "setGameFolder" } }];
     // Reading every mod file takes a moment.
     if (verify) await new Promise((r) => setTimeout(r, 1200));
-    return games[game].install
-      ? [
-          { level: "ok", message: `installed at ${games[game].install} (found via steam)` },
-          { level: "ok", message: "no deployment in progress" },
-          { level: "info", message: "2 quarantined file(s) (files changed while deployed); review or delete them" },
-          { level: "ok", message: `${mods[game].length} of ${mods[game].length} installed mod(s) ${verify ? "match their recorded hashes" : "have their files at their recorded sizes"}` },
-        ]
-      : [{ level: "warn", message: "game not found; mods and profiles are kept. Set the folder with Change…" }];
+    const n = mods[game].length;
+    return [
+      { level: "ok", message: `Installed at ${games[game].install} (via steam)` },
+      games[game].deployed
+        ? { level: "warn", message: "Mods deployed (profile `Default`)", fix: { kind: "revert" } }
+        : { level: "ok", message: "Nothing deployed" },
+      { level: "info", message: `2 files quarantined (changed while deployed): ${data}\\quarantine`, fix: { kind: "openFolder", path: `${data}\\quarantine` } },
+      { level: "ok", message: `${n}/${n} mods intact (${verify ? "contents" : "sizes"} checked)` },
+    ];
   },
   delete_game_data: ({ game }) => {
     delete games[game];

@@ -1235,6 +1235,20 @@ fn run(cli: Cli) -> Result<()> {
                     Level::Error => "ERROR",
                 };
                 println!("{tag} {}", f.message);
+                let hint = match f.fix {
+                    Some(umm_core::Fix::Revert) => format!("run `umm revert {game}`"),
+                    Some(umm_core::Fix::SetGameFolder) => {
+                        format!("set it with `umm game set-path {game} <folder>`")
+                    }
+                    Some(umm_core::Fix::ImportLoader(id)) => {
+                        format!("import it with `umm import {game} <file or folder> --id {id}`")
+                    }
+                    // The folder is in the message.
+                    Some(umm_core::Fix::OpenFolder(_)) | None => String::new(),
+                };
+                if !hint.is_empty() {
+                    println!("      {hint}");
+                }
                 worst = worst.max(f.level);
             }
             if worst == Level::Error {

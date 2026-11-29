@@ -1,8 +1,10 @@
+import { changeInstall, revertNow } from "../actions.js";
 import { stopWaiting } from "../addgame.js";
-import { loadHealth } from "../data.js";
+import { api } from "../api.js";
+import { loadHealth, refreshAll } from "../data.js";
 import { $, h } from "../dom.js";
 import { phaseLabel } from "../panel.js";
-import { S } from "../state.js";
+import { S, attempt } from "../state.js";
 
 // ----- Health tab: the current or last session, then the doctor checks -----
 
@@ -16,7 +18,7 @@ export function reportView(r) {
     { class: "report" },
     h("p", {}, lines),
     r.keptGameVersions?.length > 0 && h("p", {}, `Kept the game's newer version of: ${r.keptGameVersions.join(", ")}`),
-    r.quarantined?.length > 0 && h("p", {}, `Set aside (changed during play): ${r.quarantined.join(", ")}`),
+    r.quarantined?.length > 0 && h("p", {}, `Quarantined (changed during play): ${r.quarantined.join(", ")}`),
     r.dirsLeft?.length > 0 && h("p", { class: "muted" }, `Folders left because the game added files: ${r.dirsLeft.join(", ")}`),
   );
 }
@@ -50,11 +52,40 @@ export function activityView() {
   return [h("h3", {}, "Activity"), h("ol", { class: "log" }, s.log.map((l) => h("li", { class: l.kind }, h("time", {}, l.time), l.text)))];
 }
 
+/// Imports the loader mod the game definition expects, under the id it expects.
+async function importLoader(id) {
+  const path = await attempt(() => api.pickPath("archive"));
+  if (!path) return;
+  await attempt(() => api.importMod(S.gameId, path, S.profileName, id), `Imported ${id}`);
+  await refreshAll();
+}
+
+// The button that fixes a finding, when one does.
+function fixButton(fix) {
+  const playing = S.session.phase !== "idle" && S.session.game === S.gameId;
+  switch (fix?.kind) {
+    case "revert":
+      return h("button", { class: "small", onclick: revertNow, disabled: playing, title: playing ? "The game is running: UMM restores the folder when it exits." : null }, "Restore now");
+    case "setGameFolder":
+      return h("button", { class: "small", onclick: changeInstall }, "Set folder…");
+    case "openFolder":
+      return h("button", { class: "small ghost", onclick: () => attempt(() => api.openFolder(fix.path)) }, "Open folder");
+    case "importLoader":
+      return h("button", { class: "small", onclick: () => importLoader(fix.id) }, "Import…");
+    default:
+      return null;
+  }
+}
+
 export function healthTab() {
   const findings =
     S.health === "loading" || S.health === null
       ? h("div", { class: "loading" }, h("span", { class: "spinner" }), S.healthVerifying ? "Reading every installed mod's files…" : "Checking…")
-      : h("ul", { class: "findings" }, S.health.map((f) => h("li", { class: f.level }, h("span", { class: "badge" }, f.level), f.message)));
+      : h(
+          "ul",
+          { class: "findings" },
+          S.health.map((f) => h("li", { class: f.level }, h("span", { class: "badge" }, f.level), h("span", { class: "finding-text" }, f.message), fixButton(f.fix))),
+        );
   const busy = S.health === "loading";
   return h(
     "section",

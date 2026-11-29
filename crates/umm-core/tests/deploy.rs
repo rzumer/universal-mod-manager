@@ -380,9 +380,8 @@ fn uninstalling_the_game_never_touches_mods() {
 
     let findings = fx.session.doctor(GAME, umm_core::Verify::Sizes).unwrap();
     assert!(
-        findings
-            .iter()
-            .any(|f| f.message.contains("may be uninstalled")),
+        findings.iter().any(|f| f.message.contains("uninstalled?")
+            && f.fix == Some(umm_core::Fix::SetGameFolder)),
         "{findings:?}"
     );
 
@@ -397,6 +396,14 @@ fn uninstalling_the_game_never_touches_mods() {
 fn doctor_is_clean_after_a_round_trip() {
     let fx = setup();
     fx.deploy(&mut Faults::none()).unwrap();
+    // While deployed, it says so, and that restoring the folder fixes it.
+    let findings = fx.session.doctor(GAME, umm_core::Verify::Sizes).unwrap();
+    assert!(
+        findings.iter().any(|f| f.level == umm_core::Level::Warn
+            && f.message.contains("Mods deployed")
+            && f.fix == Some(umm_core::Fix::Revert)),
+        "{findings:?}"
+    );
     fx.revert(&mut Faults::none()).unwrap();
     let findings = fx.session.doctor(GAME, umm_core::Verify::Contents).unwrap();
     let bad: Vec<_> = findings

@@ -23,7 +23,7 @@ use sources::ts;
 pub use sources::workshop;
 
 pub use config::{ConfigChange, ConfigEntry, ConfigFile, ConfigSection, ConfigView};
-pub use doctor::{Finding, Level};
+pub use doctor::{Finding, Fix, Level};
 pub use fomod::{FomodGroupView, FomodOptionView, FomodStepView, FomodView};
 pub use games::plugins::{IniPreview, PluginEntry, PluginList};
 pub use launch::{LaunchEvent, LaunchOutcome};
