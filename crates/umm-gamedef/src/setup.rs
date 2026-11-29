@@ -109,6 +109,14 @@ impl GameDef {
         match &self.loader {
             None => Some(LoaderSetup::Generic),
             Some(l) if l.from_thunderstore() => Some(LoaderSetup::Thunderstore),
+            // The loader the game comes with: its generic setup.
+            Some(l)
+                if kind_of(self)
+                    .and_then(|k| k.own_loader())
+                    .is_some_and(|own| own.kind == l.kind) =>
+            {
+                Some(LoaderSetup::Generic)
+            }
             Some(l) if l.kind == BEPINEX_KIND && l.inject == Inject::Doorstop => {
                 Some(LoaderSetup::Bepinex)
             }
@@ -165,7 +173,7 @@ impl GameDef {
             .retain(|p| !LOADERS.iter().any(|l| l.config() == Some(p.as_str())));
         let (loader, rules, config) = match setup {
             LoaderSetup::Generic => (
-                None,
+                kind_of(self).and_then(|k| k.own_loader()),
                 // The game's own, when UMM knows it; else every file keeps its path.
                 kind_of(self).map_or_else(|| vec![rule("**", "")], |k| k.own_rules(self)),
                 None,

@@ -1,7 +1,7 @@
 use super::*;
 use crate::loaders::{
     godotml_built_in, place_by_exe, BepisLoaderStart, Doorstop, GodotMLStart, MelonLoaderStart,
-    ShimloaderStart,
+    ShimloaderStart, SmapiStart,
 };
 use umm_deploy::PlannedFile;
 use umm_gamedef::loaders::{
@@ -621,4 +621,48 @@ fn under_proton_every_game_starts_through_steam_with_wines_paths() {
     );
     assert!(matches!(spec.tracking, Tracking::Names { .. }));
     assert_eq!(proton_override(&ds), Some("winhttp"));
+}
+
+#[test]
+fn smapi_starts_the_game_from_its_own_exe() {
+    let d = def("[launch]
+exe = \"Stardew Valley.exe\"
+steam_relaunch = \"via_steam\"
+         [loader]
+kind = \"smapi\"
+inject = \"args\"
+");
+    let smapi = SmapiStart {
+        exe: RelPath::parse("StardewModdingAPI.exe").unwrap(),
+    };
+    let spec = build_spec(
+        &d,
+        Path::new("/game"),
+        Path::new("/rt"),
+        &Profile::new("Default"),
+        Some(&smapi as &dyn Started),
+        Some(PathBuf::from("steam.exe")),
+    )
+    .unwrap();
+    // Not through Steam, which would start the game's own exe.
+    assert_eq!(
+        spec.program,
+        Path::new("/game").join("StardewModdingAPI.exe")
+    );
+    assert_eq!(
+        spec.args,
+        [
+            "--mods-path",
+            native_path(&Path::new("/rt").join("Mods")).as_str()
+        ]
+    );
+    match spec.tracking {
+        Tracking::Names { names, .. } => {
+            assert!(
+                names.iter().any(|n| n == "StardewModdingAPI.exe"),
+                "{names:?}"
+            )
+        }
+        other => panic!("{other:?}"),
+    }
 }

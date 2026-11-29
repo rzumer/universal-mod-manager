@@ -28,6 +28,7 @@ pub use loaders::northstar::*;
 pub use loaders::return_of_modding::*;
 pub use loaders::rivet::*;
 pub use loaders::shimloader::*;
+pub use loaders::smapi::*;
 pub use loaders::unity_mod_manager::*;
 pub use loaders::{loader_kind, loader_name, min_loader_version, thunderstore_inject, LoaderKind};
 pub use relpath::{RelPath, RelPathError};

@@ -280,6 +280,13 @@ impl Session {
         }
         if proton {
             let mut notes = Vec::new();
+            if let Some(exe) = injection.as_ref().and_then(|i| i.program()) {
+                notes.push(format!(
+                    "Steam starts the game itself under Proton, so the mod loader loads only with \
+                     this in the game's launch options in Steam: \"{}\" %command%",
+                    wine_path(&exe.to_path(&journal.game_root))
+                ));
+            }
             if let Some(loader) = extender_loader(&def_launch, &journal.game_root) {
                 notes.push(format!(
                     "{} cannot be started through Steam, so the game starts without its script \
@@ -305,6 +312,16 @@ impl Session {
                 ));
             }
             on_event(LaunchEvent::Proton { notes });
+        } else if injection.as_ref().is_some_and(|i| i.program().is_some()) {
+            // The loader's exe starts the game directly; a Steam game needs Steam running for
+            // that, else it restarts itself through Steam without the loader.
+            if def_launch
+                .launch
+                .as_ref()
+                .is_some_and(|l| l.steam_relaunch != SteamRelaunch::None)
+            {
+                ensure_steam(find_steam());
+            }
         } else if let Some(loader) = extender_loader(&def_launch, &journal.game_root) {
             // A Steam game started outside Steam restarts itself through Steam (without the
             // extender) when Steam is not running: start Steam first.

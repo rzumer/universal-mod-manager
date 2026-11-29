@@ -792,6 +792,13 @@ fn every_game_drafts_into_a_definition_that_is_still_that_game() {
             ),
         ),
         ("kenshi", game("kenshi", &["kenshi_x64.exe"])),
+        (
+            "stardew",
+            game(
+                "sdv",
+                &["Stardew Valley.exe", "Stardew Valley.dll", "Content/x.xnb"],
+            ),
+        ),
     ];
     for (key, root) in &folders {
         let found = inspect_folder(root);

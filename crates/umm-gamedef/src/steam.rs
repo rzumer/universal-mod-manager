@@ -602,7 +602,7 @@ fn build(
         name: origin.name,
         detect,
         launch,
-        loader: None,
+        loader: shape.loader,
         nexus: None,
         gamebanana: None,
         plugins: shape.plugins,

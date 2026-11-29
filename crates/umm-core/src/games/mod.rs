@@ -15,6 +15,7 @@ pub mod pak;
 pub mod paradox;
 pub mod plugins;
 pub mod rimworld;
+pub mod stardew;
 pub mod terraria;
 pub mod tmodloader;
 pub mod unreal;
@@ -119,6 +120,7 @@ games![
     bethesda::Bethesda,
     rimworld::RimWorld,
     kenshi::Kenshi,
+    stardew::Stardew,
 ];
 
 /// Makes these the games `umm-gamedef` knows when it recognises and drafts games.

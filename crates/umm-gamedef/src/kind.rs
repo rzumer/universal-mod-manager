@@ -6,7 +6,7 @@
 
 use crate::steam::{Inspection, Note};
 use crate::{
-    Bannerlord, GameDef, IniSetting, InstallRule, Larian, LoaderSetup, Paradox, Plugins,
+    Bannerlord, GameDef, IniSetting, InstallRule, Larian, Loader, LoaderSetup, Paradox, Plugins,
     BUILT_IN_MODS,
 };
 use std::fs;
@@ -45,6 +45,9 @@ pub struct Shape {
     pub args: Vec<String>,
     /// Started directly, past its own launcher, rather than by Steam (Steam running).
     pub direct: bool,
+    /// The mod loader its mods are made for, without one from Thunderstore (Stardew Valley's
+    /// SMAPI): see [`GameKind::own_loader`].
+    pub loader: Option<Loader>,
 }
 
 /// A game UMM knows. Every method but [`key`], [`recognise`], [`shape`] and [`applies`] has
@@ -78,6 +81,12 @@ pub trait GameKind: Sync {
     /// Its install rules without a mod loader, for a definition it applies to.
     fn own_rules(&self, _def: &GameDef) -> Vec<InstallRule> {
         vec![rule("**", "")]
+    }
+
+    /// The mod loader its generic setup uses, when its mods are all made for one that does
+    /// not come from Thunderstore (Stardew Valley's SMAPI, imported as a mod). `None`: none.
+    fn own_loader(&self) -> Option<Loader> {
+        None
     }
 }
 

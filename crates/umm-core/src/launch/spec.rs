@@ -62,6 +62,20 @@ pub(crate) fn build_spec_on(
     }
     game_args.extend(profile.launch_args.iter().cloned());
 
+    // A loader with an exe of its own (SMAPI) starts the game with it loaded, in place of the
+    // game's exe. Steam cannot start it, so not under Proton.
+    if let Some(exe) = injection.and_then(|i| i.program()).filter(|_| !proton) {
+        let mut names = def.process_names();
+        names.extend(exe.file_name().map(str::to_string));
+        return Ok(LaunchSpec {
+            program: exe.to_path(game_root),
+            args: game_args,
+            env: Vec::new(),
+            cwd: Some(game_root.to_path_buf()),
+            tracking: Tracking::names(names),
+        });
+    }
+
     // A script extender's loader starts the game itself, with the extender loaded; a Steam
     // game started so still talks to the Steam client (overlay, playtime, achievements).
     // The loader exits once the game is up: the game is followed by its process names.

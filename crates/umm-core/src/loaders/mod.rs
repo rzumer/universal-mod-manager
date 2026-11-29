@@ -16,6 +16,7 @@ mod northstar;
 mod return_of_modding;
 mod rivet;
 mod shimloader;
+mod smapi;
 mod unity_mod_manager;
 
 // What the launch tests start the game with.
@@ -29,6 +30,8 @@ pub(crate) use godotml::{godotml_built_in, GodotMLStart};
 pub(crate) use melonloader::MelonLoaderStart;
 #[cfg(test)]
 pub(crate) use shimloader::ShimloaderStart;
+#[cfg(test)]
+pub(crate) use smapi::SmapiStart;
 
 use crate::{CoreError, Result, Session};
 use std::path::{Path, PathBuf};
@@ -74,6 +77,12 @@ pub(crate) trait Started {
     /// The system DLL its proxy stands in for, which Wine loads instead of its own only when
     /// told to.
     fn proton_dll(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// The loader's own exe in the game folder, started in place of the game's (it starts
+    /// the game itself, with the loader in it): SMAPI's.
+    fn program(&self) -> Option<RelPath> {
         None
     }
 
@@ -139,6 +148,7 @@ static LOADERS: &[&dyn LoaderIntegration] = &[
     &umm_gamedef::loaders::mio::Mio,
     &umm_gamedef::loaders::rivet::Rivet,
     &umm_gamedef::loaders::bepisloader::BepisLoader,
+    &umm_gamedef::loaders::smapi::Smapi,
 ];
 
 /// What UMM does with a loader `umm-gamedef` knows.

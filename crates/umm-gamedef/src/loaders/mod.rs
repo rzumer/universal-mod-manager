@@ -15,6 +15,7 @@ pub mod northstar;
 pub mod return_of_modding;
 pub mod rivet;
 pub mod shimloader;
+pub mod smapi;
 pub mod unity_mod_manager;
 
 use crate::{Inject, InstallRule};
@@ -82,6 +83,7 @@ pub static LOADERS: &[&dyn LoaderKind] = &[
     &mio::Mio,
     &rivet::Rivet,
     &bepisloader::BepisLoader,
+    &smapi::Smapi,
 ];
 
 /// The loader a kind is, if UMM knows it.
