@@ -1,4 +1,14 @@
 use super::*;
+use crate::loaders::{
+    godotml_built_in, place_by_exe, BepisLoaderStart, Doorstop, GodotMLStart, MelonLoaderStart,
+    ShimloaderStart,
+};
+use umm_deploy::PlannedFile;
+use umm_gamedef::loaders::{
+    gdweave::GDWeave, lovely::Lovely, mio::Mio, northstar::Northstar,
+    return_of_modding::ReturnOfModding, rivet::Rivet,
+};
+use umm_gamedef::{DoorstopTarget, BEPISLOADER_RENDERER_PRELOADERS, ROM_PROXIES};
 
 fn def(extra: &str) -> GameDef {
     let text = format!("schema = 1\nname = \"G\"\n[detect]\nsteam_app_id = 480\n{extra}");
@@ -11,13 +21,13 @@ fn owned_launch_with_doorstop_args() {
          [loader]\nkind = \"bepinex\"\ninject = \"doorstop\"\n");
     let mut p = Profile::new("Default");
     p.launch_args = vec!["-skipintro".into()];
-    let ds = |build, major| Some(Injection::Doorstop(Doorstop { build, major }));
+    let ds = |build, major| Doorstop { build, major };
     let spec = build_spec(
         &d,
         Path::new("/game"),
         Path::new("/rt"),
         &p,
-        ds(DoorstopTarget::V5, 4),
+        Some(&ds(DoorstopTarget::V5, 4) as &dyn Started),
         None,
     )
     .unwrap();
@@ -48,7 +58,7 @@ fn owned_launch_with_doorstop_args() {
         Path::new("/game"),
         Path::new("/rt"),
         &p,
-        ds(DoorstopTarget::V5, 3),
+        Some(&ds(DoorstopTarget::V5, 3) as &dyn Started),
         None,
     )
     .unwrap();
@@ -61,7 +71,7 @@ fn owned_launch_with_doorstop_args() {
         Path::new("/game"),
         Path::new("/rt"),
         &p,
-        ds(DoorstopTarget::V6Il2cpp, 4),
+        Some(&ds(DoorstopTarget::V6Il2cpp, 4) as &dyn Started),
         None,
     )
     .unwrap();
@@ -92,7 +102,7 @@ fn owned_launch_with_doorstop_args() {
         Path::new("/game"),
         Path::new("/rt"),
         &p,
-        ds(DoorstopTarget::V6Mono, 4),
+        Some(&ds(DoorstopTarget::V6Mono, 4) as &dyn Started),
         None,
     )
     .unwrap();
@@ -107,7 +117,7 @@ fn owned_launch_with_doorstop_args() {
         Path::new("/game"),
         Path::new("/rt"),
         &p,
-        ds(DoorstopTarget::UnityModManager, 4),
+        Some(&ds(DoorstopTarget::UnityModManager, 4) as &dyn Started),
         None,
     )
     .unwrap();
@@ -125,7 +135,9 @@ fn shimloader_gets_its_folders_as_arguments() {
         Path::new("/game"),
         Path::new("/rt"),
         &Profile::new("Default"),
-        Some(Injection::Shimloader),
+        Some(&ShimloaderStart {
+            bin: RelPath::parse("Pal/Binaries/Win64").unwrap(),
+        } as &dyn Started),
         None,
     )
     .unwrap();
@@ -161,7 +173,7 @@ fn lovely_gets_its_mod_folder() {
         Path::new("/game"),
         Path::new("/rt"),
         &Profile::new("Default"),
-        Some(Injection::Lovely),
+        Some(&Lovely as &dyn Started),
         None,
     )
     .unwrap();
@@ -185,7 +197,7 @@ fn bepisloader_gets_each_process_bepinex() {
             Path::new("/game"),
             Path::new("/rt"),
             &Profile::new("Default"),
-            Some(Injection::BepisLoader { renderer }),
+            Some(&BepisLoaderStart { renderer } as &dyn Started),
             None,
         )
         .unwrap()
@@ -232,7 +244,7 @@ fn rivet_gets_its_loader_mods_and_log() {
         Path::new("/game"),
         Path::new("/rt"),
         &Profile::new("Default"),
-        Some(Injection::Rivet),
+        Some(&Rivet as &dyn Started),
         None,
     )
     .unwrap();
@@ -268,7 +280,7 @@ fn mio_gets_its_mod_and_settings_folders() {
         Path::new("/game"),
         Path::new("/rt"),
         &Profile::new("Default"),
-        Some(Injection::Mio),
+        Some(&Mio as &dyn Started),
         None,
     )
     .unwrap();
@@ -294,7 +306,7 @@ fn northstar_gets_its_profile_folder() {
             Path::new("/game"),
             Path::new(rt),
             &Profile::new("Default"),
-            Some(Injection::Northstar),
+            Some(&Northstar as &dyn Started),
             None,
         )
     };
@@ -322,7 +334,7 @@ fn return_of_modding_gets_its_root_folder_and_its_proxy_goes_by_the_exe() {
         Path::new("/game"),
         Path::new("/rt"),
         &Profile::new("Default"),
-        Some(Injection::ReturnOfModding),
+        Some(&ReturnOfModding as &dyn Started),
         None,
     )
     .unwrap();
@@ -342,10 +354,10 @@ fn return_of_modding_gets_its_root_folder_and_its_proxy_goes_by_the_exe() {
         writable: false,
     };
     let mut files = vec![file("d3d12.dll"), file("Content/x.txt")];
-    place_rom_proxy(&d, &mut files).unwrap();
+    assert!(place_by_exe(&d, &mut files, ROM_PROXIES));
     assert_eq!(files[0].target.as_str(), "Ship/d3d12.dll");
     assert_eq!(files[1].target.as_str(), "Content/x.txt");
-    assert!(place_rom_proxy(&d, &mut [file("Content/x.txt")]).is_err());
+    assert!(!place_by_exe(&d, &mut [file("Content/x.txt")], ROM_PROXIES));
 }
 
 #[test]
@@ -358,7 +370,7 @@ fn godotml_gets_its_mod_folder() {
         Path::new("/game"),
         Path::new("/rt"),
         &Profile::new("Default"),
-        Some(Injection::GodotML),
+        Some(&GodotMLStart { in_game: false } as &dyn Started),
         None,
     )
     .unwrap();
@@ -405,7 +417,7 @@ fn gdweave_gets_its_folder() {
         Path::new("/game"),
         Path::new("/rt"),
         &Profile::new("Default"),
-        Some(Injection::GDWeave),
+        Some(&GDWeave as &dyn Started),
         None,
     )
     .unwrap();
@@ -429,7 +441,7 @@ fn melonloader_gets_its_base_folder() {
             Path::new("/game"),
             Path::new("/rt"),
             &Profile::new("Default"),
-            Some(Injection::MelonLoader { regenerate }),
+            Some(&MelonLoaderStart { regenerate } as &dyn Started),
             None,
         )
         .unwrap()
@@ -577,16 +589,16 @@ fn under_proton_every_game_starts_through_steam_with_wines_paths() {
         program: "flatpak".into(),
         args: vec!["run".into(), "com.valvesoftware.Steam".into()],
     };
-    let ds = Some(Injection::Doorstop(Doorstop {
+    let ds = Doorstop {
         build: DoorstopTarget::V5,
         major: 4,
-    }));
+    };
     let spec = build_spec_on(
         &d,
         root,
         Path::new("/rt"),
         &Profile::new("Default"),
-        ds,
+        Some(&ds as &dyn Started),
         Some(flatpak),
         true,
     )
@@ -608,5 +620,5 @@ fn under_proton_every_game_starts_through_steam_with_wines_paths() {
         ]
     );
     assert!(matches!(spec.tracking, Tracking::Names { .. }));
-    assert_eq!(ds.as_ref().and_then(proton_override), Some("winhttp"));
+    assert_eq!(proton_override(&ds), Some("winhttp"));
 }

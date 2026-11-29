@@ -5,7 +5,7 @@ use super::*;
 
 /// A path as the game's loader expects it: backslashes only on Windows, so a data folder
 /// given with `/` does not produce a mixed-separator argument.
-pub(super) fn native_path(p: &Path) -> String {
+pub(crate) fn native_path(p: &Path) -> String {
     let s = p.display().to_string();
     if cfg!(windows) {
         s.replace('/', "\\")
@@ -21,7 +21,7 @@ pub(crate) fn build_spec(
     game_root: &Path,
     runtime_dir: &Path,
     profile: &Profile,
-    injection: Option<Injection>,
+    injection: Option<&dyn Started>,
     steam_exe: Option<PathBuf>,
 ) -> Result<LaunchSpec> {
     build_spec_on(
@@ -43,7 +43,7 @@ pub(crate) fn build_spec_on(
     game_root: &Path,
     runtime_dir: &Path,
     profile: &Profile,
-    injection: Option<Injection>,
+    injection: Option<&dyn Started>,
     steam: Option<SteamCmd>,
     proton: bool,
 ) -> Result<LaunchSpec> {
@@ -52,133 +52,13 @@ pub(crate) fn build_spec_on(
         .as_ref()
         .ok_or_else(|| CoreError::NoLaunch(def.id.clone()))?;
     let exe_rel = RelPath::parse(&launch.exe).map_err(|e| CoreError::Invalid(e.to_string()))?;
-    let native_path = |p: &Path| {
-        if proton {
-            wine_path(p)
-        } else {
-            native_path(p)
-        }
-    };
 
     let mut game_args = launch.args.clone();
-    let in_runtime = |rel: &str| {
-        native_path(
-            &RelPath::parse(rel)
-                .expect("valid path")
-                .to_path(runtime_dir),
-        )
-    };
-    if injection == Some(Injection::Shimloader) {
-        for (flag, rel) in SHIMLOADER_DIRS {
-            game_args.extend([flag.to_string(), in_runtime(rel)]);
-        }
-    }
-    if injection == Some(Injection::Lovely) {
-        game_args.extend([LOVELY_MOD_DIR_FLAG.to_string(), in_runtime(LOVELY_DIR)]);
-    }
-    if let Some(Injection::BepisLoader { renderer }) = injection {
-        game_args.extend([
-            BEPISLOADER_ENABLE_FLAG.to_string(),
-            BEPISLOADER_TARGET_FLAG.to_string(),
-            in_runtime("BepInEx"),
-        ]);
-        // The renderer, a Unity process the game starts, gets Doorstop's arguments.
-        if let Some(preloader) = renderer {
-            game_args.extend([
-                DOORSTOP_ENABLED_FLAG.to_string(),
-                "true".to_string(),
-                DOORSTOP_TARGET_FLAG.to_string(),
-                in_runtime(preloader),
-            ]);
-        }
-    }
-    if injection == Some(Injection::Rivet) {
-        let [enable, target, directory, log] = RIVET_FLAGS;
-        game_args.extend([
-            enable.to_string(),
-            "true".to_string(),
-            target.to_string(),
-            in_runtime(RIVET_LOADER),
-            directory.to_string(),
-            in_runtime(RIVET_MODS_DIR),
-            // Its log in the runtime folder, not left in the game folder.
-            log.to_string(),
-            in_runtime(RIVET_LOG),
-        ]);
-    }
-    if injection == Some(Injection::Mio) {
-        game_args.extend([
-            MIO_MODS_FLAG.to_string(),
-            in_runtime(MIO_MODS_DIR),
-            MIO_CONFIG_FLAG.to_string(),
-            in_runtime(MIO_CONFIG_DIR),
-        ]);
-    }
-    if injection == Some(Injection::Northstar) {
-        // Northstar reads its profile up to the first space, unless quoted in a way Windows
-        // argument quoting does not produce.
-        let dir = in_runtime(NORTHSTAR_DIR);
-        if dir.contains([' ', '"']) {
-            return Err(CoreError::Invalid(format!(
-                "Northstar cannot use a profile folder whose path has a space in it ({dir}); move UMM's data folder"
-            )));
-        }
-        game_args.extend([
-            NORTHSTAR_FLAG.to_string(),
-            format!("{NORTHSTAR_PROFILE_FLAG}{dir}"),
-        ]);
-    }
-    if injection == Some(Injection::ReturnOfModding) {
-        // The loader adds `ReturnOfModding/` to the folder it is given.
-        game_args.extend([ROM_ROOT_FLAG.to_string(), native_path(runtime_dir)]);
-    }
-    if injection == Some(Injection::GodotML) {
-        game_args.extend([
-            GODOTML_ENABLE_FLAG.to_string(),
-            GODOTML_MODS_FLAG.to_string(),
-            in_runtime(GODOTML_MODS_DIR),
-        ]);
-    }
-    if injection == Some(Injection::GDWeave) {
-        // GDWeave keeps only what comes before a second `=`.
-        let dir = in_runtime(GDWEAVE_DIR);
-        if dir.contains('=') {
-            return Err(CoreError::Invalid(format!(
-                "GDWeave cannot use a folder whose path has `=` in it ({dir}); move UMM's data folder"
-            )));
-        }
-        game_args.push(format!("{GDWEAVE_FOLDER_FLAG}{dir}"));
-    }
-    if let Some(Injection::MelonLoader { regenerate }) = injection {
-        game_args.extend([
-            MELONLOADER_BASEDIR_FLAG.to_string(),
-            native_path(runtime_dir),
-        ]);
-        if regenerate {
-            game_args.push(MELONLOADER_REGENERATE_FLAG.to_string());
-        }
-    }
-    if let Some(Injection::Doorstop(d)) = injection {
-        let (enabled, target_flag) = if d.major == 3 {
-            (DOORSTOP3_ENABLED_FLAG, DOORSTOP3_TARGET_FLAG)
-        } else {
-            (DOORSTOP_ENABLED_FLAG, DOORSTOP_TARGET_FLAG)
-        };
-        game_args.extend([
-            enabled.to_string(),
-            "true".to_string(),
-            target_flag.to_string(),
-            in_runtime(d.build.target()),
-        ]);
-        if d.build == DoorstopTarget::V6Il2cpp {
-            // The pack's .NET runtime lives in the runtime folder, not the game folder.
-            game_args.extend([
-                DOORSTOP_CORECLR_FLAG.to_string(),
-                in_runtime(CORECLR_PATH),
-                DOORSTOP_CORLIB_FLAG.to_string(),
-                in_runtime(CORLIB_DIR),
-            ]);
-        }
+    if let Some(i) = injection {
+        game_args.extend(i.args(&RuntimePaths {
+            dir: runtime_dir,
+            proton,
+        })?);
     }
     game_args.extend(profile.launch_args.iter().cloned());
 

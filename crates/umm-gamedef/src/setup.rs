@@ -4,11 +4,11 @@
 //! top of it each time the definition is loaded.
 
 use crate::kind::{kind_of, rule};
+use crate::loaders::bepinex::{bepinex_rules, BEPINEX_CONFIG};
+use crate::loaders::{loader_kind, LOADERS};
 use crate::{
-    loader_name, thunderstore_inject, GameDef, GameDefError, Inject, InstallRule, Loader,
-    Thunderstore, BEPINEX_KIND, BEPISLOADER_KIND, GDWEAVE_KIND, GODOTML_KIND, LOVELY_KIND,
-    MIO_KIND, NORTHSTAR_KIND, RECURSIVE_MELONLOADER_KIND, RIVET_KIND, ROM_KIND, SHIMLOADER_KIND,
-    THUNDERSTORE_SOURCE, UMM_KIND,
+    loader_name, GameDef, GameDefError, Inject, InstallRule, Loader, Thunderstore, BEPINEX_KIND,
+    THUNDERSTORE_SOURCE,
 };
 use serde::{Deserialize, Serialize};
 
@@ -63,18 +63,6 @@ pub fn bethesda_data_folder(def: &GameDef) -> Option<&str> {
     (!p.format.lists_mod_folders() && !folder.is_empty()).then_some(folder)
 }
 
-/// Install rules for BepInEx mods that are not already laid out for the game.
-pub fn bepinex_rules() -> Vec<InstallRule> {
-    vec![
-        rule("BepInEx/**", "BepInEx/"),
-        rule("plugins/**", "BepInEx/plugins/{mod}/"),
-        rule("patchers/**", "BepInEx/patchers/{mod}/"),
-        rule("config/**", "BepInEx/config/"),
-        rule("*.dll", "BepInEx/plugins/{mod}/"),
-        rule("**", ""),
-    ]
-}
-
 /// The folder under an Unreal game's exe folder where UMM puts UE4SS mods: UE4SS 3's own
 /// (`<Project>/Binaries/Win64/ue4ss/Mods`). With an older UE4SS, whose files sit beside the
 /// exe, they move to `Mods/` there at deploy.
@@ -113,153 +101,6 @@ pub fn unreal_rules(project: &str) -> Vec<InstallRule> {
         rule("enabled.txt", &format!("{mods}{{mod}}/")),
     ]
 }
-
-/// Install rules for Shimloader mods imported from files rather than Thunderstore: paks go
-/// to the pak folder, anything else to the mod folder, where UE4SS wants one folder per mod.
-pub fn shimloader_rules() -> Vec<InstallRule> {
-    vec![
-        rule("shimloader/**", "shimloader/"),
-        rule("*.pak", "shimloader/pak/{mod}/"),
-        rule("*.utoc", "shimloader/pak/{mod}/"),
-        rule("*.ucas", "shimloader/pak/{mod}/"),
-        rule("**", "shimloader/mod/"),
-    ]
-}
-
-/// Install rules for MelonLoader mods imported from files rather than Thunderstore:
-/// MelonLoader's own folders keep their place, a loose DLL is a mod. With `recursive`
-/// (MelonLoader 0.7 and later), each mod gets its own folder under `Mods/`.
-pub fn melonloader_rules(recursive: bool) -> Vec<InstallRule> {
-    let mods = if recursive { "Mods/{mod}/" } else { "Mods/" };
-    vec![
-        rule("Mods/**", mods),
-        rule("Plugins/**", "Plugins/"),
-        rule("UserData/**", "UserData/"),
-        rule("UserLibs/**", "UserLibs/"),
-        rule("MelonLoader/**", "MelonLoader/"),
-        rule("*.dll", mods),
-        rule("**", ""),
-    ]
-}
-
-/// Install rules for Lovely mods imported from files rather than Thunderstore: Lovely's own
-/// proxy stays at the game folder's root, its `lovely/` folder goes to `mods/lovely/`, and
-/// anything else is a mod in its own folder under `mods/` (Lovely requires that).
-pub fn lovely_rules() -> Vec<InstallRule> {
-    vec![
-        rule("version.dll", ""),
-        rule("winmm.dll", ""),
-        rule("lovely/**", "mods/lovely/"),
-        rule("mods/**", "mods/"),
-        rule("**", "mods/{mod}/"),
-    ]
-}
-
-/// Install rules for GDWeave mods imported from files rather than Thunderstore: GDWeave's
-/// proxy stays at the game folder's root and its own folder keeps its place; anything else
-/// is a mod in its own folder under `GDWeave/mods/` (GDWeave reads one folder per mod).
-pub fn gdweave_rules() -> Vec<InstallRule> {
-    vec![
-        rule("winmm.dll", ""),
-        rule("GDWeave/**", "GDWeave/"),
-        rule("mods/**", "GDWeave/mods/"),
-        rule("**", "GDWeave/mods/{mod}/"),
-    ]
-}
-
-/// Install rules for Godot Mod Loader mods imported from files rather than Thunderstore: the
-/// loader reads mods as zips, so zips go to `mods/`. Anything else keeps its path.
-pub fn godotml_rules() -> Vec<InstallRule> {
-    vec![
-        rule("mods/**", "mods/"),
-        rule("*.zip", "mods/"),
-        rule("**", ""),
-    ]
-}
-
-/// Install rules for Return of Modding mods imported from files rather than Thunderstore: its
-/// proxy stays at the game folder's root (moved next to the exe at deploy), its folders keep
-/// their place, and anything else is a mod in its own folder under `plugins/`.
-pub fn rom_rules() -> Vec<InstallRule> {
-    vec![
-        rule("version.dll", ""),
-        rule("d3d12.dll", ""),
-        rule("ReturnOfModding/**", "ReturnOfModding/"),
-        rule("plugins/**", "ReturnOfModding/plugins/"),
-        rule("plugins_data/**", "ReturnOfModding/plugins_data/"),
-        rule("config/**", "ReturnOfModding/config/"),
-        rule("**", "ReturnOfModding/plugins/{mod}/"),
-    ]
-}
-
-/// Install rules for Unity Mod Manager mods imported from files rather than Thunderstore:
-/// its own folders keep their place, and anything else is a mod in its own folder under
-/// `UMM/Mods/` (Unity Mod Manager reads one folder per mod, with its `Info.json`).
-pub fn umm_rules() -> Vec<InstallRule> {
-    vec![
-        rule("UMM/**", "UMM/"),
-        rule("Mods/**", "UMM/Mods/"),
-        rule("**", "UMM/Mods/{mod}/"),
-    ]
-}
-
-/// Install rules for Northstar mods imported from files rather than Thunderstore: its profile
-/// folder keeps its place, a `mods/` folder goes into it, and anything else is a mod in its
-/// own folder under `R2Northstar/mods/` (Northstar reads one folder per mod, with its
-/// `mod.json`).
-pub fn northstar_rules() -> Vec<InstallRule> {
-    vec![
-        rule("R2Northstar/**", "R2Northstar/"),
-        rule("mods/**", "R2Northstar/mods/"),
-        rule("**", "R2Northstar/mods/{mod}/"),
-    ]
-}
-
-/// Install rules for MIO Mod Loader mods imported from files rather than Thunderstore: the
-/// loader's proxy and folder keep their place at the game folder's root, a `mods/` folder
-/// stays one, and anything else is a mod in its own folder under `mods/` (the loader reads
-/// one folder per mod, with its `mod.json`).
-pub fn mio_rules() -> Vec<InstallRule> {
-    vec![
-        rule("winhttp.dll", ""),
-        rule("mio-mod-loader/**", "mio-mod-loader/"),
-        rule("mods/**", "mods/"),
-        rule("**", "mods/{mod}/"),
-    ]
-}
-
-/// Install rules for Rivet mods imported from files rather than Thunderstore: its proxy and
-/// `Rivet.ini` keep their place at the game folder's root, its folder keeps its place, a
-/// `Mods/` folder goes into it, and anything else is a mod in its own folder there.
-pub fn rivet_rules() -> Vec<InstallRule> {
-    vec![
-        rule("version.dll", ""),
-        rule("Rivet.ini", ""),
-        rule("Rivet/**", "Rivet/"),
-        rule("Mods/**", "Rivet/Mods/"),
-        rule("**", "Rivet/Mods/{mod}/"),
-    ]
-}
-
-const BEPINEX_CONFIG: &str = "BepInEx/config/**";
-const SHIMLOADER_CONFIG: &str = "shimloader/cfg/**";
-const MELONLOADER_CONFIG: &str = "UserData/**";
-const LOVELY_CONFIG: &str = "mods/lovely/**";
-const GDWEAVE_CONFIG: &str = "GDWeave/configs/**";
-const ROM_CONFIG: &str = "ReturnOfModding/config/**";
-/// Unity Mod Manager's settings, and each mod's `Settings.xml`.
-const UMM_CONFIG: &str = "UMM/**/*.xml";
-const MIO_CONFIG: &str = "modconfig/**";
-const LOADER_CONFIGS: &[&str] = &[
-    UMM_CONFIG,
-    MIO_CONFIG,
-    ROM_CONFIG,
-    BEPINEX_CONFIG,
-    SHIMLOADER_CONFIG,
-    MELONLOADER_CONFIG,
-    LOVELY_CONFIG,
-    GDWEAVE_CONFIG,
-];
 
 impl GameDef {
     /// The setup this definition describes. `None`: a loader none of the setups covers (an
@@ -320,7 +161,8 @@ impl GameDef {
             return Ok(self.clone());
         }
         let mut d = self.clone();
-        d.writable.retain(|p| !LOADER_CONFIGS.contains(&p.as_str()));
+        d.writable
+            .retain(|p| !LOADERS.iter().any(|l| l.config() == Some(p.as_str())));
         let (loader, rules, config) = match setup {
             LoaderSetup::Generic => (
                 None,
@@ -348,48 +190,18 @@ impl GameDef {
                             self.name
                         ))
                     })?;
-                let inject = thunderstore_inject(kind).ok_or_else(|| {
+                let known = loader_kind(kind).ok_or_else(|| {
                     GameDefError::Unsupported(format!(
                         "{} uses {} on Thunderstore, which UMM does not support yet",
                         self.name,
                         loader_name(kind)
                     ))
                 })?;
+                let inject = known.inject();
                 d.thunderstore = Some(Thunderstore {
                     community: label.to_string(),
                 });
-                // GodotML keeps its configs in the game's user folder, outside UMM's.
-                let (rules, config) = if kind == SHIMLOADER_KIND {
-                    (shimloader_rules(), Some(SHIMLOADER_CONFIG))
-                } else if kind == LOVELY_KIND {
-                    (lovely_rules(), Some(LOVELY_CONFIG))
-                } else if kind == GDWEAVE_KIND {
-                    (gdweave_rules(), Some(GDWEAVE_CONFIG))
-                } else if kind == GODOTML_KIND {
-                    (godotml_rules(), None)
-                } else if kind == ROM_KIND {
-                    (rom_rules(), Some(ROM_CONFIG))
-                } else if kind == UMM_KIND {
-                    (umm_rules(), Some(UMM_CONFIG))
-                } else if kind == BEPISLOADER_KIND {
-                    // BepInEx plugins, for the main process.
-                    (bepinex_rules(), Some(BEPINEX_CONFIG))
-                } else if kind == RIVET_KIND {
-                    // `Rivet.ini` is an ini, which the definition already copies.
-                    (rivet_rules(), None)
-                } else if kind == MIO_KIND {
-                    (mio_rules(), Some(MIO_CONFIG))
-                } else if kind == NORTHSTAR_KIND {
-                    // Its saves and settings are written in the runtime folder.
-                    (northstar_rules(), None)
-                } else if crate::is_melonloader(kind) {
-                    (
-                        melonloader_rules(kind == RECURSIVE_MELONLOADER_KIND),
-                        Some(MELONLOADER_CONFIG),
-                    )
-                } else {
-                    (bepinex_rules(), Some(BEPINEX_CONFIG))
-                };
+                let (rules, config) = (known.install_rules(kind), known.config());
                 (
                     Some(Loader {
                         kind: kind.to_string(),
@@ -414,7 +226,7 @@ impl GameDef {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{RelPath, RuntimeLoader};
+    use crate::RelPath;
     use std::path::Path;
 
     const UNREAL: &str = r#"
@@ -489,7 +301,7 @@ target = ""
             .unwrap();
         assert_eq!(ts.setup(), Some(LoaderSetup::Thunderstore));
         assert_eq!(ts.setup_label(), "Shimloader from Thunderstore");
-        assert_eq!(ts.runtime_loader(), Some(RuntimeLoader::Shimloader));
+        assert_eq!(ts.runtime_loader().map(|l| l.name()), Some("Shimloader"));
         assert!(ts.doorstop().is_none());
         let c = ts.compile().unwrap();
         let map = |p: &str| {
@@ -539,7 +351,7 @@ target = ""
                 .with_setup(LoaderSetup::Thunderstore, Some(c))
                 .unwrap();
             assert_eq!(ts.setup_label(), "MelonLoader from Thunderstore");
-            assert_eq!(ts.runtime_loader(), Some(RuntimeLoader::MelonLoader));
+            assert_eq!(ts.runtime_loader().map(|l| l.name()), Some("MelonLoader"));
             let c = ts.compile().unwrap();
             let map = |p: &str| {
                 c.map_mod_file("m", &RelPath::parse(p).unwrap())
@@ -564,7 +376,7 @@ target = ""
             .with_setup(LoaderSetup::Thunderstore, Some(c))
             .unwrap();
         assert_eq!(ts.setup_label(), "Lovely from Thunderstore");
-        assert_eq!(ts.runtime_loader(), Some(RuntimeLoader::Lovely));
+        assert_eq!(ts.runtime_loader().map(|l| l.name()), Some("Lovely"));
         let c = ts.compile().unwrap();
         let map = |p: &str| {
             c.map_mod_file("m", &RelPath::parse(p).unwrap())

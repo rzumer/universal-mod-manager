@@ -1,7 +1,6 @@
 //! Deploy → launch → wait for the game to exit → revert.
 
 mod extender;
-mod loaders;
 mod proton;
 mod spec;
 mod steam;
@@ -9,30 +8,19 @@ mod steam;
 mod tests;
 
 pub(crate) use extender::*;
-pub(crate) use loaders::*;
+pub(crate) use proton::wine_path;
 use proton::*;
 pub(crate) use spec::*;
 use steam::*;
 
+use crate::loaders::{check_proxy_architecture, Injection, RuntimePaths, Started};
 use crate::runtime::{self, SyncReport};
 use crate::{CoreError, Result, Session};
 use std::path::{Path, PathBuf};
 use umm_deploy::{
     apply, build_plan, prepare, Faults, GameLock, Journal, PlannedFile, RevertReport,
 };
-use umm_gamedef::{
-    detect::steam_roots, loader_name, DoorstopLoader, DoorstopTarget, GameDef, RelPath,
-    RuntimeLoader, SteamRelaunch, BEPINEX_KIND, BEPISLOADER_ENABLE_FLAG, BEPISLOADER_HOOK,
-    BEPISLOADER_RENDERER_PRELOADERS, BEPISLOADER_TARGET_FLAG, CORECLR_PATH, CORLIB_DIR,
-    DOORSTOP3_ENABLED_FLAG, DOORSTOP3_TARGET_FLAG, DOORSTOP_CORECLR_FLAG, DOORSTOP_CORLIB_FLAG,
-    DOORSTOP_ENABLED_FLAG, DOORSTOP_TARGET_FLAG, GDWEAVE_DIR, GDWEAVE_FOLDER_FLAG, GDWEAVE_PROXY,
-    GODOTML_AUTOLOAD, GODOTML_ENABLE_FLAG, GODOTML_MODS_DIR, GODOTML_MODS_FLAG, LOVELY_DIR,
-    LOVELY_MOD_DIR_FLAG, LOVELY_PROXIES, MELONLOADER_BASEDIR_FLAG, MELONLOADER_GENERATED,
-    MELONLOADER_REGENERATE_FLAG, MIO_CONFIG_DIR, MIO_CONFIG_FLAG, MIO_LOADER, MIO_MODS_DIR,
-    MIO_MODS_FLAG, MIO_PROXY, NORTHSTAR_DIR, NORTHSTAR_DLL, NORTHSTAR_FLAG, NORTHSTAR_PROFILE_FLAG,
-    NORTHSTAR_PROXY, RIVET_FLAGS, RIVET_LOADER, RIVET_LOG, RIVET_MODS_DIR, RIVET_PROXY,
-    ROM_PROXIES, ROM_ROOT_FLAG, SHIMLOADER_DIRS,
-};
+use umm_gamedef::{detect::steam_roots, GameDef, LoaderKind, RelPath, SteamRelaunch};
 use umm_launch::{LaunchSpec, Tracking};
 use umm_store::fsutil::{hash_file, write_atomic, IoCtx};
 use umm_store::Profile;
@@ -89,7 +77,7 @@ pub struct LaunchOutcome {
 /// Splits planned files into those that live in the runtime folder and those for the game.
 fn split_runtime(
     files: Vec<PlannedFile>,
-    rl: &RuntimeLoader,
+    rl: &dyn LoaderKind,
 ) -> (Vec<PlannedFile>, Vec<PlannedFile>) {
     let dirs = rl.runtime_dirs();
     files.into_iter().partition(|f| {
@@ -118,7 +106,7 @@ impl Session {
             let profile = umm_store::load_profile(&game, &name)?;
             let root = self.install_path(&def.def)?.map(|(p, _)| p);
             let plan = build_plan(&game, &def, &profile, root.as_deref())?;
-            let (inside, _) = split_runtime(plan.files, &rl);
+            let (inside, _) = split_runtime(plan.files, rl);
             runtime::sync(&dir, &inside)?;
         }
         Ok(())
@@ -161,141 +149,14 @@ impl Session {
             self.plan_ue4ss(&def, &mut plan, &root)?;
         }
         let rl = def.def.runtime_loader();
-        // The Godot Mod Loader's own files go to the game folder when UMM sets it up.
-        let mut godotml_in_game = false;
-        let (injection, shim_bin) = match rl {
-            Some(RuntimeLoader::Doorstop(ds)) => (
-                Some(Injection::Doorstop(check_bepinex(
-                    &def.def,
-                    &plan.files,
-                    &ds,
-                )?)),
-                None,
-            ),
-            Some(RuntimeLoader::Shimloader) => (
-                Some(Injection::Shimloader),
-                Some(check_shimloader(&plan.files)?),
-            ),
-            Some(RuntimeLoader::Lovely) => {
-                check_lovely(&plan.files)?;
-                (Some(Injection::Lovely), None)
-            }
-            Some(RuntimeLoader::GDWeave) => {
-                check_gdweave(&plan.files)?;
-                (Some(Injection::GDWeave), None)
-            }
-            Some(RuntimeLoader::BepisLoader) => {
-                let find = |p: &str| {
-                    plan.files
-                        .iter()
-                        .any(|f| f.target.as_str().eq_ignore_ascii_case(p))
-                };
-                if !find(BEPISLOADER_HOOK) {
-                    return Err(CoreError::Invalid(
-                        "the profile has no BepisLoader; install it from the Thunderstore tab (it also comes with any mod that needs it)".into(),
-                    ));
-                }
-                // The renderer's BepInEx is a package of its own; without it, only the
-                // main process is modded.
-                let renderer = BEPISLOADER_RENDERER_PRELOADERS
-                    .iter()
-                    .copied()
-                    .find(|p| find(p));
-                (Some(Injection::BepisLoader { renderer }), None)
-            }
-            Some(RuntimeLoader::Rivet) => {
-                let has = |p: &str| {
-                    plan.files
-                        .iter()
-                        .any(|f| f.target.as_str().eq_ignore_ascii_case(p))
-                };
-                if !has(RIVET_PROXY) || !has(RIVET_LOADER) {
-                    return Err(CoreError::Invalid(
-                        "the profile has no Rivet; install it from the Thunderstore tab (it also comes with any mod that needs it)".into(),
-                    ));
-                }
-                // Its proxy, and the ini it reads beside it, go next to the game's exe
-                // (Scrap Mechanic's is in `Release/`), as r2modman puts the proxy.
-                place_by_exe(&def.def, &mut plan.files, &[RIVET_PROXY, "Rivet.ini"]);
-                (Some(Injection::Rivet), None)
-            }
-            Some(RuntimeLoader::Mio) => {
-                let has = |p: &str| {
-                    plan.files
-                        .iter()
-                        .any(|f| f.target.as_str().eq_ignore_ascii_case(p))
-                };
-                if !has(MIO_PROXY) || !has(MIO_LOADER) {
-                    return Err(CoreError::Invalid(
-                        "the profile has no MIO Mod Loader; install it from the Thunderstore tab (it also comes with any mod that needs it)".into(),
-                    ));
-                }
-                (Some(Injection::Mio), None)
-            }
-            Some(RuntimeLoader::Northstar) => {
-                let has = |p: &str| {
-                    plan.files
-                        .iter()
-                        .any(|f| f.target.as_str().eq_ignore_ascii_case(p))
-                };
-                if !has(NORTHSTAR_PROXY) || !has(NORTHSTAR_DLL) {
-                    return Err(CoreError::Invalid(
-                        "the profile has no Northstar; install it from the Thunderstore tab (it also comes with any mod that needs it)".into(),
-                    ));
-                }
-                (Some(Injection::Northstar), None)
-            }
-            Some(RuntimeLoader::ReturnOfModding) => {
-                place_rom_proxy(&def.def, &mut plan.files)?;
-                (Some(Injection::ReturnOfModding), None)
-            }
-            Some(RuntimeLoader::GodotML) => {
-                if !godotml_built_in(&def.def, &root) {
-                    // Set up for the session: the loader's files and what its setup makes
-                    // go to the game folder, journaled.
-                    let loader: Vec<PlannedFile> = plan
-                        .files
-                        .iter()
-                        .filter(|f| crate::patching::godotml::is_loader_file(f))
-                        .cloned()
-                        .collect();
-                    if !loader.iter().any(|f| {
-                        f.target
-                            .as_str()
-                            .eq_ignore_ascii_case("addons/mod_loader/mod_loader_setup.gd")
-                    }) {
-                        return Err(CoreError::Invalid(
-                            "the profile has no Godot Mod Loader; install it from the Thunderstore tab (it also comes with any mod that needs it)".into(),
-                        ));
-                    }
-                    let made = self.godotml_setup_files(&def.def, &root, &loader)?;
-                    plan.files
-                        .retain(|f| !made.iter().any(|m| m.target.key() == f.target.key()));
-                    plan.files.extend(made);
-                    godotml_in_game = true;
-                }
-                (Some(Injection::GodotML), None)
-            }
-            Some(RuntimeLoader::MelonLoader) => {
-                check_melonloader(&plan.files)?;
-                // Whether assemblies need generating is known once the folder is synced.
-                (Some(Injection::MelonLoader { regenerate: false }), None)
-            }
-            None => (None, None),
+        // The loader there, and how it is then started.
+        let mut injection: Option<Injection> = match rl {
+            Some(k) => Some(crate::loaders::integration(k).prepare(self, &def, &mut plan, &root)?),
+            None => None,
         };
-        let proxied = matches!(
-            injection,
-            Some(
-                Injection::Doorstop(_)
-                    | Injection::MelonLoader { .. }
-                    | Injection::Lovely
-                    | Injection::GDWeave
-                    | Injection::ReturnOfModding
-                    | Injection::Mio
-                    | Injection::Rivet
-            )
-        );
-        if let (true, Some(launch)) = (proxied, &def.def.launch) {
+        if let (Some(true), Some(launch)) =
+            (injection.as_ref().map(|i| i.proxied()), &def.def.launch)
+        {
             if let Ok(exe) = RelPath::parse(&launch.exe) {
                 check_proxy_architecture(&plan.files, &exe.to_path(&root), &def.def.name)?;
             }
@@ -303,38 +164,23 @@ impl Session {
 
         let runtime = match rl {
             Some(rl) => {
-                let (mut inside, mut outside) = split_runtime(plan.files, &rl);
-                if godotml_in_game {
-                    let (loader, rest): (Vec<_>, Vec<_>) = inside
-                        .into_iter()
-                        .partition(crate::patching::godotml::is_loader_file);
-                    outside.extend(loader);
-                    inside = rest;
-                }
+                let (inside, mut outside) = split_runtime(plan.files, rl);
+                // What the loader keeps in the game folder for the session.
+                let (in_game, inside): (Vec<_>, Vec<_>) = inside
+                    .into_iter()
+                    .partition(|f| injection.as_ref().is_some_and(|i| i.in_game(f)));
+                outside.extend(in_game);
                 plan.files = outside;
                 let dir = game.runtime_dir(&profile.name);
                 let report = runtime::sync(&dir, &inside)?;
-                if rl == RuntimeLoader::Shimloader {
-                    // Shimloader wants every folder it is given to exist.
-                    for (_, rel) in SHIMLOADER_DIRS {
-                        let p = RelPath::parse(rel).expect("valid path").to_path(&dir);
-                        std::fs::create_dir_all(&p).ctx(|| format!("creating {}", p.display()))?;
-                    }
+                if let Some(i) = injection.as_mut() {
+                    i.synced(&dir)?;
                 }
                 Some(report)
             }
             None => None,
         };
-        let mut injection = injection;
-        if let Some(Injection::MelonLoader { regenerate }) = &mut injection {
-            let dir = game.runtime_dir(&profile.name);
-            *regenerate = !MELONLOADER_GENERATED.iter().any(|rel| {
-                RelPath::parse(rel)
-                    .expect("valid path")
-                    .to_path(&dir)
-                    .is_file()
-            });
-        }
+        let shim_bin = injection.as_ref().and_then(|i| i.exe_dir());
 
         if let (Some(launch), Some(app_id)) = (&def.def.launch, def.def.detect.steam_app_id) {
             if launch.steam_relaunch == SteamRelaunch::AppidFile {
@@ -367,8 +213,8 @@ impl Session {
         plan.ini = self.plan_ini(&def)?;
         let mut journal = prepare(&game, &plan, &root, false)?;
         apply(&game, &mut journal, faults)?;
-        if rl == Some(RuntimeLoader::GodotML) {
-            self.place_godotml_hooks(&game, &root, &profile.name);
+        if let Some(i) = &injection {
+            i.deployed(self, &game, &root, &profile.name);
         }
         Ok((journal, runtime, injection))
     }
@@ -444,7 +290,7 @@ impl Session {
                     l.ignore_extender_loader = true;
                 }
             }
-            if let Some(dll) = injection.as_ref().and_then(proton_override) {
+            if let Some(dll) = injection.as_deref().and_then(proton_override) {
                 notes.push(format!(
                     "Under Proton the mod loader loads only with this in the game's launch \
                      options in Steam: WINEDLLOVERRIDES=\"{dll}=n,b\" %command%"
@@ -486,7 +332,7 @@ impl Session {
             &journal.game_root,
             &game.runtime_dir(&profile.name),
             &profile,
-            injection,
+            injection.as_deref(),
             find_steam(),
             proton,
         )?;

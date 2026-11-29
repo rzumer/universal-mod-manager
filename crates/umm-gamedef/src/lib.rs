@@ -6,6 +6,7 @@ pub mod detect;
 pub mod edit;
 pub mod gamemaker;
 pub mod kind;
+pub mod loaders;
 #[cfg(windows)]
 pub mod registry;
 pub mod relpath;
@@ -15,6 +16,20 @@ pub mod vdf;
 
 pub use detect::{detect_install, proton_user, Detected};
 pub use kind::{GameKind, Recognised, Shape};
+pub use loaders::bepinex::*;
+pub use loaders::bepisloader::*;
+pub use loaders::doorstop::*;
+pub use loaders::gdweave::*;
+pub use loaders::godotml::*;
+pub use loaders::lovely::*;
+pub use loaders::melonloader::*;
+pub use loaders::mio::*;
+pub use loaders::northstar::*;
+pub use loaders::return_of_modding::*;
+pub use loaders::rivet::*;
+pub use loaders::shimloader::*;
+pub use loaders::unity_mod_manager::*;
+pub use loaders::{loader_kind, loader_name, min_loader_version, thunderstore_inject, LoaderKind};
 pub use relpath::{RelPath, RelPathError};
 pub use setup::{Community, LoaderSetup, BUILT_IN_MODS};
 
@@ -618,369 +633,32 @@ pub enum GameDefError {
     Unsupported(String),
 }
 
-/// What UMM knows about a loader kind that can be pointed at a folder outside the game
-/// (Unity Doorstop). Only the proxy DLL and its config then go into the game folder; the
-/// loader's own tree and every mod under it live in a per-profile runtime folder.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct DoorstopLoader {
-    /// Top-level folders that live in the runtime folder instead of the game folder.
-    pub runtime_dirs: &'static [&'static str],
-    /// The builds the loader comes in; which one a profile has is read from its files.
-    pub builds: &'static [DoorstopTarget],
-    /// What the profile is missing without it, as the user knows it.
-    pub name: &'static str,
-}
-
-/// The loaders UMM can start through Doorstop, told apart by the assembly Doorstop loads:
-/// BepInEx builds, and Unity Mod Manager.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DoorstopTarget {
-    /// BepInEx 5, for Mono Unity games.
-    V5,
-    /// BepInEx 6 for Mono Unity games.
-    V6Mono,
-    /// BepInEx 6 for IL2CPP Unity games; runs on the .NET runtime in the pack's `dotnet/`.
-    V6Il2cpp,
-    /// Unity Mod Manager (its Thunderstore build), which reads mods from `UMM/Mods/` beside
-    /// its own `UMM/Core/`.
-    UnityModManager,
-}
-
-impl DoorstopTarget {
-    /// The assembly Doorstop loads, relative to the runtime folder.
-    pub fn target(self) -> &'static str {
-        match self {
-            DoorstopTarget::V5 => "BepInEx/core/BepInEx.Preloader.dll",
-            DoorstopTarget::V6Mono => "BepInEx/core/BepInEx.Unity.Mono.Preloader.dll",
-            DoorstopTarget::V6Il2cpp => "BepInEx/core/BepInEx.Unity.IL2CPP.dll",
-            DoorstopTarget::UnityModManager => "UMM/Core/UnityModManager.dll",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            DoorstopTarget::V5 => "BepInEx 5",
-            DoorstopTarget::V6Mono => "BepInEx 6 (Mono)",
-            DoorstopTarget::V6Il2cpp => "BepInEx 6 (IL2CPP)",
-            DoorstopTarget::UnityModManager => "Unity Mod Manager",
-        }
-    }
-}
-
-/// The IL2CPP build's .NET runtime, relative to the runtime folder.
-pub const CORECLR_PATH: &str = "dotnet/coreclr.dll";
-pub const CORLIB_DIR: &str = "dotnet";
-/// Doorstop 4 flags for the .NET runtime that IL2CPP builds load.
-pub const DOORSTOP_CORECLR_FLAG: &str = "--doorstop-clr-runtime-coreclr-path";
-pub const DOORSTOP_CORLIB_FLAG: &str = "--doorstop-clr-corlib-dir";
-
-/// Doorstop 4 command-line flags (BepInEx 5.4.22 and later ship Doorstop 4).
-pub const DOORSTOP_ENABLED_FLAG: &str = "--doorstop-enabled";
-pub const DOORSTOP_TARGET_FLAG: &str = "--doorstop-target-assembly";
-/// Doorstop 3 spellings (BepInEx 5 before 5.4.22).
-pub const DOORSTOP3_ENABLED_FLAG: &str = "--doorstop-enable";
-pub const DOORSTOP3_TARGET_FLAG: &str = "--doorstop-target";
-
-/// Loader kind for BepInEx, any version.
-pub const BEPINEX_KIND: &str = "bepinex";
-
-pub fn doorstop_loader(kind: &str) -> Option<DoorstopLoader> {
-    match kind {
-        BEPINEX_KIND => Some(DoorstopLoader {
-            runtime_dirs: &["BepInEx", "dotnet"],
-            builds: &[
-                DoorstopTarget::V5,
-                DoorstopTarget::V6Mono,
-                DoorstopTarget::V6Il2cpp,
-            ],
-            name: "BepInEx pack",
-        }),
-        UMM_KIND => Some(DoorstopLoader {
-            runtime_dirs: &[UMM_DIR],
-            builds: &[DoorstopTarget::UnityModManager],
-            name: "Unity Mod Manager",
-        }),
-        _ => None,
-    }
-}
-
-/// Loader kind for Unity Mod Manager (newman55's), started through Unity Doorstop.
-pub const UMM_KIND: &str = "umm";
-/// Its folder: `Core/` with the manager, `Mods/` with a folder per mod.
-pub const UMM_DIR: &str = "UMM";
-/// Unity Doorstop's own files, which go into the game folder with Unity Mod Manager.
-pub const DOORSTOP_FILES: &[&str] = &["winhttp.dll", "doorstop_config.ini", ".doorstop_version"];
-
-/// Loader kind for Thunderstore's unreal-shimloader (RE-UE4SS behind a `dwmapi.dll` proxy).
-pub const SHIMLOADER_KIND: &str = "shimloader";
-
-/// Shimloader's folder in the runtime folder, and the launch flags pointing it at each of its
-/// parts there (the mod, pak, config and overlay folders it maps into the game).
-pub const SHIMLOADER_DIR: &str = "shimloader";
-/// Shimloader's mod folder, which stands in for UE4SS's `Mods/`.
-pub const SHIMLOADER_MOD_DIR: &str = "shimloader/mod";
-pub const SHIMLOADER_DIRS: &[(&str, &str)] = &[
-    ("--mod-dir", SHIMLOADER_MOD_DIR),
-    ("--pak-dir", "shimloader/pak"),
-    ("--cfg-dir", "shimloader/cfg"),
-    ("--overlay-dir", "shimloader/overlay"),
-];
-
 /// The folder of an Unreal game's real exe, where Shimloader's proxy goes, for the game's
 /// project folder (`Pal` for Palworld).
 pub fn unreal_binaries_dir(project: &str) -> String {
     format!("{}/Binaries/Win64", project.trim_matches('/'))
 }
 
-/// Loader kinds for MelonLoader. Thunderstore lists two: `melonloader`, whose mods follow the
-/// game's install rules, and `recursive-melonloader` (MelonLoader 0.7 and later), which puts
-/// each mod in its own folder under `Mods/`. Both start the same way.
-pub const MELONLOADER_KIND: &str = "melonloader";
-pub const RECURSIVE_MELONLOADER_KIND: &str = "recursive-melonloader";
-
-/// Whether a loader kind is MelonLoader, either layout.
-pub fn is_melonloader(kind: &str) -> bool {
-    kind == MELONLOADER_KIND || kind == RECURSIVE_MELONLOADER_KIND
-}
-
-/// The oldest version of a loader kind's package that works for it: MelonLoader 0.7 is the
-/// first to load mods from their own folders.
-pub fn min_loader_version(kind: &str) -> Option<&'static str> {
-    (kind == RECURSIVE_MELONLOADER_KIND).then_some("0.7.0")
-}
-
-/// MelonLoader's folders, which `--melonloader.basedir` moves to the runtime folder.
-pub const MELONLOADER_DIRS: &[&str] = &["MelonLoader", "Mods", "Plugins", "UserData", "UserLibs"];
-/// MelonLoader's launch flags: its base folder, and forcing IL2CPP assemblies to be
-/// generated again (needed while the base folder has none yet).
-pub const MELONLOADER_BASEDIR_FLAG: &str = "--melonloader.basedir";
-pub const MELONLOADER_REGENERATE_FLAG: &str = "--melonloader.agfregenerate";
-/// Files whose presence in the base folder means the game's assemblies were generated
-/// (MelonLoader 0.5, then 0.6 and later).
-pub const MELONLOADER_GENERATED: &[&str] = &[
-    "MelonLoader/Managed/Assembly-CSharp.dll",
-    "MelonLoader/Il2CppAssemblies/Assembly-CSharp.dll",
-];
-
-/// Loader kind for Lovely, the LÖVE injector Balatro mods use.
-pub const LOVELY_KIND: &str = "lovely";
-/// Lovely's mod folder in the runtime folder, and the flag pointing it there.
-pub const LOVELY_DIR: &str = "mods";
-pub const LOVELY_MOD_DIR_FLAG: &str = "--mod-dir";
-/// Lovely's proxy DLLs: `version.dll` up to 0.9, `winmm.dll` from 0.10.
-pub const LOVELY_PROXIES: &[&str] = &["version.dll", "winmm.dll"];
-
-/// Loader kind for GDWeave, the Godot loader WEBFISHING mods use.
-pub const GDWEAVE_KIND: &str = "gdweave";
-/// GDWeave's folder (its core, mods, configs and log) in the runtime folder, and the flag
-/// pointing it there (`--gdweave-folder-override=<folder>`, one argument).
-pub const GDWEAVE_DIR: &str = "GDWeave";
-pub const GDWEAVE_FOLDER_FLAG: &str = "--gdweave-folder-override=";
-/// GDWeave's proxy DLL.
-pub const GDWEAVE_PROXY: &str = "winmm.dll";
-
-/// Loader kind for the Godot Mod Loader (GodotML), which Brotato and Dome Keeper ship built in.
-pub const GODOTML_KIND: &str = "godotml";
-/// Where GodotML loads mod zips from, in the runtime folder; the flags pointing it there and
-/// turning mods on (games may need `--enable-mods`).
-pub const GODOTML_MODS_DIR: &str = "mods";
-pub const GODOTML_ENABLE_FLAG: &str = "--enable-mods";
-pub const GODOTML_MODS_FLAG: &str = "--mods-path";
-/// The loader's own files from its Thunderstore package, kept in the runtime folder: games
-/// that have it built in do not use them.
-pub const GODOTML_LOADER_DIR: &str = "addons";
-/// What a game's project settings say when GodotML is built in (its autoload).
-pub const GODOTML_AUTOLOAD: &str = "res://addons/mod_loader/mod_loader.gd";
-
-/// Loader kind for Return of Modding (Risk of Rain Returns, and Hades II as Hell2Modding).
-pub const ROM_KIND: &str = "return-of-modding";
-/// Its folder (mods, their data and configs) in the runtime folder, which the flag names the
-/// parent of.
-pub const ROM_DIR: &str = "ReturnOfModding";
-pub const ROM_ROOT_FLAG: &str = "--rom_modding_root_folder";
-/// Its proxy DLLs, next to the game's exe: `version.dll` for Return of Modding, `d3d12.dll`
-/// for Hell2Modding.
-pub const ROM_PROXIES: &[&str] = &["version.dll", "d3d12.dll"];
-
-/// Loader kind for Northstar (Titanfall 2).
-pub const NORTHSTAR_KIND: &str = "northstar";
-/// Its profile folder (`Northstar.dll`, mods, plugins, saves) in the runtime folder, and the
-/// flags starting it from there (`-profile=<folder>`, one argument).
-pub const NORTHSTAR_DIR: &str = "R2Northstar";
-pub const NORTHSTAR_FLAG: &str = "-northstar";
-pub const NORTHSTAR_PROFILE_FLAG: &str = "-profile=";
-/// The files that must be in the profile for Northstar to start: its proxy, which the game
-/// loads, and the DLL the proxy loads from the profile.
-pub const NORTHSTAR_PROXY: &str = "bin/x64_retail/wsock32.dll";
-pub const NORTHSTAR_DLL: &str = "R2Northstar/Northstar.dll";
-
-/// Loader kind for the MIO Mod Loader (MIO: Memories in Orbit).
-pub const MIO_KIND: &str = "mio";
-/// Its proxy and its own folder, which it loads from the game's folder; the mods and their
-/// settings, in the runtime folder, with the flags pointing it there (each one argument,
-/// then the path).
-pub const MIO_PROXY: &str = "winhttp.dll";
-pub const MIO_LOADER: &str = "mio-mod-loader/MioModLoader.dll";
-pub const MIO_MODS_DIR: &str = "mods";
-pub const MIO_CONFIG_DIR: &str = "modconfig";
-pub const MIO_MODS_FLAG: &str = "--mods-path";
-pub const MIO_CONFIG_FLAG: &str = "--mods-config-path";
-
-/// Loader kind for Rivet (Scrap Mechanic).
-pub const RIVET_KIND: &str = "rivet";
-/// Its proxy, which reads `Rivet.ini` beside it in the game folder; its folder (the loader and
-/// the mods) in the runtime folder, and the flags pointing it there (each one argument, then
-/// the value).
-pub const RIVET_PROXY: &str = "version.dll";
-pub const RIVET_DIR: &str = "Rivet";
-pub const RIVET_LOADER: &str = "Rivet/Loader.dll";
-pub const RIVET_MODS_DIR: &str = "Rivet/Mods";
-/// Its log, written in the game folder unless told otherwise.
-pub const RIVET_LOG: &str = "Rivet/rivet.log";
-pub const RIVET_FLAGS: [&str; 4] = [
-    "-rivetEnable",
-    "-rivetTarget",
-    "-rivetDirectory",
-    "-rivetLog",
-];
-
-/// Loader kind for BepisLoader (Resonite): BepInEx for the game's .NET process, started by a
-/// `hostfxr.dll` hook, and BepInEx for its Unity renderer, started by Doorstop.
-pub const BEPISLOADER_KIND: &str = "bepisloader";
-/// The hook, in the game folder; BepInEx for each process, in the runtime folder (the
-/// renderer's under `Renderer/`, which r2modman never copies into the game either).
-pub const BEPISLOADER_HOOK: &str = "hostfxr.dll";
-pub const BEPISLOADER_DIRS: &[&str] = &["BepInEx", "Renderer"];
-pub const BEPISLOADER_ENABLE_FLAG: &str = "--hookfxr-enable";
-pub const BEPISLOADER_TARGET_FLAG: &str = "--bepinex-target";
-/// The renderer's BepInEx preloaders Doorstop can load (BepInEx 6, then 5).
-pub const BEPISLOADER_RENDERER_PRELOADERS: &[&str] = &[
-    "Renderer/BepInEx/core/BepInEx.Unity.Mono.Preloader.dll",
-    "Renderer/BepInEx/core/BepInEx.Preloader.dll",
-];
-/// Loader packages that come with a game's loader rather than replacing it: Resonite's
-/// renderer BepInEx, beside BepisLoader. Laid out like a loader package, but never the game's
-/// one loader.
-pub const COMPANION_LOADER_PACKAGES: &[&str] = &["ResoniteModding-BepInExRenderer"];
-
-/// Whether `Owner-Name` is a companion loader package (see [`COMPANION_LOADER_PACKAGES`]).
-pub fn is_companion_loader(full_name: &str) -> bool {
-    COMPANION_LOADER_PACKAGES
-        .iter()
-        .any(|p| p.eq_ignore_ascii_case(full_name))
-}
-
-/// A loader that is pointed at a per-profile runtime folder outside the game, so that only
-/// its proxy goes into the game folder.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RuntimeLoader {
-    /// BepInEx, started by Unity Doorstop.
-    Doorstop(DoorstopLoader),
-    /// Unreal Shimloader, which takes its folders as launch arguments.
-    Shimloader,
-    /// MelonLoader, given its base folder as a launch argument.
-    MelonLoader,
-    /// Lovely, given its mod folder as a launch argument.
-    Lovely,
-    /// GDWeave, given its folder as a launch argument.
-    GDWeave,
-    /// The Godot Mod Loader built into the game, given its mod folder as a launch argument.
-    GodotML,
-    /// Return of Modding, given the folder holding its own as a launch argument.
-    ReturnOfModding,
-    /// Northstar, given its profile folder as a launch argument.
-    Northstar,
-    /// The MIO Mod Loader, given its mod and settings folders as launch arguments.
-    Mio,
-    /// Rivet, given its loader, mod folder and log as launch arguments.
-    Rivet,
-    /// BepisLoader, given each process's BepInEx as launch arguments.
-    BepisLoader,
-}
-
-impl RuntimeLoader {
-    /// Top-level folders that live in the runtime folder instead of the game folder.
-    pub fn runtime_dirs(&self) -> &'static [&'static str] {
-        match self {
-            RuntimeLoader::Doorstop(d) => d.runtime_dirs,
-            RuntimeLoader::Shimloader => &[SHIMLOADER_DIR],
-            RuntimeLoader::MelonLoader => MELONLOADER_DIRS,
-            RuntimeLoader::Lovely => &[LOVELY_DIR],
-            RuntimeLoader::GDWeave => &[GDWEAVE_DIR],
-            RuntimeLoader::GodotML => &[GODOTML_MODS_DIR, GODOTML_LOADER_DIR],
-            RuntimeLoader::ReturnOfModding => &[ROM_DIR],
-            RuntimeLoader::Northstar => &[NORTHSTAR_DIR],
-            RuntimeLoader::Mio => &[MIO_MODS_DIR, MIO_CONFIG_DIR],
-            RuntimeLoader::Rivet => &[RIVET_DIR],
-            RuntimeLoader::BepisLoader => BEPISLOADER_DIRS,
-        }
-    }
-}
-
-/// Thunderstore mod loaders UMM can set a game up with, and how each is injected.
-pub fn thunderstore_inject(kind: &str) -> Option<Inject> {
-    match kind {
-        BEPINEX_KIND => Some(Inject::Doorstop),
-        SHIMLOADER_KIND => Some(Inject::Args),
-        k if is_melonloader(k) => Some(Inject::Args),
-        LOVELY_KIND => Some(Inject::Args),
-        GDWEAVE_KIND => Some(Inject::Args),
-        GODOTML_KIND => Some(Inject::Args),
-        UMM_KIND => Some(Inject::Doorstop),
-        ROM_KIND => Some(Inject::Args),
-        NORTHSTAR_KIND => Some(Inject::Args),
-        MIO_KIND => Some(Inject::Args),
-        RIVET_KIND => Some(Inject::Args),
-        BEPISLOADER_KIND => Some(Inject::Args),
-        _ => None,
-    }
-}
-
-/// A loader kind's name as people know it.
-pub fn loader_name(kind: &str) -> &str {
-    match kind {
-        BEPINEX_KIND => "BepInEx",
-        SHIMLOADER_KIND => "Shimloader",
-        k if is_melonloader(k) => "MelonLoader",
-        LOVELY_KIND => "Lovely",
-        GDWEAVE_KIND => "GDWeave",
-        GODOTML_KIND => "Godot Mod Loader",
-        UMM_KIND => "Unity Mod Manager",
-        ROM_KIND => "Return of Modding",
-        NORTHSTAR_KIND => "Northstar",
-        MIO_KIND => "MIO Mod Loader",
-        RIVET_KIND => "Rivet",
-        BEPISLOADER_KIND => "BepisLoader",
-        other => other,
-    }
-}
-
 impl GameDef {
     /// The Doorstop loader to inject through launch arguments, if this game uses one.
     pub fn doorstop(&self) -> Option<DoorstopLoader> {
-        let l = self.loader.as_ref()?;
-        (l.inject == Inject::Doorstop)
-            .then(|| doorstop_loader(&l.kind))
-            .flatten()
+        self.runtime_loader()
+            .filter(|_| {
+                self.loader
+                    .as_ref()
+                    .is_some_and(|l| l.inject == Inject::Doorstop)
+            })
+            .and_then(|k| k.doorstop())
     }
 
-    /// The loader that keeps its files in a runtime folder, if this game uses one.
-    pub fn runtime_loader(&self) -> Option<RuntimeLoader> {
-        if let Some(d) = self.doorstop() {
-            return Some(RuntimeLoader::Doorstop(d));
-        }
+    /// The loader that keeps its files in a runtime folder, if this game uses one: a loader
+    /// UMM knows, started as it starts that one.
+    pub fn runtime_loader(&self) -> Option<&'static dyn LoaderKind> {
         let l = self.loader.as_ref()?;
+        let k = loader_kind(&l.kind)?;
         match l.inject {
-            Inject::Args if l.kind == SHIMLOADER_KIND => Some(RuntimeLoader::Shimloader),
-            Inject::Args if is_melonloader(&l.kind) => Some(RuntimeLoader::MelonLoader),
-            Inject::Args if l.kind == LOVELY_KIND => Some(RuntimeLoader::Lovely),
-            Inject::Args if l.kind == GDWEAVE_KIND => Some(RuntimeLoader::GDWeave),
-            Inject::Args if l.kind == GODOTML_KIND => Some(RuntimeLoader::GodotML),
-            Inject::Args if l.kind == ROM_KIND => Some(RuntimeLoader::ReturnOfModding),
-            Inject::Args if l.kind == NORTHSTAR_KIND => Some(RuntimeLoader::Northstar),
-            Inject::Args if l.kind == MIO_KIND => Some(RuntimeLoader::Mio),
-            Inject::Args if l.kind == RIVET_KIND => Some(RuntimeLoader::Rivet),
-            Inject::Args if l.kind == BEPISLOADER_KIND => Some(RuntimeLoader::BepisLoader),
+            Inject::Doorstop if k.doorstop().is_some() => Some(k),
+            Inject::Args if k.inject() == Inject::Args => Some(k),
             _ => None,
         }
     }
@@ -1185,28 +863,22 @@ impl GameDef {
         if let Some(loader) = &self.loader {
             match loader.inject {
                 Inject::Files => {}
-                Inject::Doorstop if doorstop_loader(&loader.kind).is_some() => {}
+                Inject::Doorstop
+                    if loader_kind(&loader.kind).is_some_and(|k| k.doorstop().is_some()) => {}
                 Inject::Doorstop => {
                     return Err(GameDefError::Unsupported(format!(
-                        "loader kind `{}` cannot be injected with doorstop (supported: bepinex); use inject = \"files\"",
-                        loader.kind
+                        "loader kind `{}` cannot be injected with doorstop (supported: {}); use inject = \"files\"",
+                        loader.kind,
+                        loaders::kinds_injected(Inject::Doorstop).join(", ")
                     )))
                 }
                 Inject::Args
-                    if loader.kind == SHIMLOADER_KIND
-                        || loader.kind == LOVELY_KIND
-                        || loader.kind == GDWEAVE_KIND
-                        || loader.kind == GODOTML_KIND
-                        || loader.kind == ROM_KIND
-                        || loader.kind == NORTHSTAR_KIND
-                        || loader.kind == MIO_KIND
-                        || loader.kind == RIVET_KIND
-                        || loader.kind == BEPISLOADER_KIND
-                        || is_melonloader(&loader.kind) => {}
+                    if loader_kind(&loader.kind).is_some_and(|k| k.inject() == Inject::Args) => {}
                 Inject::Args => {
                     return Err(GameDefError::Unsupported(format!(
-                        "loader kind `{}` cannot be injected with arguments (supported: shimloader, melonloader, recursive-melonloader, lovely, gdweave, godotml, return-of-modding, northstar, mio, rivet, bepisloader); use inject = \"files\"",
-                        loader.kind
+                        "loader kind `{}` cannot be injected with arguments (supported: {}); use inject = \"files\"",
+                        loader.kind,
+                        loaders::kinds_injected(Inject::Args).join(", ")
                     )))
                 }
                 Inject::Env => {

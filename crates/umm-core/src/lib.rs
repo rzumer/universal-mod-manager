@@ -6,6 +6,7 @@ mod fomod;
 mod games;
 mod icons;
 mod launch;
+mod loaders;
 mod manual;
 mod patching;
 mod placement;
