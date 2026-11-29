@@ -297,6 +297,9 @@ details.all-files summary { cursor: pointer; font-weight: 600; margin-bottom: 8p
 .banner.ok { background: var(--ok-soft); border-color: transparent; }
 .banner.warn { background: var(--warn-soft); border-color: transparent; }
 .banner-actions { display: flex; gap: 6px; flex: none; }
+.mod-filter-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.mod-filter-bar .mod-filter { flex: 0 1 280px; min-width: 160px; }
+.mod-filter-bar .spacer { flex: 1; }
 .banner.info { background: var(--accent-soft, var(--surface)); border-color: transparent; }
 .release-notes { white-space: pre-wrap; font: inherit; font-size: 13px; max-height: 50vh; overflow: auto; margin: 0; }
 

@@ -28,6 +28,12 @@ export function modsTab(d) {
   const wsLocked = control && control !== "profile" ? wsItems : [];
   const wsName = (i) => i.title || `Workshop item ${i.id}`;
 
+  // The filter: words that must all be in a mod's name, id or source.
+  const words = () => (S.modFilter || "").toLowerCase().split(/\s+/).filter(Boolean);
+  const shows = (text) => words().every((w) => text.includes(w));
+  // Each row, what it is found by, and whether it can be switched.
+  const found = [];
+
   const move = async (from, to) => {
     if (to < 0 || to >= entries.length || from === to) return;
     const [e] = entries.splice(from, 1);
@@ -43,7 +49,8 @@ export function modsTab(d) {
     const grip = h("span", { class: `grip ${playing ? "off" : ""}`, title: playing ? "" : "Drag to reorder" }, icon("grip"));
     if (!playing) {
       grip.addEventListener("pointerdown", (ev) => {
-        if (ev.button !== 0) return;
+        // Hidden rows have no place to drop between: reordering waits for the filter to clear.
+        if (ev.button !== 0 || words().length) return;
         ev.preventDefault();
         grip.setPointerCapture(ev.pointerId);
         const list = row.parentElement;
@@ -102,9 +109,11 @@ export function modsTab(d) {
           ? pendingInstall(m)
           : null;
     const on = e.enabled && !lock;
+    const source = wi ? "steam workshop" : m?.thunderstore ? "thunderstore" : m?.nexusUrl ? "nexus mods" : m?.gamebananaUrl ? "gamebanana" : "";
+    const text = `${wi ? wsName(wi) : m?.name || ""} ${e.id} ${source}`.toLowerCase();
     const row = h(
       "li",
-      { class: `mod-row ${on ? "" : "disabled"} ${m || (wi && !wi.gone) ? "" : "missing"}` },
+      { class: `mod-row ${on ? "" : "disabled"} ${m || (wi && !wi.gone) ? "" : "missing"}`, hidden: !shows(text) },
       grip,
       h("span", { class: "order" }, i + 1),
       h(
@@ -198,16 +207,64 @@ export function modsTab(d) {
         ),
       ),
     );
+    found.push({ row, text, entry: e, switchable: !lock && !playing });
     return row;
   });
+
+  const filterBar = entries.length > 5 && (() => {
+    const count = h("span", { class: "muted small" });
+    const apply = () => {
+      let n = 0;
+      for (const f of found) {
+        f.row.hidden = !shows(f.text);
+        if (!f.row.hidden) n++;
+      }
+      count.textContent = words().length ? `${n} of ${found.length}` : "";
+    };
+    // Switches every mod the filter shows.
+    const setAll = async (enabled) => {
+      let changed = false;
+      for (const f of found) {
+        if (f.switchable && shows(f.text) && f.entry.enabled !== enabled) {
+          f.entry.enabled = enabled;
+          changed = true;
+        }
+      }
+      if (!changed) return;
+      renderMain();
+      await saveProfile();
+    };
+    const input = h("input", {
+      type: "search",
+      class: "mod-filter",
+      placeholder: "Filter mods…",
+      "aria-label": "Filter mods",
+      value: S.modFilter || "",
+      oninput: (ev) => {
+        S.modFilter = ev.target.value;
+        apply();
+      },
+    });
+    setTimeout(apply);
+    return h(
+      "div",
+      { class: "mod-filter-bar" },
+      input,
+      count,
+      h("span", { class: "spacer" }),
+      h("button", { class: "small ghost", disabled: playing, title: "Turn on every mod shown", onclick: () => setAll(true) }, "All on"),
+      h("button", { class: "small ghost", disabled: playing, title: "Turn off every mod shown", onclick: () => setAll(false) }, "All off"),
+    );
+  })();
 
   // Workshop items UMM does not control, after the profile's mods: always as Steam has them,
   // so locked, with no place in the order.
   const lockedWhy = "Subscribed in Steam: the game loads it through Steam, whatever the profile. Unsubscribe in Steam to remove it.";
-  const lockedRows = wsLocked.map((i) =>
-    h(
+  const lockedRows = wsLocked.map((i) => {
+    const text = `${wsName(i)} workshop:${i.id} steam workshop`.toLowerCase();
+    const row = h(
       "li",
-      { class: "mod-row locked", title: lockedWhy },
+      { class: "mod-row locked", title: lockedWhy, hidden: !shows(text) },
       h("span", { class: "grip off" }),
       h("span", { class: "order" }, ""),
       control === "steam"
@@ -235,8 +292,10 @@ export function modsTab(d) {
         { class: "row-actions" },
         h("button", { class: "icon-btn", title: "Open its Workshop page", "aria-label": "Open its Workshop page", onclick: () => attempt(() => api.openWorkshopWindow(S.gameId, i.id)) }, "↗"),
       ),
-    ),
-  );
+    );
+    found.push({ row, text, entry: null, switchable: false });
+    return row;
+  });
 
   return h(
     "section",
@@ -253,6 +312,7 @@ export function modsTab(d) {
       ),
     ),
     weiduPanel(entries, byId, playing),
+    filterBar,
     entries.length || lockedRows.length
       ? h("ol", { class: "mod-list" }, rows, lockedRows)
       : h(
