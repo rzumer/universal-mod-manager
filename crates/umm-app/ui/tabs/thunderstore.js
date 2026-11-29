@@ -1,10 +1,11 @@
 import { api } from "../api.js";
 import { refreshAll } from "../data.js";
-import { $, fmtBytes, h } from "../dom.js";
+import { $, fmtBytes, h, plural } from "../dom.js";
 import { banner, modal } from "../modals.js";
 import { S, attempt, toast } from "../state.js";
 import { renderMain } from "../main.js";
-import { storePage, storeRun } from "./store.js";
+import { storePage, storeRun, storeBanner, storeBanners, storeCheck, storeList, storeMore, storeRow, storeSearch, storeSelect, storeTab } from "./store.js";
+import { importProfile, shareProfile } from "../share.js";
 
 // ----- Thunderstore tab -----
 
@@ -223,3 +224,116 @@ export async function tsVersionsDialog(it) {
 
 export const tsInstall = (pkgs) => tsRun("Installing…", (c) => api.tsInstall(S.gameId, pkgs, S.profileName, c));
 export const tsUpdate = (names) => tsRun("Updating…", (c) => api.tsUpdate(S.gameId, names, S.profileName, c));
+
+/// The Thunderstore tab: the game's community's packages to browse, install and update, and
+/// r2modman profile codes to share or import.
+export function tsTab(d) {
+  const g = d.game;
+  const playing = S.session.phase !== "idle" && S.session.game === g.id;
+  const locked = playing || g.deployed || !!S.ts.busy;
+  const q = S.ts.query;
+  const p = S.ts.page;
+  // Sets one search option and searches again.
+  const set = (key) => (v) => {
+    q[key] = v;
+    loadTs(true);
+  };
+  const refresh = async () => {
+    const fresh = await attempt(() => api.tsRefresh(g.id));
+    if (fresh === false) toast("Thunderstore could not be reached; showing the last list downloaded", "error");
+    loadTs(true);
+  };
+
+  const banners = storeBanners(S.ts, g, playing);
+  if (p && !p.error && !p.loaderInstalled && p.loaderPackage)
+    banners.push(
+      storeBanner(
+        `${p.loaderName} is not installed yet. It comes with the first mod you install, or install it now.`,
+        h("button", { class: "primary small", disabled: locked, onclick: () => tsInstall([p.loaderPackage]) }, `Install ${p.loaderName}`),
+      ),
+    );
+  if (p?.updates?.length)
+    banners.push(
+      storeBanner(
+        `${plural(p.updates.length, "update")} available: ${p.updates.map((u) => u[0].split("-").slice(1).join("-")).join(", ")}`,
+        h("button", { class: "small", disabled: locked, onclick: () => tsUpdate([]) }, "Update all"),
+      ),
+    );
+  if (p?.stale) banners.push(storeBanner("Thunderstore could not be reached; this is the last list downloaded.", null, true));
+  if (p?.loaderWarning)
+    banners.push(
+      storeBanner(
+        p.loaderWarning,
+        h("button", { class: "small", disabled: locked, onclick: () => installByName(p.loaderSuggestion || "") }, "Install unlisted package…"),
+        true,
+      ),
+    );
+
+  const row = (it) =>
+    storeRow({
+      image: it.icon,
+      name: it.name.replaceAll("_", " "),
+      site: "thunderstore.io",
+      onOpen: () => attempt(() => api.openPackagePage(g.id, it.fullName)),
+      by: it.owner,
+      version: it.latest,
+      chips: it.deprecated && h("span", { class: "chip warn" }, "Deprecated"),
+      text: it.description,
+      meta: [`${fmtCount(it.downloads)} downloads`, `${it.rating} likes`, it.size && fmtBytes(it.size), it.categories.join(", ")],
+      dim: it.deprecated,
+      action: it.installed
+        ? h(
+            "div",
+            { class: "row" },
+            pinnedVersion(it.fullName)
+              ? h(
+                  "button",
+                  {
+                    class: "chip chip-button",
+                    disabled: locked,
+                    title: `Pinned to ${pinnedVersion(it.fullName)} in this profile. Click to follow the latest version instead.`,
+                    onclick: () => tsFollowLatest(it.fullName),
+                  },
+                  `Pinned ${pinnedVersion(it.fullName)}`,
+                )
+              : it.update
+              ? h("button", { class: "small", disabled: locked, onclick: () => tsUpdate([it.fullName]) }, `Update to ${it.latest}`)
+              : h("span", { class: "chip ok" }, `Installed ${it.installed}`),
+            h("button", { class: "ghost small", disabled: locked, title: "Install another version, older or newer", onclick: () => tsVersionsDialog(it) }, "Versions…"),
+          )
+        : h("button", { class: "primary small", disabled: locked, onclick: () => tsInstall([it.fullName]) }, "Install"),
+    });
+
+  return storeTab({
+    header: [
+      h("span", { class: "muted small" }, "r2modman profiles:"),
+      h("button", { class: "link", disabled: locked, onclick: shareProfile }, `Share “${S.profileName}”…`),
+      h("button", { class: "link", disabled: locked, onclick: importProfile }, "Import a profile…"),
+    ],
+    toolbar: [
+      storeSearch("Search mods", q, () => loadTs(true), 250),
+      storeSelect("Category", [["", "All categories"], ...(p?.categories || []).map((c) => [c, c])], q.category, set("category")),
+      storeSelect(
+        "Sort",
+        [
+          ["rating", "Top rated"],
+          ["downloads", "Most downloaded"],
+          ["updated", "Recently updated"],
+          ["name", "Name"],
+        ],
+        q.sort,
+        set("sort"),
+      ),
+      storeCheck("Installed", q.installedOnly, set("installedOnly")),
+      h("button", { class: "ghost small", onclick: refresh, title: "Download the package list again" }, "Refresh"),
+      h("button", { class: "ghost small", disabled: locked, onclick: () => installByName(""), title: "Install a Thunderstore package this game's list does not show" }, "Install unlisted package…"),
+    ],
+    banners,
+    count: p && !p.error && `${plural(p.total, "package")} · installs into the profile “${S.profileName}” with dependencies`,
+    list: storeList(p, { loading: "Loading packages… the first time can take a while for big communities.", noun: "package", retry: () => loadTs(true), row }),
+    more: storeMore(p, () => {
+      q.offset = p.items.length;
+      loadTs(false, true);
+    }),
+  });
+}
