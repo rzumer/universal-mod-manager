@@ -4268,7 +4268,7 @@ dependencies = [
 
 [[package]]
 name = "umm-app"
-version = "0.4.0"
+version = "1.0.0"
 dependencies = [
  "rfd",
  "serde",
@@ -4284,7 +4284,7 @@ dependencies = [
 
 [[package]]
 name = "umm-cli"
-version = "0.4.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "umm-core",
@@ -4293,7 +4293,7 @@ dependencies = [
 
 [[package]]
 name = "umm-core"
-version = "0.4.0"
+version = "1.0.0"
 dependencies = [
  "dirs",
  "flate2",
@@ -4322,7 +4322,7 @@ dependencies = [
 
 [[package]]
 name = "umm-deploy"
-version = "0.4.0"
+version = "1.0.0"
 dependencies = [
  "roxmltree",
  "same-file",
@@ -4336,7 +4336,7 @@ dependencies = [
 
 [[package]]
 name = "umm-fomod"
-version = "0.4.0"
+version = "1.0.0"
 dependencies = [
  "roxmltree",
  "serde",
@@ -4345,7 +4345,7 @@ dependencies = [
 
 [[package]]
 name = "umm-gamedef"
-version = "0.4.0"
+version = "1.0.0"
 dependencies = [
  "dirs",
  "globset",
@@ -4360,7 +4360,7 @@ dependencies = [
 
 [[package]]
 name = "umm-launch"
-version = "0.4.0"
+version = "1.0.0"
 dependencies = [
  "thiserror 1.0.69",
  "windows-sys 0.59.0",
@@ -4368,7 +4368,7 @@ dependencies = [
 
 [[package]]
 name = "umm-sources"
-version = "0.4.0"
+version = "1.0.0"
 dependencies = [
  "flate2",
  "serde",
@@ -4382,7 +4382,7 @@ dependencies = [
 
 [[package]]
 name = "umm-store"
-version = "0.4.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "bzip2",
