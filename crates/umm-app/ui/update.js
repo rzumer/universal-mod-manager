@@ -57,8 +57,8 @@ export async function updateSettings() {
     body: h(
       "div",
       {},
-      h("p", {}, `This is UMM ${version ?? ""}. New versions come from UMM's releases on GitHub.`),
-      h("label", { class: "check" }, box, h("span", {}, "Check for a new version when UMM starts (once a day at most)")),
+      h("p", {}, `Currently installed version: v${version ?? "0"}.`),
+      h("label", { class: "check" }, box, h("span", {}, "Check for a new version when UMM starts")),
     ),
     actions: [
       { label: "Close", value: null, class: "ghost" },
@@ -73,14 +73,14 @@ export async function checkNow() {
   const u = await attempt(api.checkUpdate);
   if (!u) return;
   store(KEY_LAST, String(Date.now()));
-  if (!u.version) return toast(`UMM ${u.current} is the latest version`, "ok");
+  if (!u.version) return toast(`UMM v${u.current} is the latest version`, "ok");
   store(KEY_SKIP, null);
   notice(u);
 }
 
 function notice(u) {
   document.querySelector(".banner.update")?.remove();
-  banner("info update", `UMM ${u.version} is available (you have ${u.current}).`, [
+  banner("info update", `UMM v${u.version} is available (you have v${u.current}).`, [
     h("button", { class: "small ghost", onclick: () => whatsNew(u) }, "What's new"),
     installButton(u),
     h(
