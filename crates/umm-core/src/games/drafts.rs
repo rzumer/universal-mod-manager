@@ -804,6 +804,10 @@ fn every_game_drafts_into_a_definition_that_is_still_that_game() {
             game("w3", &["bin/x64/witcher3.exe", "content/content0/x.bundle"]),
         ),
         (
+            "reengine",
+            game("mhr", &["MonsterHunterRise.exe", "re_chunk_000.pak"]),
+        ),
+        (
             "stardew",
             game(
                 "sdv",
