@@ -1,5 +1,5 @@
 // UMM's own updates: a check at startup (unless turned off), a notice with the release's
-// notes, and installing it (Windows) or opening its page.
+// notes, and installing it (Windows) or opening its page. A development build has none.
 
 import { api } from "./api.js";
 import { h } from "./dom.js";
@@ -38,7 +38,7 @@ export async function startupCheck() {
   try {
     u = await api.checkUpdate();
   } catch {
-    return; // Offline, or GitHub unavailable: nothing to say at startup.
+    return; // Offline, GitHub unavailable, or a development build: nothing to say at startup.
   }
   if (u.version && load(KEY_SKIP) !== u.version) notice(u);
 }
@@ -46,6 +46,19 @@ export async function startupCheck() {
 /** The sidebar's "Updates…": the version running, the startup check, and a check now. */
 export async function updateSettings() {
   const version = await attempt(api.appVersion);
+  if (await api.devBuild().catch(() => false)) {
+    await modal({
+      title: "Updates",
+      body: h(
+        "div",
+        {},
+        h("p", {}, `Version v${version ?? "0"}, a development build.`),
+        h("p", { class: "muted" }, "Development builds don't check for or install updates. Set UMM_DATA to keep their data apart from an installed UMM's."),
+      ),
+      actions: [{ label: "Close", value: null, class: "primary", focus: true }],
+    });
+    return;
+  }
   const box = h("input", { type: "checkbox", checked: autoCheck(), onchange: (e) => setAutoCheck(e.target.checked) });
   const choice = await modal({
     title: "Updates",

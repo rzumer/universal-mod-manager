@@ -209,14 +209,54 @@ fn sha256_file(path: &Path) -> Result<String> {
     Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// Whether this is a development build, which never updates itself: a debug build, or one
+/// run from a Cargo `target` folder (`cargo run`, `cargo tauri dev`, a release build run
+/// where it was built). An installed copy, even of one's own build, updates as any other.
+pub fn is_dev_build() -> bool {
+    cfg!(debug_assertions) || std::env::current_exe().is_ok_and(|e| in_cargo_target(&e))
+}
+
+/// Whether an exe is where Cargo builds it: `target/debug/`, `target/release/`, or the same
+/// below a target triple (`target/x86_64-pc-windows-msvc/release/`).
+fn in_cargo_target(exe: &Path) -> bool {
+    let dirs: Vec<String> = exe
+        .ancestors()
+        .skip(1)
+        .take(3)
+        .map(|d| {
+            d.file_name()
+                .map(|n| n.to_string_lossy().to_ascii_lowercase())
+                .unwrap_or_default()
+        })
+        .collect();
+    matches!(dirs.first().map(String::as_str), Some("debug" | "release"))
+        && dirs.iter().skip(1).any(|d| d == "target")
+}
+
+fn no_updates() -> CoreError {
+    CoreError::Invalid(
+        "this is a development build (a debug build, or one run from Cargo's target folder): \
+         it does not update itself"
+            .into(),
+    )
+}
+
 impl crate::Session {
-    /// The latest release of UMM, when it is newer than this one.
+    /// The latest release of UMM, when it is newer than this one. Refused in a development
+    /// build.
     pub fn check_update(&self) -> Result<Option<Release>> {
+        if is_dev_build() {
+            return Err(no_updates());
+        }
         check(self.http(), CURRENT_VERSION)
     }
 
-    /// Downloads a release's installer into the data folder's `updates/`, checked.
+    /// Downloads a release's installer into the data folder's `updates/`, checked. Refused in
+    /// a development build.
     pub fn download_update(&self, installer: &Installer, progress: Progress) -> Result<PathBuf> {
+        if is_dev_build() {
+            return Err(no_updates());
+        }
         download(
             self.http(),
             installer,
@@ -238,6 +278,32 @@ impl crate::Session {
 mod tests {
     use super::*;
     use umm_sources::net::FakeHttp;
+
+    #[test]
+    fn builds_run_where_cargo_made_them_are_development_builds() {
+        for (exe, dev) in [
+            (r"C:\src\umm\target\debug\umm-app.exe", true),
+            (r"C:\src\umm\target\release\umm-app.exe", true),
+            (
+                r"C:\src\umm\target\x86_64-pc-windows-msvc\release\umm.exe",
+                true,
+            ),
+            ("/home/me/umm/target/release/umm", true),
+            (
+                r"C:\Users\me\AppData\Local\Universal Mod Manager\umm-app.exe",
+                false,
+            ),
+            (r"C:\Program Files\Universal Mod Manager\umm-app.exe", false),
+            // A release folder of one's own, not Cargo's.
+            (r"D:\release\umm-app.exe", false),
+            ("umm", false),
+        ] {
+            let exe = exe.replace(['\\', '/'], std::path::MAIN_SEPARATOR_STR);
+            assert_eq!(in_cargo_target(Path::new(&exe)), dev, "{exe}");
+        }
+        // The tests themselves are a debug build.
+        assert!(is_dev_build());
+    }
 
     #[test]
     fn versions_compare_as_numbers() {

@@ -887,7 +887,9 @@ More text.` : "",
     { store: "Epic Games", name: "Cyberpunk 2077", path: "C:\\Program Files\\Epic Games\\Cyberpunk2077", exe: "bin/x64/Cyberpunk2077.exe", engine: "Unknown engine", definedAs: null },
     { store: "GOG", name: "Stardew Valley", path: "D:\\GOG Games\\Stardew Valley", exe: "Stardew Valley.exe", engine: "MonoGame", definedAs: "stardew-valley" },
   ],
-  app_version: () => "0.4.0",
+  app_version: () => "1.0.0",
+  // `?dev` previews a development build.
+  dev_build: () => q.has("dev"),
   check_update: () => ({
     current: "0.4.0",
     version: "0.5.0",

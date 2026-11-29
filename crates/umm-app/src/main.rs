@@ -125,6 +125,7 @@ macro_rules! umm_handlers {
             crate::steam::store_games,
             crate::update::check_update,
             crate::update::app_version,
+            crate::update::dev_build,
             crate::update::open_release_page,
             crate::update::install_update,
         ]

@@ -60,6 +60,12 @@ pub fn app_version() -> String {
     CURRENT_VERSION.to_string()
 }
 
+/// Whether this is a development build, which does not update itself.
+#[tauri::command]
+pub fn dev_build() -> bool {
+    umm_core::update::is_dev_build()
+}
+
 /// Opens the newer release's page in the browser.
 #[tauri::command]
 pub fn open_release_page(state: State<'_, AppState>) -> Res<()> {

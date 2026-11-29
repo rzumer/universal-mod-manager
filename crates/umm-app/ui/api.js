@@ -132,6 +132,7 @@ export const api = {
   storeGames: () => backend.invoke("store_games"),
   checkUpdate: () => backend.invoke("check_update"),
   appVersion: () => backend.invoke("app_version"),
+  devBuild: () => backend.invoke("dev_build"),
   openReleasePage: () => backend.invoke("open_release_page"),
   installUpdate: () => backend.invoke("install_update"),
 };
