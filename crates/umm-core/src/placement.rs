@@ -667,9 +667,14 @@ impl Session {
                 ),
                 Ok(p) => match def.map_mod_file(mod_id, &p)? {
                     None => (None, Some("no install rule matches".to_string()), false),
+                    // A protected game file the mod may replace is placed like any other.
                     Some(t)
                         if def.is_protected(&t)
-                            && root.as_ref().is_none_or(|r| t.to_path(r).exists()) =>
+                            && root.as_ref().is_none_or(|r| t.to_path(r).exists())
+                            && !meta
+                                .replaces
+                                .iter()
+                                .any(|a| a.eq_ignore_ascii_case(t.as_str())) =>
                     {
                         (
                             None,
@@ -706,6 +711,32 @@ impl Session {
             game_folders: ix.folders(3),
             files: placed,
         })
+    }
+
+    /// Allows a mod to replace a game file the game definition protects (`target`, its path in
+    /// the game folder), or takes that back. Refused while mods are deployed.
+    pub fn allow_replace(
+        &self,
+        game_id: &str,
+        mod_id: &str,
+        target: &str,
+        allow: bool,
+    ) -> Result<ModMeta> {
+        let game = self.data.game(game_id);
+        let _lock = GameLock::acquire(&game)?;
+        if game.journal_path().exists() {
+            return Err(CoreError::Deployed(game_id.into()));
+        }
+        let meta = umm_store::load_mod(&game, mod_id)?;
+        let mut replaces: Vec<String> = meta
+            .replaces
+            .into_iter()
+            .filter(|r| !r.eq_ignore_ascii_case(target))
+            .collect();
+        if allow {
+            replaces.push(target.to_string());
+        }
+        Ok(umm_store::set_replaces(&game, mod_id, &replaces)?)
     }
 
     /// Sets where a mod's files go, as the user chose; `None` goes back to UMM's suggestion.

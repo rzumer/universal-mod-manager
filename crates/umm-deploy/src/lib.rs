@@ -24,7 +24,8 @@ pub use journal::{Journal, Method, Op, Phase, JOURNAL_VERSION};
 pub use list::ListFormat;
 pub use lock::GameLock;
 pub use plan::{
-    build_plan, Conflict, Plan, PlannedExternal, PlannedFile, PlannedIni, PlannedList, Skipped,
+    build_plan, Conflict, Plan, PlannedExternal, PlannedFile, PlannedIni, PlannedList,
+    ProtectedFile, Skipped,
 };
 pub use revert::{revert, RevertReport};
 

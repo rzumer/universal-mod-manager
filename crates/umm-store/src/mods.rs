@@ -40,6 +40,11 @@ pub struct ModMeta {
     /// install rules.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement: Option<Placement>,
+    /// Game files this mod may replace although the game definition protects them (a patch
+    /// that ships a rebuilt exe), by their path in the game folder: allowed one by one. Put
+    /// back like any other replaced file afterwards.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replaces: Vec<String>,
     /// For a mod with a FOMOD installer: the choices made and the files they install, which
     /// replace the placement's folder and skip list (its game folder still applies).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -357,6 +362,7 @@ fn stage_mod(
         nexus: opts.nexus.clone(),
         gamebanana: opts.gamebanana.clone(),
         placement: None,
+        replaces: Vec::new(),
         fomod: None,
         files,
     };
@@ -716,6 +722,26 @@ pub fn set_placement(game: &GameDir, id: &str, placement: Option<Placement>) -> 
         ),
         None => None,
     };
+    write_toml(&game.mod_dir(id).join(MOD_META_FILE), &meta)?;
+    Ok(meta)
+}
+
+/// Sets the protected game files a mod may replace (paths in the game folder), each once.
+pub fn set_replaces(game: &GameDir, id: &str, replaces: &[String]) -> Result<ModMeta> {
+    let mut meta = load_mod(game, id)?;
+    let mut paths: Vec<String> = Vec::new();
+    for r in replaces {
+        let p = RelPath::parse(r)?;
+        if p.is_root() {
+            return Err(StoreError::Placement("the game folder itself".into()));
+        }
+        let p = p.to_string();
+        if !paths.iter().any(|x| x.eq_ignore_ascii_case(&p)) {
+            paths.push(p);
+        }
+    }
+    paths.sort_by_key(|p| p.to_ascii_lowercase());
+    meta.replaces = paths;
     write_toml(&game.mod_dir(id).join(MOD_META_FILE), &meta)?;
     Ok(meta)
 }

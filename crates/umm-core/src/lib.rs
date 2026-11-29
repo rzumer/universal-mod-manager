@@ -397,6 +397,11 @@ impl Session {
             .as_deref()
             .and_then(|m| umm_store::load_mod(&game, m).ok());
         let previous = previous_meta.as_ref().and_then(|m| m.placement.clone());
+        // Protected game files the mod was allowed to replace: still allowed for its update.
+        let replaces = previous_meta
+            .as_ref()
+            .map(|m| m.replaces.clone())
+            .unwrap_or_default();
         opts.keep_top_dirs.extend(def.content_top_dirs());
         if let Ok(Some((root, _))) = self.install_path(&def.def) {
             if let Ok(rd) = fs::read_dir(&root) {
@@ -432,6 +437,11 @@ impl Session {
                 self.fomod_imported(&def, meta, previous_meta.map(|m| (m.fomod, m.placement)))?
             }
             None => umm_store::import_mod(&game, src, &opts)?,
+        };
+        let meta = if replaces.is_empty() || !meta.replaces.is_empty() {
+            meta
+        } else {
+            umm_store::set_replaces(&game, &meta.id, &replaces)?
         };
         let mut p = umm_store::load_profile(&game, profile)?;
         if p.position(&meta.id).is_none() {

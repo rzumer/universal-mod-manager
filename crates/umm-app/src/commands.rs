@@ -232,6 +232,22 @@ pub async fn set_placement(
     .await
 }
 
+/// Allows a mod to replace a protected game file (its path in the game folder), or takes
+/// that back.
+#[tauri::command]
+pub async fn allow_replace(
+    state: State<'_, AppState>,
+    game: String,
+    id: String,
+    target: String,
+    allow: bool,
+) -> Res<ModDto> {
+    blocking(&state, move |s| {
+        s.allow_replace(&game, &id, &target, allow).map(Into::into)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn remove_mod(state: State<'_, AppState>, game: String, id: String) -> Res<()> {
     blocking(&state, move |s| s.remove_mod(&game, &id)).await

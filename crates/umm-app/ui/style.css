@@ -271,6 +271,8 @@ details.all-files summary { cursor: pointer; font-weight: 600; margin-bottom: 8p
 /* ---------- health ---------- */
 .findings { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .findings li { display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+.skip-why { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.skip-why button { flex: none; }
 .findings .finding-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .findings li > button { flex: none; align-self: center; }
 .badge { font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.04em; padding: 1px 7px; border-radius: 999px; flex: none; }

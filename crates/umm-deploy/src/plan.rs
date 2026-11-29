@@ -23,6 +23,8 @@ pub struct Plan {
     /// The game definition's folders outside the game folder, resolved: name → absolute
     /// path. A target `@<name>/…` goes there (see [`umm_gamedef::folder_of`]).
     pub folders: BTreeMap<String, PathBuf>,
+    /// Mods' files over protected game files: those left out, and those allowed.
+    pub protected: Vec<ProtectedFile>,
 }
 
 /// An ini setting UMM sets while mods are deployed. Skipped when the file does not exist (the
@@ -83,6 +85,19 @@ pub struct Conflict {
     pub overridden: Vec<String>,
 }
 
+/// A mod's file that would replace a game file the game definition protects (its exe): left
+/// out unless the mod is allowed to replace it.
+#[derive(Debug, Clone)]
+pub struct ProtectedFile {
+    pub owner: String,
+    /// In the mod.
+    pub file: String,
+    /// In the game folder.
+    pub target: RelPath,
+    /// Allowed for this mod, so deployed.
+    pub allowed: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct Skipped {
     pub owner: String,
@@ -127,6 +142,7 @@ pub fn build_plan(
 
     let mut entries: BTreeMap<String, Entry> = BTreeMap::new();
     let mut skipped = Vec::new();
+    let mut protected = Vec::new();
     for (id, version, identity) in &sources {
         let (meta, dir) = match load_mod_version(game, id, version.as_deref()) {
             Ok(m) => m,
@@ -151,6 +167,14 @@ pub fn build_plan(
             continue;
         }
         let identity = *identity || meta.layout == Layout::Game;
+        // The protected game files it may replace: allowed for the mod, so for every version
+        // of it (a pinned one reads them from the mod's own record).
+        let allowed = match version {
+            Some(_) => umm_store::load_mod(game, id)
+                .map(|m| m.replaces)
+                .unwrap_or_else(|_| meta.replaces.clone()),
+            None => meta.replaces.clone(),
+        };
         // Each stored file to deploy, and its path before the install rules: from the mod's
         // FOMOD choices, its placement, or as stored.
         let mut items: Vec<(&String, RelPath)> = Vec::new();
@@ -227,10 +251,21 @@ pub fn build_plan(
                 continue;
             }
             if def.is_protected(&target) && root.is_none_or(|r| target.to_path(r).exists()) {
-                skipped.push(skip(&format!(
-                    "{target} is a game file protected by the game definition"
-                )));
-                continue;
+                let is_allowed = allowed
+                    .iter()
+                    .any(|a| a.eq_ignore_ascii_case(target.as_str()));
+                protected.push(ProtectedFile {
+                    owner: id.clone(),
+                    file: file.clone(),
+                    target: target.clone(),
+                    allowed: is_allowed,
+                });
+                if !is_allowed {
+                    skipped.push(skip(&format!(
+                        "{target} is a game file protected by the game definition"
+                    )));
+                    continue;
+                }
             }
             let planned = PlannedFile {
                 writable: def.is_writable(&target),
@@ -290,5 +325,6 @@ pub fn build_plan(
         ini: Vec::new(),
         lists: Vec::new(),
         folders: BTreeMap::new(),
+        protected,
     })
 }

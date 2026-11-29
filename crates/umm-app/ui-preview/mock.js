@@ -5,6 +5,8 @@
 const listeners = {};
 const emit = (event, payload) => (listeners[event] || []).forEach((cb) => cb(payload));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Protected game files mods were allowed to replace: `<mod>/<target>`.
+const allowedReplaces = new Set();
 // The sample Steam session: signed in once the sign-in page is opened.
 const mockSteam = { signedIn: false, subscribed: new Set() };
 /// A square icon in two colours, as a `data:` URL.
@@ -496,10 +498,17 @@ More text.` : "",
             ],
           }
         : null,
-      skipped: on.includes("hd-textures")
-        ? [{ owner: "hd-textures", file: "ExampleGame.exe", reason: "ExampleGame.exe is protected by the game definition" }]
-        : [],
+      skipped:
+        on.includes("hd-textures") && !allowedReplaces.has("hd-textures/ExampleGame.exe")
+          ? [{ owner: "hd-textures", file: "ExampleGame.exe", reason: "ExampleGame.exe is a game file protected by the game definition", allow: "ExampleGame.exe" }]
+          : [],
+      allowed: on.includes("hd-textures") && allowedReplaces.has("hd-textures/ExampleGame.exe") ? [{ owner: "hd-textures", target: "ExampleGame.exe" }] : [],
     };
+  },
+  allow_replace: ({ id, target, allow }) => {
+    if (allow) allowedReplaces.add(`${id}/${target}`);
+    else allowedReplaces.delete(`${id}/${target}`);
+    return mods[Object.keys(mods).find((g) => mods[g].some((m) => m.id === id))].find((m) => m.id === id);
   },
   pick_path: () => null,
   import_mod: () => {

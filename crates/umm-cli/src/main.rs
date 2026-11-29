@@ -1,3 +1,7 @@
+// clap's generated parser for this many commands has a large stack frame in unoptimised
+// (debug) builds only; release builds are unaffected.
+#![allow(clippy::large_unopt_stack_frames)]
+
 mod error;
 mod gamebanana;
 mod nexus;
@@ -362,6 +366,17 @@ enum Cmd {
     /// Show or edit a profile
     #[command(subcommand)]
     Profile(ProfileCmd),
+    /// Let a mod replace a game file the game definition protects (its exe, for a patch that
+    /// ships a rebuilt one); put back like any other file afterwards
+    AllowReplace {
+        game: String,
+        id: String,
+        /// The file's path in the game folder, as `umm plan` shows it
+        file: String,
+        /// Take the permission back
+        #[arg(long)]
+        undo: bool,
+    },
     /// Show what a deploy would do, without changing anything
     Plan {
         game: String,
@@ -1068,6 +1083,19 @@ fn run(cli: Cli) -> Result<()> {
             println!("removed `{id}`");
         }
         Cmd::Profile(cmd) => profile_cmd(&s, cmd)?,
+        Cmd::AllowReplace {
+            game,
+            id,
+            file,
+            undo,
+        } => {
+            s.allow_replace(&game, &id, &file, !undo)?;
+            if undo {
+                println!("{id} no longer replaces {file}");
+            } else {
+                println!("{id} may replace {file}; the game's own comes back after each launch");
+            }
+        }
         Cmd::Plan { game, profile } => {
             let plan = s.plan(&game, &profile)?;
             println!(
@@ -1093,6 +1121,23 @@ fn run(cli: Cli) -> Result<()> {
                 println!("skipped:");
                 for k in &plan.skipped {
                     println!("  {}:{} ({})", k.owner, k.file, k.reason);
+                    if let Some(p) = plan
+                        .protected
+                        .iter()
+                        .find(|p| !p.allowed && p.owner == k.owner && p.file == k.file)
+                    {
+                        println!(
+                            "    allow it with `umm allow-replace {game} {} {}`",
+                            p.owner, p.target
+                        );
+                    }
+                }
+            }
+            let allowed: Vec<_> = plan.protected.iter().filter(|p| p.allowed).collect();
+            if !allowed.is_empty() {
+                println!("protected game files replaced (allowed):");
+                for p in allowed {
+                    println!("  {} by {}", p.target, p.owner);
                 }
             }
             for i in s.ini_preview(&game)? {

@@ -33,6 +33,7 @@ macro_rules! umm_handlers {
             commands::remove_mod,
             commands::placement_view,
             commands::set_placement,
+            commands::allow_replace,
             commands::set_install_path,
             commands::launch,
             commands::stop_waiting,

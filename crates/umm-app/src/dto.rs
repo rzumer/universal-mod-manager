@@ -226,6 +226,8 @@ pub struct PlanDto {
     pub files: Vec<PlanFile>,
     pub conflicts: Vec<ConflictDto>,
     pub skipped: Vec<SkippedDto>,
+    /// Protected game files mods were allowed to replace.
+    pub allowed: Vec<AllowedDto>,
     /// The game's plugin list while deployed, for games that keep one.
     pub plugins: Option<PluginListDto>,
     /// Ini settings set while deployed.
@@ -317,6 +319,16 @@ pub struct SkippedDto {
     pub owner: String,
     pub file: String,
     pub reason: String,
+    /// For a protected game file: its path, which the mod can be allowed to replace.
+    pub allow: Option<String>,
+}
+
+/// A protected game file a mod was allowed to replace.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AllowedDto {
+    pub owner: String,
+    pub target: String,
 }
 
 impl From<Plan> for PlanDto {
@@ -344,9 +356,23 @@ impl From<Plan> for PlanDto {
                 .skipped
                 .into_iter()
                 .map(|s| SkippedDto {
+                    allow: p
+                        .protected
+                        .iter()
+                        .find(|x| !x.allowed && x.owner == s.owner && x.file == s.file)
+                        .map(|x| x.target.to_string()),
                     owner: s.owner,
                     file: s.file,
                     reason: s.reason,
+                })
+                .collect(),
+            allowed: p
+                .protected
+                .iter()
+                .filter(|x| x.allowed)
+                .map(|x| AllowedDto {
+                    owner: x.owner.clone(),
+                    target: x.target.to_string(),
                 })
                 .collect(),
             plugins: None,

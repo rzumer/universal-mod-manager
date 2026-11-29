@@ -1,10 +1,26 @@
 import { api } from "../api.js";
+import { loadPlan } from "../data.js";
 import { $, h } from "../dom.js";
 import { banner, confirmModal } from "../modals.js";
 import { S, attempt } from "../state.js";
 import { renderMain } from "./gamebanana.js";
 
 // ----- Files tab -----
+
+/// Lets a mod replace a protected game file (its exe, for a patch that ships a rebuilt one),
+/// after asking; or takes that back.
+async function allowReplace(mod, target, allow) {
+  if (allow) {
+    const ok = await confirmModal(
+      `Let ${mod} replace ${target}?`,
+      `Protected so mods don't replace it by accident. Allow it for a mod made to replace it, like a patch with a rebuilt exe; the game's own comes back when it closes.`,
+      "Allow",
+    );
+    if (!ok) return;
+  }
+  const done = await attempt(() => api.allowReplace(S.gameId, mod, target, allow), allow ? `${mod} may replace ${target}` : `${mod} no longer replaces ${target}`);
+  if (done) await loadPlan();
+}
 
 // ----- Configs tab -----
 
@@ -329,7 +345,24 @@ export function filesTab() {
       : h("p", { class: "muted" }, "No two enabled mods ship the same file."),
     p.skipped.length > 0 && [
       h("h3", {}, "Skipped files"),
-      table(["Mod", "File", "Why"], p.skipped.map((s) => [s.owner, h("code", {}, s.file), s.reason])),
+      table(
+        ["Mod", "File", "Why"],
+        p.skipped.map((s) => [
+          s.owner,
+          h("code", {}, s.file),
+          s.allow
+            ? h("span", { class: "skip-why" }, s.reason, h("button", { class: "small", onclick: () => allowReplace(s.owner, s.allow, true) }, "Allow…"))
+            : s.reason,
+        ]),
+      ),
+    ],
+    p.allowed?.length > 0 && [
+      h("h3", {}, "Protected game files replaced"),
+      h("p", { class: "muted" }, "Allowed for these mods; the game's own files come back when it closes."),
+      table(
+        ["Mod", "Game file", ""],
+        p.allowed.map((a) => [a.owner, h("code", {}, a.target), h("button", { class: "small ghost", onclick: () => allowReplace(a.owner, a.target, false) }, "Undo")]),
+      ),
     ],
     p.settings?.length > 0 && [
       h("h3", {}, "Game settings"),
