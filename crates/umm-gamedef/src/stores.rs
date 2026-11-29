@@ -42,7 +42,9 @@ pub fn installed() -> Vec<StoreGame> {
     games
 }
 
-/// `exe` relative to `folder`, when it is in it.
+/// `exe` relative to `folder`, when it is in it. (GOG Galaxy's records are only read on
+/// Windows; the tests use it everywhere.)
+#[cfg_attr(not(windows), allow(dead_code))]
 fn relative(folder: &Path, exe: &Path) -> Option<String> {
     let rel = exe.strip_prefix(folder).ok()?;
     let s = rel.to_string_lossy().replace('\\', "/");
