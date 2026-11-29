@@ -5,12 +5,78 @@ import { fomodDialog } from "../dialogs/fomod.js";
 import { patcherChip, pendingInstall, placementDialog } from "../dialogs/install.js";
 import { $, fmtBytes, h, icon } from "../dom.js";
 import { modIcon, workshopIcon, workshopId } from "../icons.js";
-import { S, attempt } from "../state.js";
-import { renderMain } from "./gamebanana.js";
-import { tsFollowLatest } from "./thunderstore.js";
+import { S, attempt, toast } from "../state.js";
+import { loadGb, renderMain } from "./gamebanana.js";
+import { loadNexus } from "./nexus.js";
+import { tsFollowLatest, tsUpdate } from "./thunderstore.js";
 import { weiduPanel } from "./weidu.js";
 
 // ----- Mods tab -----
+
+/** Asks each source the game's mods come from for newer versions, at once. */
+async function checkUpdates(d) {
+  const game = S.gameId;
+  S.modUpdates = { game, busy: true, map: {} };
+  renderMain();
+  const map = {};
+  const failed = [];
+  const jobs = [];
+  if (d.game.thunderstore && d.mods.some((m) => m.thunderstore))
+    jobs.push(
+      api
+        .tsSearch(game, { ...S.ts.query, text: "", installedOnly: true, offset: 0, limit: 1 })
+        .then((p) => {
+          for (const [full, , to] of p.updates || []) {
+            const m = d.mods.find((x) => x.thunderstore === full);
+            if (m) map[m.id] = { source: "thunderstore", to, full };
+          }
+        })
+        .catch(() => failed.push("Thunderstore")),
+    );
+  if (d.mods.some((m) => m.nexusUrl))
+    jobs.push(
+      api
+        .nexusUpdates(game)
+        .then((us) => {
+          for (const u of us) if (u.state === "newer") map[u.id] = { source: "nexus", to: u.newVersion };
+        })
+        .catch(() => failed.push("Nexus Mods")),
+    );
+  if (d.mods.some((m) => m.gamebananaUrl))
+    jobs.push(
+      api
+        .gbUpdates(game)
+        .then((us) => {
+          for (const u of us) if (u.state === "newer") map[u.id] = { source: "gamebanana", to: u.newVersion };
+        })
+        .catch(() => failed.push("GameBanana")),
+    );
+  await Promise.all(jobs);
+  if (S.gameId !== game) return;
+  S.modUpdates = { game, busy: false, map };
+  renderMain();
+  const n = Object.keys(map).length;
+  if (failed.length) toast(`Could not check ${failed.join(", ")}`, "error");
+  else if (!jobs.length) toast("None of this game's mods come from a site UMM can check");
+  else toast(n ? `${n} mod${n === 1 ? " has an update" : "s have updates"}` : "Every mod is up to date", "ok");
+}
+
+/** A row's "update available" chip: Thunderstore's installs at once, the others open their tab. */
+function updateChip(u, playing) {
+  const open = (tab, load) => () => {
+    S.tab = tab;
+    renderMain();
+    load(true);
+  };
+  const go =
+    u.source === "thunderstore"
+      ? () => tsUpdate([u.full])
+      : u.source === "nexus"
+        ? open("nexus", loadNexus)
+        : open("gamebanana", loadGb);
+  const where = { thunderstore: "Update it now", nexus: "Open the Nexus Mods tab to update it", gamebanana: "Open the GameBanana tab to update it" }[u.source];
+  return h("button", { class: "chip ok chip-button", disabled: playing, title: where, onclick: go }, u.to ? `Update to ${u.to}` : "Update available");
+}
 
 
 export function modsTab(d) {
@@ -147,6 +213,7 @@ export function modsTab(d) {
             : m
               ? `${m.thunderstore ? "Thunderstore · " : m.nexusUrl ? "Nexus Mods · " : m.gamebananaUrl ? "GameBanana · " : ""}${e.id} · ${m.files} file${m.files === 1 ? "" : "s"} · ${fmtBytes(m.size)}`
               : "No longer installed — remove it from the profile or import it again",
+          S.modUpdates?.game === S.gameId && S.modUpdates.map[e.id] && updateChip(S.modUpdates.map[e.id], playing),
           m?.thunderstore && e.version
             ? h(
                 "button",
@@ -307,6 +374,12 @@ export function modsTab(d) {
       h(
         "div",
         { class: "toolbar-actions" },
+        d.mods.some((m) => m.thunderstore || m.nexusUrl || m.gamebananaUrl) &&
+          h(
+            "button",
+            { class: "ghost", onclick: () => checkUpdates(d), disabled: S.modUpdates?.busy && S.modUpdates.game === S.gameId },
+            S.modUpdates?.busy && S.modUpdates.game === S.gameId ? "Checking…" : "Check for updates",
+          ),
         h("button", { onclick: () => importFrom("archive"), disabled: playing || S.busy }, "Import archive…"),
         h("button", { onclick: () => importFrom("folder"), disabled: playing || S.busy }, "Import folder…"),
       ),
