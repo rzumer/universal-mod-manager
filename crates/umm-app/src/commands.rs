@@ -59,6 +59,12 @@ pub async fn startup(state: State<'_, AppState>) -> Res<StartupDto> {
             data_dir: s.data().root().display().to_string(),
             recovery: recovery_results(s),
             def_errors: errors.into_iter().map(|e| e.to_string()).collect(),
+            upgraded: s.data().upgraded().map(|u| crate::dto::UpgradeDto {
+                from: u.from,
+                to: u.to,
+                changes: u.changes.iter().map(|c| c.to_string()).collect(),
+                backup: u.backup.display().to_string(),
+            }),
         })
     })
     .await

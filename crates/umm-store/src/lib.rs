@@ -4,12 +4,14 @@
 //! mods, profiles and settings untouched. Game data is deleted only on an explicit request.
 
 pub mod fsutil;
+pub mod migrate;
 mod mods;
 mod placement;
 mod profile;
 pub mod versions;
 
 pub use fsutil::{IoCtx, IoError};
+pub use migrate::Upgrade;
 pub use mods::{
     archive_kind, extract_zip, import_mod, list_mods, load_mod, name_archive, remove_mod,
     set_fomod, set_placement, slugify, sniff_archive, verify_mod, ArchiveKind, FileIssue,
@@ -69,6 +71,8 @@ pub enum StoreError {
     NewerFormat { found: u32 },
     #[error("this data folder has an unknown format, {0}")]
     UnknownFormat(u32),
+    #[error("upgrading the data folder from format {from}: {message}")]
+    Migration { from: u32, message: String },
 }
 
 /// The data folder's format: how everything in it is written (game files, mods, profiles,
@@ -85,11 +89,10 @@ struct FormatFile {
     format: u32,
 }
 
-/// Upgrades a data folder written in an older format, one format at a time. Format 1 is the
-/// first, so there is nothing to upgrade from yet: each later format adds its step here,
-/// with a fixture of the format before it (`crates/umm-core/tests/fixtures/`).
-fn upgrade(_root: &Path, from: u32) -> Result<()> {
-    Err(StoreError::UnknownFormat(from))
+/// Upgrades a data folder written in an older format, one format at a time (see
+/// [`migrate`]).
+fn upgrade(root: &Path, from: u32) -> Result<Upgrade> {
+    migrate::migrate(root, from, DATA_FORMAT, migrate::MIGRATIONS)
 }
 
 pub type Result<T, E = StoreError> = std::result::Result<T, E>;
@@ -111,6 +114,8 @@ pub(crate) fn write_toml<T: Serialize>(path: &Path, value: &T) -> Result<()> {
 #[derive(Debug, Clone)]
 pub struct DataDir {
     root: PathBuf,
+    /// The upgrade from an older format done when it was opened, if any.
+    upgraded: Option<Upgrade>,
 }
 
 impl DataDir {
@@ -132,12 +137,18 @@ impl DataDir {
         let games = root.join("games");
         fs::create_dir_all(&games).ctx(|| format!("creating {}", games.display()))?;
         let marker = root.join(FORMAT_FILE);
+        let mut upgraded = None;
         if marker.is_file() {
             let found = read_toml::<FormatFile>(&marker)?.format;
             match found.cmp(&DATA_FORMAT) {
                 std::cmp::Ordering::Greater => return Err(StoreError::NewerFormat { found }),
-                std::cmp::Ordering::Less => upgrade(&root, found)?,
-                std::cmp::Ordering::Equal => return Ok(Self { root }),
+                std::cmp::Ordering::Less => upgraded = Some(upgrade(&root, found)?),
+                std::cmp::Ordering::Equal => {
+                    return Ok(Self {
+                        root,
+                        upgraded: None,
+                    })
+                }
             }
         }
         // A new folder, or one from before the marker (written as format 1), or just upgraded.
@@ -147,7 +158,12 @@ impl DataDir {
                 format: DATA_FORMAT,
             },
         )?;
-        Ok(Self { root })
+        Ok(Self { root, upgraded })
+    }
+
+    /// The upgrade from an older format done when the folder was opened, if any.
+    pub fn upgraded(&self) -> Option<&Upgrade> {
+        self.upgraded.as_ref()
     }
 
     pub fn root(&self) -> &Path {

@@ -352,6 +352,7 @@ const handlers = {
     dataDir: "C:\\Users\\you\\AppData\\Roaming\\umm",
     recovery: [],
     defErrors: [],
+    upgraded: null,
   }),
   recover_all: () => [],
   // Workshop items Steam has for the sample game: subscribed, one not downloaded, one with an

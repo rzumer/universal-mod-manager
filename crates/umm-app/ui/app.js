@@ -31,6 +31,10 @@ function showStartup(st) {
       } }, "Try again"),
     ]);
   for (const err of st.defErrors) banner("warn", `Game definition not loaded: ${err}`);
+  if (st.upgraded)
+    banner("ok", `UMM updated its data for this version (${st.upgraded.changes.join("; ") || `format ${st.upgraded.from} to ${st.upgraded.to}`}). A copy of its settings from before is kept for older versions of UMM.`, [
+      h("button", { class: "small ghost", onclick: () => attempt(() => api.openFolder(st.upgraded.backup)) }, "Open the copy"),
+    ]);
 }
 
 function setupDrop() {

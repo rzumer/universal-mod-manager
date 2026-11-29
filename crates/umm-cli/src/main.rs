@@ -681,6 +681,15 @@ fn print_report(r: &RevertReport) {
 
 fn run(cli: Cli) -> Result<()> {
     let s = Session::open(cli.data).context("opening the data folder")?;
+    if let Some(u) = s.data().upgraded() {
+        eprintln!(
+            "upgraded the data folder from format {} to {} ({}); its records from before are in {}",
+            u.from,
+            u.to,
+            u.changes.join("; "),
+            u.backup.display()
+        );
+    }
     match cli.cmd {
         Cmd::SelfUpdate { download } => {
             let current = umm_core::update::CURRENT_VERSION;

@@ -10,6 +10,7 @@ pub mod loaders;
 #[cfg(windows)]
 pub mod registry;
 pub mod relpath;
+pub mod schema;
 pub mod setup;
 pub mod steam;
 pub mod vdf;
@@ -711,10 +712,24 @@ pub fn slug(s: &str) -> Option<String> {
 impl GameDef {
     /// Parses a game's `game.toml`; `id` is its folder's name.
     pub fn parse_game(text: &str, origin: &Path, id: &str) -> Result<Self, GameDefError> {
-        let mut def: GameDef = toml::from_str(text).map_err(|source| GameDefError::Parse {
+        let parse_err = |source| GameDefError::Parse {
             path: origin.to_path_buf(),
             source: Box::new(source),
-        })?;
+        };
+        // A definition for an older schema is brought up to date as it is read. A current one
+        // is read straight from its text, so that errors say where in it they are.
+        let mut def: GameDef = match toml::from_str::<toml::Table>(text) {
+            Ok(mut table)
+                if table
+                    .get("schema")
+                    .and_then(|v| v.as_integer())
+                    .is_some_and(|s| s != i64::from(SCHEMA_VERSION)) =>
+            {
+                schema::upgrade(&mut table, SCHEMA_VERSION, schema::SCHEMA_STEPS)?;
+                table.try_into().map_err(parse_err)?
+            }
+            _ => toml::from_str(text).map_err(parse_err)?,
+        };
         def.id = id.to_string();
         def.validate()?;
         Ok(def)
@@ -757,8 +772,7 @@ impl GameDef {
     }
 
     pub fn validate(&self) -> Result<(), GameDefError> {
-        // A file from an older UMM is read as it is (or converted here, once there is an
-        // older schema); a newer one is refused.
+        // An older schema was upgraded when read (see `schema`); a newer one is refused.
         if self.schema > SCHEMA_VERSION || self.schema < 1 {
             return Err(GameDefError::Schema(self.schema));
         }

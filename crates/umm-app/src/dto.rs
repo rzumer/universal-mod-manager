@@ -539,6 +539,18 @@ pub struct StartupDto {
     pub data_dir: String,
     pub recovery: Vec<RecoveryDto>,
     pub def_errors: Vec<String>,
+    /// The data folder was upgraded from an older format as UMM opened it: what changed, and
+    /// where its records from before are.
+    pub upgraded: Option<UpgradeDto>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpgradeDto {
+    pub from: u32,
+    pub to: u32,
+    pub changes: Vec<String>,
+    pub backup: String,
 }
 
 #[derive(Serialize)]
