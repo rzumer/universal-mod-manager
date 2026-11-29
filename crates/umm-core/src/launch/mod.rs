@@ -156,6 +156,10 @@ impl Session {
         if let Some(g) = crate::games::integration(&def.def) {
             g.plan(self, &def, &profile, &mut plan)?;
         }
+        // UE4SS imported as a mod: its mods where it reads them, each turned on.
+        if def.def.loader.is_none() {
+            self.plan_ue4ss(&def, &mut plan, &root)?;
+        }
         let rl = def.def.runtime_loader();
         // The Godot Mod Loader's own files go to the game folder when UMM sets it up.
         let mut godotml_in_game = false;
@@ -444,6 +448,14 @@ impl Session {
                 notes.push(format!(
                     "Under Proton the mod loader loads only with this in the game's launch \
                      options in Steam: WINEDLLOVERRIDES=\"{dll}=n,b\" %command%"
+                ));
+            } else if let Some(dll) = deployed_proxy(&journal) {
+                // A loader imported as a mod (UE4SS's dwmapi.dll), which Wine would pass over
+                // for its own copy of the DLL.
+                notes.push(format!(
+                    "Under Proton the {dll}.dll a mod puts in the game folder (a mod loader's) \
+                     loads only with this in the game's launch options in Steam: \
+                     WINEDLLOVERRIDES=\"{dll}=n,b\" %command%"
                 ));
             }
             on_event(LaunchEvent::Proton { notes });

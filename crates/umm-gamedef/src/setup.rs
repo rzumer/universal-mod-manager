@@ -75,6 +75,45 @@ pub fn bepinex_rules() -> Vec<InstallRule> {
     ]
 }
 
+/// The folder under an Unreal game's exe folder where UMM puts UE4SS mods: UE4SS 3's own
+/// (`<Project>/Binaries/Win64/ue4ss/Mods`). With an older UE4SS, whose files sit beside the
+/// exe, they move to `Mods/` there at deploy.
+pub const UE4SS_MODS: &str = "ue4ss/Mods";
+
+/// Install rules for an Unreal game without a mod loader, its project folder being
+/// `project`: paks go to `Content/Paks/~mods/`, Blueprint mods (`LogicMods/`, which UE4SS's
+/// and Interpose's loaders read) to `Content/Paks/LogicMods/`, and the two loaders, imported
+/// as mods, where each wants to be: Interpose's pak in `Content/Paks/interpose_mods/`, UE4SS
+/// beside the real exe, with its Lua and C++ mods (`Scripts/`, `dlls/`) a folder each in its
+/// mod folder. Anything else is for the rules after these.
+pub fn unreal_rules(project: &str) -> Vec<InstallRule> {
+    let p = project.trim_matches('/');
+    let bin = crate::unreal_binaries_dir(p);
+    let paks = format!("{p}/Content/Paks/~mods/");
+    let interpose = format!("{p}/Content/Paks/interpose_mods/");
+    let mods = format!("{bin}/{UE4SS_MODS}/");
+    vec![
+        // Interpose (Escape the Backrooms' Blueprint mod loader), before the rules for paks.
+        rule("Interpose_P.*", &interpose),
+        rule("interpose_mods/**", &interpose),
+        rule("LogicMods/**", &format!("{p}/Content/Paks/LogicMods/")),
+        rule("~mods/**", &paks),
+        rule("*.pak", &paks),
+        rule("*.utoc", &paks),
+        rule("*.ucas", &paks),
+        // UE4SS: its proxy and, for UE4SS 2, the rest of it, beside the exe.
+        rule("dwmapi.dll", &format!("{bin}/")),
+        rule("UE4SS.dll", &format!("{bin}/")),
+        rule("UE4SS-settings.ini", &format!("{bin}/")),
+        rule("ue4ss/**", &format!("{bin}/ue4ss/")),
+        rule("Mods/**", &mods),
+        // A UE4SS mod's own folder.
+        rule("Scripts/**", &format!("{mods}{{mod}}/Scripts/")),
+        rule("dlls/**", &format!("{mods}{{mod}}/dlls/")),
+        rule("enabled.txt", &format!("{mods}{{mod}}/")),
+    ]
+}
+
 /// Install rules for Shimloader mods imported from files rather than Thunderstore: paks go
 /// to the pak folder, anything else to the mod folder, where UE4SS wants one folder per mod.
 pub fn shimloader_rules() -> Vec<InstallRule> {

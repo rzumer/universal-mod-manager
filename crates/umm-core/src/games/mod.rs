@@ -17,6 +17,7 @@ pub mod plugins;
 pub mod rimworld;
 pub mod terraria;
 pub mod tmodloader;
+pub mod unreal;
 pub mod xcom2;
 
 use crate::workshop::{WorkshopControl, WorkshopDetails};

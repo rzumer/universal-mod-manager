@@ -456,17 +456,17 @@ fn build(
                 .as_ref()
                 .filter(|_| setup == LoaderSetup::Generic)
             {
-                for ext in ["pak", "utoc", "ucas"] {
-                    install.push(rule(
-                        &format!("*.{ext}"),
-                        &format!("{p}/Content/Paks/~mods/"),
-                    ));
-                }
+                install.extend(crate::setup::unreal_rules(p));
                 notes.push(Note::new(
                     "unreal",
                     format!(
-                        "Unreal Engine game: loose .pak/.utoc/.ucas files go to {p}/Content/Paks/~mods/. \
-                         Everything else keeps its path."
+                        "Unreal Engine game: loose .pak/.utoc/.ucas files go to {p}/Content/Paks/~mods/, \
+                         and Blueprint mods in a LogicMods folder to {p}/Content/Paks/LogicMods/. \
+                         Interpose, imported as a mod, goes to {p}/Content/Paks/interpose_mods/. \
+                         UE4SS, imported as a mod, goes beside the game's exe in {bin}, and each \
+                         UE4SS mod (a Scripts or dlls folder) in a folder of its own in its Mods \
+                         folder, turned on with an enabled.txt. Everything else keeps its path.",
+                        bin = crate::unreal_binaries_dir(p)
                     ),
                 ));
             }
@@ -810,7 +810,22 @@ mod tests {
         let unreal = draft_for(&apps, 1003);
         assert_eq!(unreal.engine, Engine::Unreal);
         assert_eq!(unreal.def.launch.as_ref().unwrap().exe, "Trip.exe");
-        assert_eq!(unreal.def.install[0].target, "Trip/Content/Paks/~mods/");
+        let target = |m: &str| {
+            let r = unreal.def.install.iter().find(|r| r.pattern == m).unwrap();
+            r.target.as_str()
+        };
+        assert_eq!(target("*.pak"), "Trip/Content/Paks/~mods/");
+        assert_eq!(target("LogicMods/**"), "Trip/Content/Paks/LogicMods/");
+        assert_eq!(target("dwmapi.dll"), "Trip/Binaries/Win64/");
+        // Interpose's pak comes before the rule for paks.
+        let first = |m: &str| unreal.def.install.iter().position(|r| r.pattern == m);
+        assert!(first("Interpose_P.*") < first("*.pak"));
+        assert_eq!(target("Interpose_P.*"), "Trip/Content/Paks/interpose_mods/");
+        assert_eq!(
+            target("Scripts/**"),
+            "Trip/Binaries/Win64/ue4ss/Mods/{mod}/Scripts/"
+        );
+        assert_eq!(unreal.def.install.last().unwrap().pattern, "**");
         let launch = unreal.def.launch.as_ref().unwrap();
         assert_eq!(
             launch.steam_relaunch,

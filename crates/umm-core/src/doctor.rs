@@ -160,6 +160,26 @@ pub(crate) fn run(s: &Session, id: &str) -> Result<Vec<Finding>> {
             }
         }
     }
+    // An Unreal game with both UE4SS and Interpose on: each reads LogicMods.
+    if def.def.loader.is_none() {
+        let root = install.as_ref().map(|(p, _)| p.as_path());
+        for name in umm_store::list_profiles(&game) {
+            let p = umm_store::load_profile(&game, &name)?;
+            let Ok(plan) = umm_deploy::build_plan(&game, &def, &p, root) else {
+                continue;
+            };
+            if crate::games::unreal::logic_mods_twice(&plan.files) {
+                out.push(f(
+                    Level::Warn,
+                    format!(
+                        "profile `{name}` has both UE4SS and Interpose on, which both load the \
+                         Blueprint mods in LogicMods; those may load twice. Turn off the loader \
+                         your mods do not need."
+                    ),
+                ));
+            }
+        }
+    }
     if let Some(loader) = def.def.loader.as_ref().and_then(|l| l.source_mod()) {
         if !mods.iter().any(|m| m.id == loader) {
             out.push(f(Level::Warn, format!(
