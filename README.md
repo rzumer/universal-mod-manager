@@ -24,7 +24,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 
 ## Features
 
-- **Any game.** Add games from Steam, or any folder by hand. UMM recognises the engine (Unity, Unreal, GameMaker, Gamebryo/Creation) and drafts a game definition with install rules, which you can edit.
+- **Any game.** Add games from Steam, GOG Galaxy or the Epic Games Launcher, or any folder by hand. UMM recognises the engine (Unity, Unreal, GameMaker, Gamebryo/Creation) and drafts a game definition with install rules, which you can edit.
 - **Mod sources**
   - **Thunderstore**: browse, install with dependencies, update, pin versions, and share profiles as r2modman-compatible codes and `.r2z` files.
   - **Nexus Mods**: browse and download without an account or API key, updates by file group, collections as a checklist, FOMOD installers, `nxm://` links.
@@ -32,7 +32,8 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
   - **Steam Workshop**: turn subscribed items on or off per profile for games that list them.
   - **Files**: drop in a zip, 7z, rar or folder. UMM suggests where its files go from what the game folder holds, and you can change it.
 - **Mod loaders**: BepInEx 5 and 6 (Mono and IL2CPP), MelonLoader, Unity Mod Manager, Shimloader (UE4SS), Lovely, GDWeave, Godot Mod Loader, Return of Modding, Northstar, MIO Mod Loader, Rivet, BepisLoader and SMAPI. Standalone UE4SS and Interpose work as mods for Unreal games.
-- ***Games' own mod lists*, written while mods are deployed and put back afterwards: Bethesda plugin lists (Morrowind to Starfield), Paradox launchers, Baldur's Gate 3 and Divinity: Original Sin 2, Bannerlord, XCOM 2, Factorio, tModLoader, RimWorld, Oxygen Not Included and Kenshi.
+- **Games' own mod lists**, written while mods are deployed and put back afterwards: Bethesda plugin lists (Morrowind to Starfield), Paradox launchers, Baldur's Gate 3 and Divinity: Original Sin 2, Bannerlord, XCOM 2, Factorio, tModLoader, RimWorld, Oxygen Not Included and Kenshi.
+- **Loose files where the game reads them**: Unreal paks, Cyberpunk 2077 archives and scripts, The Witcher 3 mod and DLC folders, and more.
 - **Patches**: xdelta, G3M patches and UndertaleModTool scripts for GameMaker games (merged when two mods patch the same file), patcher programs, and WeiDU mods for the Infinity Engine games.
 - **Profiles**: as many as you like, each with its own mods, load order and launch options.
 - **Conflicts**: which mod wins each file, before you launch.
@@ -44,7 +45,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 ## Getting started
 
 1. Download the installer from the [releases](https://github.com/rzumer/universal-mod-manager/releases) and run it.
-2. In UMM, **+ Add from Steam…** lists your installed Steam games; pick some. **+ Add manually…** takes any game folder.
+2. In UMM, **+ Add from Steam…** lists your installed Steam games, and **+ Add from GOG/Epic…** those from GOG Galaxy and the Epic Games Launcher; pick some. **+ Add manually…** takes any game folder.
 3. Pick a game. Install mods from the Thunderstore, Nexus Mods or GameBanana tabs, or drop files on the window.
 4. Turn mods on or off and drag them to set their order in the **Mods** tab.
 5. Press **Launch**. Play. When the game closes, the game folder is clean again.
@@ -56,6 +57,8 @@ For a game whose mods need a loader, the **Actions** tab sets it up: from Thunde
 ```
 umm games                         # the games UMM knows, and whether each was found
 umm steam add <app id>            # add a Steam game
+umm stores                        # games from GOG Galaxy and the Epic Games Launcher
+umm game add <folder>             # add any game by its folder
 umm import <game> <file or folder>
 umm profile show <game>
 umm plan <game>                   # what a deploy would do, without doing it
@@ -82,6 +85,8 @@ UMM runs on Linux for Windows games that Steam runs through Proton. Plugin lists
 These work in tests and with copies of game folders, but haven't been tried for real:
 
 - SMAPI with Stardew Valley.
+- Cyberpunk 2077 and The Witcher 3 mods in the real games.
+- Games added from the Epic Games Launcher (GOG was checked).
 - The mod lists of Baldur's Gate 3, Divinity: Original Sin 2, Oxygen Not Included, Kenshi, Bannerlord and XCOM 2.
 - Bethesda plugin lists in a real Bethesda game.
 - Standalone UE4SS and Interpose imported as mods (Escape the Backrooms).

@@ -793,6 +793,17 @@ fn every_game_drafts_into_a_definition_that_is_still_that_game() {
         ),
         ("kenshi", game("kenshi", &["kenshi_x64.exe"])),
         (
+            "cyberpunk",
+            game(
+                "cp",
+                &["bin/x64/Cyberpunk2077.exe", "archive/pc/content/x.archive"],
+            ),
+        ),
+        (
+            "witcher3",
+            game("w3", &["bin/x64/witcher3.exe", "content/content0/x.bundle"]),
+        ),
+        (
             "stardew",
             game(
                 "sdv",

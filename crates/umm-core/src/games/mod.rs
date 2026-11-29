@@ -14,6 +14,7 @@ pub mod oni;
 pub mod pak;
 pub mod paradox;
 pub mod plugins;
+pub mod redengine;
 pub mod rimworld;
 pub mod stardew;
 pub mod terraria;
@@ -121,6 +122,8 @@ games![
     rimworld::RimWorld,
     kenshi::Kenshi,
     stardew::Stardew,
+    redengine::Cyberpunk,
+    redengine::Witcher3,
 ];
 
 /// Makes these the games `umm-gamedef` knows when it recognises and drafts games.
