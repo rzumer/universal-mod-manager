@@ -666,6 +666,8 @@ More text.` : "",
     delete profiles[game];
   },
   open_folder: () => {},
+  diagnostics: ({ game }) =>
+    `UMM 0.4.0 (preview) on windows x86_64\nData folder: C:\\Users\\you\\AppData\\Roaming\\umm\n\nGame \`${game}\`, game.toml:\n(sample)\n\nLog (last lines):\n2026-11-29 12:00:00 UMM 0.4.0 started`,
   move_data_folder: async () => {
     await sleep(1500);
     throw "The preview cannot move folders. In the app, UMM moves its data and restarts.";

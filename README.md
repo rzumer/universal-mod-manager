@@ -98,7 +98,7 @@ These work in tests and with copies of game folders, but haven't been tried for 
 - Installing an update from within UMM (no release has had one to install yet).
 - Linux and Proton on a real Linux PC or Steam Deck.
 
-If you try one, please open an issue and say how it went.
+If you try one, please open an issue and say how it went. **Copy diagnostics** in a game's **Health** tab copies what helps: UMM's version, the game's definition and health, and the end of UMM's log (`logs/umm.log` in the data folder).
 
 ## Building
 

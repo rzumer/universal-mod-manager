@@ -4,7 +4,8 @@ import { api } from "../api.js";
 import { loadHealth, refreshAll } from "../data.js";
 import { $, h } from "../dom.js";
 import { phaseLabel } from "../panel.js";
-import { S, attempt } from "../state.js";
+import { modal } from "../modals.js";
+import { S, attempt, toast } from "../state.js";
 
 // ----- Health tab: the current or last session, then the doctor checks -----
 
@@ -60,6 +61,23 @@ async function importLoader(id) {
   await refreshAll();
 }
 
+/// Copies what a bug report needs (versions, the game's definition, health, the end of UMM's
+/// log), or shows it to copy by hand when the clipboard refuses.
+async function copyDiagnostics() {
+  const text = await attempt(() => api.diagnostics(S.gameId));
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Diagnostics copied: paste them into your issue", "ok");
+  } catch {
+    await modal({
+      title: "Diagnostics",
+      body: [h("p", {}, "Copy this into your issue:"), h("textarea", { class: "config-text", readonly: true, "aria-label": "Diagnostics" }, text)],
+      actions: [{ label: "Close", value: null, class: "primary", focus: true }],
+    });
+  }
+}
+
 // The button that fixes a finding, when one does.
 function fixButton(fix) {
   const playing = S.session.phase !== "idle" && S.session.game === S.gameId;
@@ -108,6 +126,7 @@ export function healthTab() {
           },
           "Verify files",
         ),
+        h("button", { class: "ghost", onclick: copyDiagnostics, title: "Copies UMM's version, this game's definition and health, and the end of UMM's log, for a bug report." }, "Copy diagnostics"),
       ),
     ),
     findings,

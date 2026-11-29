@@ -65,6 +65,7 @@ export const api = {
   deleteGameData: (game) => backend.invoke("delete_game_data", { game }),
   openFolder: (path) => backend.invoke("open_folder", { path }),
   moveDataFolder: (path) => backend.invoke("move_data_folder", { path }),
+  diagnostics: (game) => backend.invoke("diagnostics", { game: game || null }),
   openPackagePage: (game, fullName) => backend.invoke("open_package_page", { game, fullName }),
   quitAnyway: () => backend.invoke("quit_anyway"),
   steamGames: () => backend.invoke("steam_games"),

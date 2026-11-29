@@ -18,9 +18,14 @@ where
     F: FnOnce(&Session) -> Result<T, umm_core::CoreError> + Send + 'static,
 {
     let session = Arc::clone(&state.session);
-    tauri::async_runtime::spawn_blocking(move || f(&session).map_err(|e| e.to_string()))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        f(&session).map_err(|e| {
+            crate::log::line(format_args!("error: {e}"));
+            e.to_string()
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn recovery_results(s: &Session) -> Vec<RecoveryDto> {
@@ -259,8 +264,13 @@ pub async fn launch<R: Runtime>(
     let stop = Arc::clone(&state.stop);
     std::thread::spawn(move || {
         let emit = |e: SessionEvent| {
+            crate::log::line(format_args!(
+                "session: {}",
+                serde_json::to_string(&e).unwrap_or_default()
+            ));
             let _ = app.emit("session", e);
         };
+        crate::log::line(format_args!("launching {game} with profile {profile}"));
         let stop_fn = || stop.load(Ordering::SeqCst);
         let result = session.launch(&game, &profile, &stop_fn, &mut |e| {
             emit(SessionEvent::from_launch(&game, e))
@@ -318,6 +328,38 @@ pub async fn doctor(
     };
     blocking(&state, move |s| {
         Ok(s.doctor(&game, files)?.into_iter().map(Into::into).collect())
+    })
+    .await
+}
+
+/// What to attach to a bug report: UMM's version and system, the data folder, the game's
+/// definition and health checks, and the end of the log.
+#[tauri::command]
+pub async fn diagnostics(state: State<'_, AppState>, game: Option<String>) -> Res<String> {
+    blocking(&state, move |s| {
+        let mut out = format!(
+            "UMM {} on {} {}\nData folder: {}\n",
+            umm_core::update::CURRENT_VERSION,
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            s.data().root().display()
+        );
+        if let Some(game) = game {
+            let def = std::fs::read_to_string(s.game_dir(&game).def_path())
+                .unwrap_or_else(|e| format!("(cannot be read: {e})"));
+            out += &format!("\nGame `{game}`, game.toml:\n{}\n", def.trim_end());
+            out += "\nHealth check:\n";
+            match s.doctor(&game, umm_core::Verify::Sizes) {
+                Ok(findings) => {
+                    for f in findings {
+                        out += &format!("- {:?}: {}\n", f.level, f.message);
+                    }
+                }
+                Err(e) => out += &format!("- (failed: {e})\n"),
+            }
+        }
+        out += &format!("\nLog (last lines):\n{}\n", crate::log::tail(150));
+        Ok(out)
     })
     .await
 }

@@ -8,6 +8,7 @@ mod config;
 mod dto;
 mod fomod;
 mod gamebanana;
+mod log;
 mod nexus;
 mod patcher;
 mod steam;
@@ -40,6 +41,7 @@ macro_rules! umm_handlers {
             commands::doctor,
             commands::delete_game_data,
             commands::move_data_folder,
+            commands::diagnostics,
             commands::open_folder,
             commands::open_package_page,
             commands::quit_anyway,
@@ -182,6 +184,14 @@ fn main() {
             std::process::exit(1);
         }
     };
+    log::init(session.data().root());
+    log::line(format_args!(
+        "UMM {} started on {} {}; data folder {}",
+        umm_core::update::CURRENT_VERSION,
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        session.data().root().display()
+    ));
     let state = AppState {
         session: Arc::new(session),
         active: Arc::new(Mutex::new(None)),
