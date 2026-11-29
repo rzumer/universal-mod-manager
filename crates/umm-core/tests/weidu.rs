@@ -219,7 +219,7 @@ fn a_profiles_weidu_mods_install_on_a_copy_in_order() {
     assert!(st.mods.iter().all(|c| c.mod_id != "gamma"));
     weidu_mod_with(&s, tmp.path(), "gamma", "4", false);
     let st = s.weidu_status(GAME, DEFAULT_PROFILE).unwrap().unwrap();
-    assert!(!st.installed.contains(&"gamma".to_string()));
+    assert!(!st.installed.iter().any(|i| i == "gamma"));
     let gamma = st.mods.iter().find(|c| c.mod_id == "gamma").unwrap();
     assert!(gamma.language.is_none() && gamma.components.is_empty());
     s.set_weidu_choice(GAME, DEFAULT_PROFILE, "gamma", 0, vec![(4, "Four".into())])

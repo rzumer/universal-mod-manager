@@ -6,7 +6,9 @@
 //! registrations.
 
 use crate::{Result, Session};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+use std::path::PathBuf;
 
 pub const LINK_SCHEME: &str = "ror2mm";
 /// Nexus Mods' download links.
@@ -111,7 +113,8 @@ impl SchemeRegistry for WindowsRegistry {
 /// Linux and the like (freedesktop.org): a scheme's handler is the desktop entry that
 /// `mimeapps.list` makes the default for `x-scheme-handler/<scheme>`. UMM writes its own
 /// entry, `umm-<scheme>.desktop`, and makes it the user's default; [`Self::command`] is the
-/// default entry's `Exec` line.
+/// default entry's `Exec` line. Built on Linux (and for the tests, which run everywhere).
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
 pub struct XdgRegistry {
     /// `$XDG_CONFIG_HOME`, where the user's `mimeapps.list` is.
     pub config_home: PathBuf,
@@ -125,8 +128,10 @@ pub struct XdgRegistry {
     pub desktops: Vec<String>,
 }
 
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
 const DEFAULTS: &str = "[Default Applications]";
 
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
 impl XdgRegistry {
     /// The folders from the environment, with the specification's defaults.
     #[cfg(all(unix, not(target_os = "macos")))]
@@ -284,6 +289,7 @@ impl XdgRegistry {
 /// A Windows-style open command (`"<program>" "%1"`) as a desktop entry's `Exec` line: the
 /// program quoted as the specification asks, and `%u` for the link. Quoted only when the path
 /// needs it: `xdg-open` without a desktop environment reads `Exec` word by word.
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
 fn exec_line(command: &str) -> String {
     let program = command
         .trim()
@@ -333,6 +339,7 @@ fn exec_line(command: &str) -> String {
     format!("{} %u", quoted.replace('\\', "\\\\"))
 }
 
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
 impl SchemeRegistry for XdgRegistry {
     fn command(&self, scheme: &str) -> Option<String> {
         let mime = Self::mime(scheme);

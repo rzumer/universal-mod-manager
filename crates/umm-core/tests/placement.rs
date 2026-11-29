@@ -81,8 +81,8 @@ fn mods_are_placed_where_the_game_keeps_such_files() {
     // The dialog's view: what each file does, and the choices.
     let v = s.placement_view(GAME, "better-rocks", None).unwrap();
     assert_eq!(v.suggested, p);
-    assert!(v.folders.contains(&"Better Rocks v2/textures".to_string()));
-    assert!(v.game_folders.contains(&"Rocks/Data".to_string()));
+    assert!(v.folders.iter().any(|i| i == "Better Rocks v2/textures"));
+    assert!(v.game_folders.iter().any(|i| i == "Rocks/Data"));
     let readme = v
         .files
         .iter()

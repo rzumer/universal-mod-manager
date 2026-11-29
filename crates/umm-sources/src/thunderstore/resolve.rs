@@ -330,7 +330,7 @@ mod tests {
             "{:?}",
             names(&r)
         );
-        assert!(r.all.contains(&"Lib-Core".to_string()));
+        assert!(r.all.iter().any(|i| i == "Lib-Core"));
         // A version asked for by name is fixed too, even under a pin.
         let r = resolve_fixed(
             &index(),
@@ -340,7 +340,7 @@ mod tests {
             &mut from_list,
         )
         .unwrap();
-        assert!(names(&r).contains(&"Lib-Core@2.0.0".to_string()));
+        assert!(names(&r).iter().any(|i| i == "Lib-Core@2.0.0"));
     }
 
     #[test]

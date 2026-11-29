@@ -345,7 +345,7 @@ fn oxygen_not_included_mods_go_to_its_local_mods_folder() {
     );
     assert!(d.notes.iter().any(|n| n.key == "oni"));
     assert!(!d.notes.iter().any(|n| n.key == "generic-unity"));
-    assert!(d.def.protect.contains(&"UnityPlayer.dll".to_string()));
+    assert!(d.def.protect.iter().any(|i| i == "UnityPlayer.dll"));
     let c = d.def.compile().unwrap();
     let mapped = c
         .map_mod_file(
