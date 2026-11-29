@@ -650,7 +650,9 @@ fn main() {
         eprintln!("error: {e}");
         // The engine's messages are the app's too, so they name no commands: the CLI adds the
         // one that fixes this.
-        if e.to_string().contains("or its folder was not found; set the game's folder") {
+        if e.to_string()
+            .contains("or its folder was not found; set the game's folder")
+        {
             eprintln!("hint: `umm game set-path <game> <folder>`");
         }
         std::process::exit(1);

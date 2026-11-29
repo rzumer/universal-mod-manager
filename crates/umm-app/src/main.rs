@@ -164,7 +164,10 @@ fn link_in(args: impl IntoIterator<Item = String>) -> Option<String> {
 /// and an app started from a menu shows none anywhere, so the error would go nowhere.
 fn cannot_start(error: &str) {
     let folder = umm_core::DataDir::default_root();
-    eprintln!("cannot open the UMM data folder {}: {error}", folder.display());
+    eprintln!(
+        "cannot open the UMM data folder {}: {error}",
+        folder.display()
+    );
     rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
         .set_title("Universal Mod Manager cannot start")

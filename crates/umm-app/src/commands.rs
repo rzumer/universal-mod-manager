@@ -327,7 +327,10 @@ pub async fn doctor(
         umm_core::Verify::Sizes
     };
     blocking(&state, move |s| {
-        Ok(s.doctor(&game, files)?.into_iter().map(Into::into).collect())
+        Ok(s.doctor(&game, files)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
     })
     .await
 }

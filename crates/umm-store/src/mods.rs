@@ -910,7 +910,11 @@ mod tests {
             central.extend(offset.to_le_bytes());
             central.extend(name.as_bytes());
         }
-        let (cd_offset, cd_size, n) = (body.len() as u32, central.len() as u32, entries.len() as u16);
+        let (cd_offset, cd_size, n) = (
+            body.len() as u32,
+            central.len() as u32,
+            entries.len() as u16,
+        );
         body.extend(central);
         body.extend(0x06054b50u32.to_le_bytes());
         body.extend([0u8; 4]);
@@ -965,7 +969,11 @@ mod tests {
         );
         let meta = import_mod(&g, &src, &ImportOptions::default()).unwrap();
         for f in ["d64.txt", "bz.txt", "lzma.txt", "zst.txt"] {
-            assert_eq!(fs::read(g.mod_files_dir(&meta.id).join(f)).unwrap(), text, "{f}");
+            assert_eq!(
+                fs::read(g.mod_files_dir(&meta.id).join(f)).unwrap(),
+                text,
+                "{f}"
+            );
         }
 
         // A damaged entry is refused, not imported half-right.

@@ -35,7 +35,9 @@ fn has_content(dir: &Path) -> Result<bool> {
         return Ok(false);
     }
     let rd = fs::read_dir(dir).ctx(|| format!("reading {}", dir.display()))?;
-    Ok(rd.filter_map(|e| e.ok()).any(|e| e.file_name() != LOCATION_FILE))
+    Ok(rd
+        .filter_map(|e| e.ok())
+        .any(|e| e.file_name() != LOCATION_FILE))
 }
 
 /// Moves the data folder `from` to `to`, recording where it went in `base`, the usual data
@@ -119,7 +121,10 @@ fn resolve(p: &Path) -> Result<PathBuf> {
     let mut cur = p.to_path_buf();
     loop {
         if let Ok(c) = fs::canonicalize(&cur) {
-            return Ok(rest.into_iter().rev().fold(c, |acc: PathBuf, n| acc.join(n)));
+            return Ok(rest
+                .into_iter()
+                .rev()
+                .fold(c, |acc: PathBuf, n| acc.join(n)));
         }
         match (cur.file_name().map(|n| n.to_os_string()), cur.parent()) {
             (Some(n), Some(parent)) => {
@@ -207,9 +212,15 @@ mod tests {
         fs::create_dir_all(&away).unwrap();
         let got = relocate(&base, &away, &base).unwrap();
         assert_eq!(got, away);
-        assert_eq!(fs::read_to_string(away.join("games/g/mods/m/a.dll")).unwrap(), "dll");
+        assert_eq!(
+            fs::read_to_string(away.join("games/g/mods/m/a.dll")).unwrap(),
+            "dll"
+        );
         assert_eq!(moved_to(&base).unwrap(), Some(away.clone()));
-        let left: Vec<_> = fs::read_dir(&base).unwrap().map(|e| e.unwrap().file_name()).collect();
+        let left: Vec<_> = fs::read_dir(&base)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
         assert_eq!(left, [LOCATION_FILE]);
 
         // Back to the usual place, which holds only the record: copied, and forgotten.

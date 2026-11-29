@@ -27,7 +27,11 @@ pub fn init(data: &Path) {
     if fs::metadata(&path).is_ok_and(|m| m.len() > MAX) {
         let _ = fs::rename(&path, dir.join("umm.1.log"));
     }
-    let file = OpenOptions::new().create(true).append(true).open(&path).ok();
+    let file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .ok();
     let _ = LOG.set(Log {
         path,
         file: Mutex::new(file),
@@ -54,7 +58,10 @@ pub fn tail(n: usize) -> String {
 
 /// `2026-11-29 14:03:07`, in UTC.
 fn timestamp(t: SystemTime) -> String {
-    let secs = t.duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let secs = t
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
     let (days, rem) = (secs / 86_400, secs % 86_400);
     // Days to a civil date (Howard Hinnant's algorithm).
     let z = days as i64 + 719_468;

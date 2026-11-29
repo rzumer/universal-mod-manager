@@ -380,8 +380,10 @@ fn uninstalling_the_game_never_touches_mods() {
 
     let findings = fx.session.doctor(GAME, umm_core::Verify::Sizes).unwrap();
     assert!(
-        findings.iter().any(|f| f.message.contains("uninstalled?")
-            && f.fix == Some(umm_core::Fix::SetGameFolder)),
+        findings
+            .iter()
+            .any(|f| f.message.contains("uninstalled?")
+                && f.fix == Some(umm_core::Fix::SetGameFolder)),
         "{findings:?}"
     );
 
