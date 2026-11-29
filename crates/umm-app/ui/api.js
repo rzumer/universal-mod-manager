@@ -130,9 +130,10 @@ export const api = {
   takePendingLink: () => backend.invoke("take_pending_link"),
   resolveLink: (url) => backend.invoke("resolve_link", { url }),
   storeGames: () => backend.invoke("store_games"),
-  checkUpdate: () => backend.invoke("check_update"),
+  checkUpdate: (prerelease = false) => backend.invoke("check_update", { prerelease }),
   appVersion: () => backend.invoke("app_version"),
   devBuild: () => backend.invoke("dev_build"),
+  setWindowTheme: (theme) => backend.invoke("set_window_theme", { theme }),
   openReleasePage: () => backend.invoke("open_release_page"),
   installUpdate: () => backend.invoke("install_update"),
 };

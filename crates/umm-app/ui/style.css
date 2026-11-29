@@ -22,8 +22,9 @@
   color-scheme: light;
 }
 
+/* Dark: the system's, unless Settings chose light; or chosen in Settings (prefs.js). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #15171c;
     --surface: #1c1f26;
     --surface-2: #242832;
@@ -45,6 +46,28 @@
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
     color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #15171c;
+  --surface: #1c1f26;
+  --surface-2: #242832;
+  --sidebar: #111318;
+  --border: #2e3340;
+  --text: #e7eaf0;
+  --muted: #9aa3b2;
+  --accent: #7584f5;
+  --accent-2: #3cc3b6;
+  --accent-text: #0f1220;
+  --accent-soft: #262b4a;
+  --ok: #4cc584;
+  --ok-soft: #173326;
+  --warn: #e6a640;
+  --warn-soft: #3a2c14;
+  --danger: #f06a6a;
+  --danger-soft: #3d1b1d;
+  --live: #3cc3b6;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -474,3 +497,32 @@ label.check { display: flex; align-items: center; gap: 8px; margin-top: 16px; fo
 label.check input { width: 16px; height: 16px; accent-color: var(--accent); }
 ul.notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 .gb-text { white-space: pre-wrap; margin: 6px 0 0; max-height: 180px; overflow-y: auto; }
+
+/* ---------- settings ---------- */
+.settings { max-width: 760px; display: flex; flex-direction: column; gap: 18px; }
+.settings-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.settings-group h2 { margin-bottom: 8px; }
+.settings-rows { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.setting-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 14px; }
+.setting-row + .setting-row { border-top: 1px solid var(--border); }
+.setting-text { min-width: 0; }
+.setting-text p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.setting-controls { display: flex; gap: 8px; align-items: center; flex: none; }
+label.check.setting-check { margin: 0; }
+.settings-note { margin: 6px 2px 0; }
+.settings-link { background: none; border: 1px solid transparent; padding: 5px 8px; margin-left: -8px; color: var(--muted); }
+.settings-link:hover:not(:disabled), .settings-link.selected { color: var(--text); background: var(--surface); border-color: var(--border); }
+
+/* ---------- density: compact (Settings) ---------- */
+:root[data-density="compact"] #main { padding: 16px 24px 32px; }
+:root[data-density="compact"] .game-item { padding: 5px 10px; }
+:root[data-density="compact"] .game-icon { width: 22px; height: 22px; }
+:root[data-density="compact"] .mod-row,
+:root[data-density="compact"] .store-list li { padding: 5px 12px; gap: 10px; }
+:root[data-density="compact"] .mod-icon { width: 24px; height: 24px; }
+:root[data-density="compact"] .ts-row { padding: 6px 14px; }
+:root[data-density="compact"] .steam-row { padding: 5px 12px; }
+:root[data-density="compact"] .config-row { padding: 6px 4px; }
+:root[data-density="compact"] .findings li { padding: 5px 10px; }
+:root[data-density="compact"] .action,
+:root[data-density="compact"] .setting-row { padding: 8px 12px; }

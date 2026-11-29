@@ -126,6 +126,7 @@ macro_rules! umm_handlers {
             crate::update::check_update,
             crate::update::app_version,
             crate::update::dev_build,
+            crate::update::set_window_theme,
             crate::update::open_release_page,
             crate::update::install_update,
         ]

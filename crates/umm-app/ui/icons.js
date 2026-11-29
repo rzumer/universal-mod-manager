@@ -1,12 +1,10 @@
 import { api } from "./api.js";
-import { addGames, addManually, hiddenNotes, setHiddenNotes } from "./addgame.js";
-import { loadGame, reloadDefinitions } from "./data.js";
-import { dataFolderDialog } from "./datafolder.js";
+import { addGames, addManually } from "./addgame.js";
+import { loadGame } from "./data.js";
 import { $, h, icon } from "./dom.js";
-import { linkSettings } from "./links.js";
-import { updateSettings } from "./update.js";
+import { closeSettings, openSettings } from "./settings.js";
 import { gameStatus } from "./sidebar.js";
-import { S, attempt, toast } from "./state.js";
+import { S } from "./state.js";
 
 // ----- Icons -----
 
@@ -61,9 +59,10 @@ export function renderSidebar() {
             h(
               "button",
               {
-                class: `game-item ${g.id === S.gameId ? "selected" : ""}`,
-                "aria-current": g.id === S.gameId ? "true" : false,
+                class: `game-item ${g.id === S.gameId && !S.settings ? "selected" : ""}`,
+                "aria-current": g.id === S.gameId && !S.settings ? "true" : false,
                 onclick: () => {
+                  S.settings = false;
                   S.gameId = g.id;
                   S.profileName = "Default";
                   renderSidebar();
@@ -106,29 +105,16 @@ export function renderSidebar() {
       "div",
       { class: "sidebar-foot" },
       api.isMock && h("div", { class: "mock-note" }, "Preview with sample data"),
-      S.startup &&
-        h(
-          "button",
-          { class: "link", onclick: dataFolderDialog },
-          icon("folder"),
-          "Data folder…",
-        ),
-      h("button", { class: "link", onclick: reloadDefinitions }, "Reload game definitions"),
-      h("button", { class: "link", onclick: linkSettings }, "Install buttons on mod sites…"),
-      h("button", { class: "link", onclick: updateSettings }, "Updates…"),
-      hiddenNotes().size > 0 &&
-        h(
-          "button",
-          {
-            class: "link",
-            onclick: () => {
-              setHiddenNotes(new Set());
-              renderSidebar();
-              toast("Hidden messages will show again", "ok");
-            },
-          },
-          "Show hidden messages again",
-        ),
+      h(
+        "button",
+        {
+          class: `settings-link ${S.settings ? "selected" : ""}`,
+          "aria-pressed": S.settings ? "true" : "false",
+          onclick: () => (S.settings ? closeSettings() : openSettings()),
+        },
+        icon("gear"),
+        "Settings",
+      ),
     ),
   );
 }

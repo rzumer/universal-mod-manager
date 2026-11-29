@@ -1,5 +1,6 @@
 // UMM's own updates: a check at startup (unless turned off), a notice with the release's
 // notes, and installing it (Windows) or opening its page. A development build has none.
+// Their settings are in Settings (settings.js).
 
 import { api } from "./api.js";
 import { h } from "./dom.js";
@@ -8,6 +9,7 @@ import { attempt, toast } from "./state.js";
 
 const KEY_AUTO = "umm.updates.auto";
 const KEY_SKIP = "umm.updates.skip";
+const KEY_PRE = "umm.updates.prerelease";
 
 // Browser storage may be unavailable (a private window, the preview): then it is as if empty.
 function load(key) {
@@ -31,54 +33,27 @@ export function setAutoCheck(on) {
   store(KEY_AUTO, on ? null : "off");
 }
 
+/** Whether pre-releases are offered too. */
+export const includePrereleases = () => load(KEY_PRE) === "on";
+export function setIncludePrereleases(on) {
+  store(KEY_PRE, on ? "on" : null);
+}
+
 /** At startup: checks, and shows a newer release unless it was skipped. */
 export async function startupCheck() {
   if (api.isMock || !autoCheck()) return;
   let u;
   try {
-    u = await api.checkUpdate();
+    u = await api.checkUpdate(includePrereleases());
   } catch {
     return; // Offline, GitHub unavailable, or a development build: nothing to say at startup.
   }
   if (u.version && load(KEY_SKIP) !== u.version) notice(u);
 }
 
-/** The sidebar's "Updates…": the version running, the startup check, and a check now. */
-export async function updateSettings() {
-  const version = await attempt(api.appVersion);
-  if (await api.devBuild().catch(() => false)) {
-    await modal({
-      title: "Updates",
-      body: h(
-        "div",
-        {},
-        h("p", {}, `Version v${version ?? "0"}, a development build.`),
-        h("p", { class: "muted" }, "Development builds don't check for or install updates. Set UMM_DATA to keep their data apart from an installed UMM's."),
-      ),
-      actions: [{ label: "Close", value: null, class: "primary", focus: true }],
-    });
-    return;
-  }
-  const box = h("input", { type: "checkbox", checked: autoCheck(), onchange: (e) => setAutoCheck(e.target.checked) });
-  const choice = await modal({
-    title: "Updates",
-    body: h(
-      "div",
-      {},
-      h("p", {}, `Currently installed version: v${version ?? "0"}.`),
-      h("label", { class: "check" }, box, h("span", {}, "Check for a new version when UMM starts")),
-    ),
-    actions: [
-      { label: "Close", value: null, class: "ghost" },
-      { label: "Check now", value: "check", class: "primary", focus: true },
-    ],
-  });
-  if (choice === "check") checkNow();
-}
-
 /** Checks now and always says what it found. */
 export async function checkNow() {
-  const u = await attempt(api.checkUpdate);
+  const u = await attempt(() => api.checkUpdate(includePrereleases()));
   if (!u) return;
   if (!u.version) return toast(`UMM v${u.current} is the latest version`, "ok");
   store(KEY_SKIP, null);

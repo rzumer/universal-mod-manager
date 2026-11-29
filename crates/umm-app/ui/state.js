@@ -8,6 +8,10 @@ export const S = {
   games: [],
   gameId: null,
   details: null,
+  // The Settings page in place of the game's, and what it shows that is read once opened
+  // ({ version, dev, link }).
+  settings: false,
+  settingsInfo: null,
   profileName: "Default",
   profile: null,
   tab: "mods",

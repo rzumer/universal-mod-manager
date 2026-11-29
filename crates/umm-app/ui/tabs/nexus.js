@@ -40,6 +40,7 @@ export async function handleCollectionLink(url) {
     id = pick.value;
   }
   if (S.gameId !== id) {
+    S.settings = false;
     S.gameId = id;
     S.profileName = "Default";
     await refreshAll();

@@ -890,13 +890,14 @@ More text.` : "",
   app_version: () => "1.0.0",
   // `?dev` previews a development build.
   dev_build: () => q.has("dev"),
-  check_update: () => ({
-    current: "0.4.0",
-    version: "0.5.0",
-    notes: "## Added\n- SMAPI support for Stardew Valley\n- Updates from within UMM",
+  check_update: ({ prerelease }) => ({
+    current: "1.0.0",
+    version: prerelease ? "1.1.0-beta.1" : "1.0.1",
+    notes: "## Fixed\n- L.A. Noire's mods stay while the Rockstar Games Launcher signs in",
     installable: true,
     size: 9437184,
   }),
+  set_window_theme: () => null,
   open_release_page: () => null,
   install_update: () => {
     throw "The preview cannot install updates";

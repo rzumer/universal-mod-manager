@@ -8,9 +8,12 @@ use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use umm_sources::net::{Http, Progress};
 
-/// UMM's releases.
+/// UMM's latest release (pre-releases left out).
 pub const RELEASES_API: &str =
     "https://api.github.com/repos/rzumer/universal-mod-manager/releases/latest";
+/// UMM's recent releases, pre-releases included, newest first.
+pub const RELEASES_LIST: &str =
+    "https://api.github.com/repos/rzumer/universal-mod-manager/releases?per_page=20";
 /// The version running.
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -108,25 +111,49 @@ fn pick_installer(assets: &[ApiAsset]) -> Option<&ApiAsset> {
     by_end("-setup.exe").or_else(|| by_end(".msi"))
 }
 
-/// The latest release, when it is newer than `current`.
-pub fn check(http: &dyn Http, current: &str) -> Result<Option<Release>> {
-    let body = match http.get_with(
-        RELEASES_API,
+/// GitHub's API, `None` for a 404 (no release published yet).
+fn github(http: &dyn Http, url: &str) -> Result<Option<Vec<u8>>> {
+    match http.get_with(
+        url,
         &[
             ("Accept", "application/vnd.github+json"),
             ("X-GitHub-Api-Version", "2022-11-28"),
         ],
     ) {
-        Ok(b) => b,
-        // No release published yet: nothing newer.
-        Err(e) if e.status == Some(404) => return Ok(None),
-        Err(e) => return Err(CoreError::Invalid(format!("checking for updates: {e}"))),
-    };
-    let r: ApiRelease = serde_json::from_slice(&body)
-        .map_err(|e| CoreError::Invalid(format!("reading GitHub's latest release: {e}")))?;
-    if r.draft || r.prerelease {
-        return Ok(None);
+        Ok(b) => Ok(Some(b)),
+        Err(e) if e.status == Some(404) => Ok(None),
+        Err(e) => Err(CoreError::Invalid(format!("checking for updates: {e}"))),
     }
+}
+
+/// The latest release, when it is newer than `current`. With `prerelease`, pre-releases
+/// count too: the newest of UMM's recent releases, a pre-release or not.
+pub fn check(http: &dyn Http, current: &str, prerelease: bool) -> Result<Option<Release>> {
+    let r = if prerelease {
+        let Some(body) = github(http, RELEASES_LIST)? else {
+            return Ok(None);
+        };
+        let all: Vec<ApiRelease> = serde_json::from_slice(&body)
+            .map_err(|e| CoreError::Invalid(format!("reading GitHub's releases: {e}")))?;
+        let newest = all
+            .into_iter()
+            .filter(|r| !r.draft && parse_version(&r.tag_name).is_some())
+            .max_by(|a, b| compare_versions(&a.tag_name, &b.tag_name).unwrap_or(Ordering::Equal));
+        match newest {
+            Some(r) => r,
+            None => return Ok(None),
+        }
+    } else {
+        let Some(body) = github(http, RELEASES_API)? else {
+            return Ok(None);
+        };
+        let r: ApiRelease = serde_json::from_slice(&body)
+            .map_err(|e| CoreError::Invalid(format!("reading GitHub's latest release: {e}")))?;
+        if r.draft || r.prerelease {
+            return Ok(None);
+        }
+        r
+    };
     let version = r.tag_name.trim_start_matches(['v', 'V']).to_string();
     if compare_versions(&version, current) != Some(Ordering::Greater) {
         return Ok(None);
@@ -242,13 +269,13 @@ fn no_updates() -> CoreError {
 }
 
 impl crate::Session {
-    /// The latest release of UMM, when it is newer than this one. Refused in a development
-    /// build.
-    pub fn check_update(&self) -> Result<Option<Release>> {
+    /// The latest release of UMM, when it is newer than this one; with `prerelease`, a
+    /// pre-release too. Refused in a development build.
+    pub fn check_update(&self, prerelease: bool) -> Result<Option<Release>> {
         if is_dev_build() {
             return Err(no_updates());
         }
-        check(self.http(), CURRENT_VERSION)
+        check(self.http(), CURRENT_VERSION, prerelease)
     }
 
     /// Downloads a release's installer into the data folder's `updates/`, checked. Refused in
@@ -306,6 +333,36 @@ mod tests {
     }
 
     #[test]
+    fn the_pre_release_channel_offers_the_newest_release_of_either_kind() {
+        let pre = |tag: &str, prerelease: bool, draft: bool| {
+            serde_json::json!({
+                "tag_name": tag, "body": tag, "html_url": "https://github.com/x/releases/1",
+                "draft": draft, "prerelease": prerelease, "assets": []
+            })
+        };
+        let list = serde_json::json!([
+            pre("v1.2.0", false, true),
+            pre("v1.1.0-beta.2", true, false),
+            pre("v1.0.1", false, false),
+            pre("nightly", true, false),
+        ]);
+        let http = FakeHttp::default()
+            .with(RELEASES_LIST, list.to_string())
+            .with(RELEASES_API, release("v1.0.1", serde_json::json!([])));
+        // The draft is no release; the beta is newer than 1.0.1.
+        let r = check(&http, "1.0.0", true).unwrap().unwrap();
+        assert_eq!(r.version, "1.1.0-beta.2");
+        // The stable channel: 1.0.1.
+        assert_eq!(
+            check(&http, "1.0.0", false).unwrap().unwrap().version,
+            "1.0.1"
+        );
+        // Running the beta already, or 1.1.0 itself: nothing newer.
+        assert!(check(&http, "1.1.0-beta.2", true).unwrap().is_none());
+        assert!(check(&http, "1.1.0", true).unwrap().is_none());
+    }
+
+    #[test]
     fn versions_compare_as_numbers() {
         assert_eq!(compare_versions("0.10.0", "0.9.9"), Some(Ordering::Greater));
         assert_eq!(compare_versions("v1.0", "1.0.0"), Some(Ordering::Equal));
@@ -344,7 +401,7 @@ mod tests {
         let http = FakeHttp::default()
             .with(RELEASES_API, release("v9.0.0", assets))
             .with("https://dl/setup", body.to_vec());
-        let r = check(&http, "0.4.0").unwrap().unwrap();
+        let r = check(&http, "0.4.0", false).unwrap().unwrap();
         assert_eq!(r.version, "9.0.0");
         assert_eq!(r.notes, "Fixes");
         if cfg!(windows) {
@@ -361,6 +418,6 @@ mod tests {
             assert!(r.installer.is_none());
         }
         // Not newer: nothing.
-        assert!(check(&http, "9.0.0").unwrap().is_none());
+        assert!(check(&http, "9.0.0", false).unwrap().is_none());
     }
 }

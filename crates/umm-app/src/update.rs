@@ -30,12 +30,13 @@ struct UpdateProgress {
     total: Option<u64>,
 }
 
-/// Checks GitHub for a newer release; remembers it for the other commands.
+/// Checks GitHub for a newer release (with `prerelease`, a pre-release too); remembers it for
+/// the other commands.
 #[tauri::command]
-pub async fn check_update(state: State<'_, AppState>) -> Res<UpdateDto> {
+pub async fn check_update(state: State<'_, AppState>, prerelease: Option<bool>) -> Res<UpdateDto> {
     let found = state.update.clone();
     blocking(&state, move |s| {
-        let r = s.check_update()?;
+        let r = s.check_update(prerelease.unwrap_or(false))?;
         let dto = UpdateDto {
             current: CURRENT_VERSION.to_string(),
             version: r.as_ref().map(|r| r.version.clone()),
@@ -64,6 +65,18 @@ pub fn app_version() -> String {
 #[tauri::command]
 pub fn dev_build() -> bool {
     umm_core::update::is_dev_build()
+}
+
+/// The window's own theme (its title bar), as chosen in Settings: `light`, `dark`, or
+/// anything else for the system's.
+#[tauri::command]
+pub fn set_window_theme<R: Runtime>(window: tauri::WebviewWindow<R>, theme: String) -> Res<()> {
+    let theme = match theme.as_str() {
+        "light" => Some(tauri::Theme::Light),
+        "dark" => Some(tauri::Theme::Dark),
+        _ => None,
+    };
+    window.set_theme(theme).map_err(|e| e.to_string())
 }
 
 /// Opens the newer release's page in the browser.

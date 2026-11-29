@@ -40,7 +40,8 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 - **Protected game files**: mods don't replace a game's exe by accident. For a patch that ships a rebuilt one, **Allow…** in the **Files** tab (or `umm allow-replace`) lets that mod replace it; the original comes back when the game closes.
 - **Health checks**, a config editor for mods' settings, and installer buttons on mod sites.
 - **Mods' settings per profile**: an `.ini`, `.cfg` or `.json` a mod puts in the game folder is kept for each profile and shows in the **Configs** tab. Changes the game makes to it while you play are kept for next time.
-- **Updates**: UMM checks for new versions of itself and, on Windows, installs them.
+- **Updates**: UMM checks for new versions of itself when it starts and, on Windows, installs them; pre-releases too if you choose.
+- **Settings**: light or dark theme, a compact density, updates, install buttons on mod sites, and the data folder.
 - **Linux**: Windows games that Steam runs through Proton.
 - **A command-line tool**, `umm`, with the same engine as the app.
 
@@ -74,7 +75,7 @@ umm self-update [--download]
 
 ## Where things are
 
-- **Data**: `%APPDATA%\umm` on Windows, `~/.local/share/umm` on Linux, or the folder `UMM_DATA` names. Each game's definition, mods, profiles and runtime folders are in `games/<game>/`. **Data folder…** in the app (or `umm move-data <folder>`) moves it: keep it on the drive your games are on, where mods are linked into the game folder rather than copied at every launch.
+- **Data**: `%APPDATA%\umm` on Windows, `~/.local/share/umm` on Linux, or the folder `UMM_DATA` names. Each game's definition, mods, profiles and runtime folders are in `games/<game>/`. **Settings** › **Data folder** in the app (or `umm move-data <folder>`) moves it: keep it on the drive your games are on, where mods are linked into the game folder rather than copied at every launch.
 - **Game definitions** are TOML (`games/<game>/game.toml`), commented and meant to be edited.
 - **Upgrades**: a newer UMM upgrades an older data folder when it opens it, after copying its records to `migration-backups/`. An older UMM refuses a newer folder rather than misread it.
 

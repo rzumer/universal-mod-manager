@@ -1,3 +1,4 @@
+import { settingsPage } from "../settings.js";
 import { api } from "../api.js";
 import { afterInstall } from "../actions.js";
 import { addGames } from "../addgame.js";
@@ -348,6 +349,10 @@ export function action(title, text, label, fn, disabled, danger = false) {
 }
 
 export function renderMain() {
+  if (S.settings) {
+    $("#main").replaceChildren(settingsPage());
+    return;
+  }
   const d = S.details;
   if (!d) {
     $("#main").replaceChildren(

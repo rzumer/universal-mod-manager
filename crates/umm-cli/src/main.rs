@@ -304,6 +304,9 @@ enum Cmd {
     SelfUpdate {
         #[arg(long)]
         download: bool,
+        /// Pre-releases count too
+        #[arg(long)]
+        pre: bool,
     },
     /// Manage a game's settings and data
     #[command(subcommand)]
@@ -755,9 +758,9 @@ fn run(cli: Cli) -> Result<()> {
                 );
             }
         }
-        Cmd::SelfUpdate { download } => {
+        Cmd::SelfUpdate { download, pre } => {
             let current = umm_core::update::CURRENT_VERSION;
-            let Some(r) = s.check_update()? else {
+            let Some(r) = s.check_update(pre)? else {
                 println!("UMM {current} is the latest version");
                 return Ok(());
             };

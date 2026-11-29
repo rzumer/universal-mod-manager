@@ -1,59 +1,19 @@
 import { api } from "./api.js";
 import { refreshAll } from "./data.js";
 import { $, h } from "./dom.js";
-import { renderSidebar } from "./icons.js";
 import { modal } from "./modals.js";
 import { S, attempt } from "./state.js";
 import { cancelWaiting, handleCollectionLink, loadNexus, nexusGet } from "./tabs/nexus.js";
 import { tsInstall } from "./tabs/thunderstore.js";
 
-// ----- Thunderstore's "Install with Mod Manager" links -----
+// ----- Install links from mod sites ("Install with Mod Manager", "Mod Manager Download") -----
+// Whether those buttons open UMM is set in Settings (settings.js).
 
 /// The program in a link handler's command (`"C:\…\r2modman.exe" "%1"`): its path, without
 /// the arguments.
 export function programOf(command) {
   const m = command.match(/^\s*"([^"]+)"/) || command.match(/^\s*(\S+)/);
   return m ? m[1] : command;
-}
-
-export const LINK_TITLE = "Install buttons on mod sites";
-
-export async function linkSettings() {
-  const st = await attempt(api.linkHandler);
-  if (!st) return;
-  if (!st.supported) {
-    await modal({ title: LINK_TITLE, body: h("p", {}, "This is not available on this system."), actions: [{ label: "OK", value: true, class: "primary", focus: true }] });
-    return;
-  }
-  let status;
-  if (st.ours) status = h("p", { class: "muted" }, "These buttons currently open UMM.");
-  else if (st.others.length) {
-    status = [
-      h("p", { class: "muted" }, "They currently open:"),
-      st.others.map((o) => h("p", { class: "muted small path-text" }, programOf(o))),
-    ];
-  } else status = [];
-  const v = await modal({
-    title: LINK_TITLE,
-    body: [
-      h("p", {}, "Turn this on to make these buttons open UMM, which then asks which of your games to install into:"),
-      h(
-        "ul",
-        { class: "plain-list" },
-        h("li", {}, "“Install with Mod Manager” on thunderstore.io"),
-        h("li", {}, "“Mod Manager Download” on nexusmods.com, shown for games Vortex supports (UMM opens the file’s page in its own window, where you click “Slow download”)"),
-      ),
-      ...[status].flat(2),
-    ],
-    actions: [
-      { label: "Close", value: null, class: "ghost" },
-      st.ours ? { label: "Turn off", value: "off", class: "" } : { label: "Turn on", value: "on", class: "primary" },
-    ],
-  });
-  if (v) {
-    const r = await attempt(() => api.setLinkHandler(v === "on"), v === "on" ? "Install buttons on mod sites now open UMM" : "Install buttons on mod sites no longer open UMM");
-    if (r) renderSidebar();
-  }
 }
 
 /// A Nexus Mods download link from the website's "Mod Manager Download" button.
@@ -82,6 +42,7 @@ export async function handleNxmLink(url) {
   // A download UMM was waiting for in the browser is not needed any more.
   if (cancelWaiting) cancelWaiting();
   if (S.gameId !== pick.value) {
+    S.settings = false;
     S.gameId = pick.value;
     S.profileName = "Default";
     await refreshAll();
@@ -116,6 +77,7 @@ export async function handleInstallLink(url) {
   });
   if (ok !== "go") return;
   if (S.gameId !== pick.value) {
+    S.settings = false;
     S.gameId = pick.value;
     S.profileName = "Default";
   }

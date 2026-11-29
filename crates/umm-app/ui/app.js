@@ -10,6 +10,7 @@ import { S, attempt, toast } from "./state.js";
 import { action, renderMain } from "./tabs/gamebanana.js";
 import { storeProgress } from "./tabs/store.js";
 import { loadWorkshop, steamWindowPage, workshopAnswer } from "./tabs/workshop.js";
+import { applyStartupAppearance } from "./settings.js";
 import { startupCheck } from "./update.js";
 
 // ---------- startup ----------
@@ -51,6 +52,7 @@ function setupDrop() {
 }
 
 async function main() {
+  applyStartupAppearance();
   api.listen("session", onSession);
   // Text cut short with "…" shows in full on hover, wherever it is.
   document.addEventListener("mouseover", (e) => {

@@ -49,6 +49,7 @@ export async function addManually() {
   const r = await attempt(() => api.addManualGame(info.folder, name.value.trim(), exe.value, setup.value || null));
   if (!r) return;
   toast(r.message, "ok");
+  S.settings = false;
   S.gameId = r.id;
   S.profileName = "Default";
   await refreshAll();
@@ -216,6 +217,7 @@ export async function addGames(first = "steam") {
   }
   if (!added.length) return;
   toast(`Added ${added.map((r) => r.message.replace(/^Added /, "")).join(", ")}`, "ok");
+  S.settings = false;
   S.gameId = added[0].id;
   S.profileName = "Default";
   await refreshAll();
