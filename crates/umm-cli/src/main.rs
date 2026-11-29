@@ -1,6 +1,7 @@
 // clap's generated parser for this many commands has a large stack frame in unoptimised
-// (debug) builds only; release builds are unaffected.
-#![allow(clippy::large_unopt_stack_frames)]
+// (debug) builds only; release builds are unaffected. The lint is nightly Clippy's: stable's
+// does not know its name, hence `unknown_lints`.
+#![allow(unknown_lints, clippy::large_unopt_stack_frames)]
 
 mod error;
 mod gamebanana;
