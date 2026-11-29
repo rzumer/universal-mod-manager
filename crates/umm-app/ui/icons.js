@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { addGames, addManually, hiddenNotes, setHiddenNotes } from "./addgame.js";
 import { loadGame, reloadDefinitions } from "./data.js";
+import { dataFolderDialog } from "./datafolder.js";
 import { $, h, icon } from "./dom.js";
 import { linkSettings } from "./links.js";
 import { updateSettings } from "./update.js";
@@ -108,9 +109,9 @@ export function renderSidebar() {
       S.startup &&
         h(
           "button",
-          { class: "link", onclick: () => attempt(() => api.openFolder(S.startup.dataDir)) },
+          { class: "link", onclick: dataFolderDialog },
           icon("folder"),
-          "Open data folder",
+          "Data folder…",
         ),
       h("button", { class: "link", onclick: reloadDefinitions }, "Reload game definitions"),
       h("button", { class: "link", onclick: linkSettings }, "Install buttons on mod sites…"),

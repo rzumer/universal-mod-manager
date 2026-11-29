@@ -8,7 +8,10 @@ pub mod migrate;
 mod mods;
 mod placement;
 mod profile;
+mod relocate;
 pub mod versions;
+
+pub use relocate::{moved_to, relocate, LOCATION_FILE};
 
 pub use fsutil::{IoCtx, IoError};
 pub use migrate::Upgrade;
@@ -73,6 +76,13 @@ pub enum StoreError {
     UnknownFormat(u32),
     #[error("upgrading the data folder from format {from}: {message}")]
     Migration { from: u32, message: String },
+    #[error("moving the data folder: {0}")]
+    Relocate(String),
+    #[error(
+        "the data folder was moved to {}, which is not there (is its drive connected?)",
+        .0.display()
+    )]
+    MovedFolderMissing(PathBuf),
 }
 
 /// The data folder's format: how everything in it is written (game files, mods, profiles,
@@ -119,15 +129,32 @@ pub struct DataDir {
 }
 
 impl DataDir {
-    /// `UMM_DATA` if set, otherwise `umm` in the platform's data folder: `%APPDATA%\umm` on
+    /// The data folder's usual place: `umm` in the platform's data folder, `%APPDATA%\umm` on
     /// Windows, `~/.local/share/umm` (`$XDG_DATA_HOME`) on Linux.
-    pub fn default_root() -> PathBuf {
-        if let Some(p) = std::env::var_os("UMM_DATA") {
-            return PathBuf::from(p);
-        }
+    pub fn usual_root() -> PathBuf {
         dirs::data_dir()
             .unwrap_or_else(|| PathBuf::from("."))
             .join("umm")
+    }
+
+    /// The data folder: `UMM_DATA` if set, else where it was moved to (recorded in its usual
+    /// place), else its usual place.
+    pub fn locate() -> Result<PathBuf> {
+        if let Some(p) = std::env::var_os("UMM_DATA") {
+            return Ok(PathBuf::from(p));
+        }
+        let usual = Self::usual_root();
+        match moved_to(&usual)? {
+            // Not quietly a new, empty one in its place: the data is on a drive not there.
+            Some(p) if !p.is_dir() => Err(StoreError::MovedFolderMissing(p)),
+            Some(p) => Ok(p),
+            None => Ok(usual),
+        }
+    }
+
+    /// [`DataDir::locate`], or the usual place when that fails: for saying where it is.
+    pub fn default_root() -> PathBuf {
+        Self::locate().unwrap_or_else(|_| Self::usual_root())
     }
 
     /// Opens the data folder, creating it if needed. One written by a newer UMM is refused;

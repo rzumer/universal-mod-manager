@@ -274,7 +274,8 @@ fn launch(s: &Session, game: &str, profile: &str) -> Result<()> {
     about = "Universal Mod Manager: deploy mods into game folders and put them back"
 )]
 struct Cli {
-    /// Data folder (default: UMM_DATA, else %APPDATA%\umm on Windows, ~/.local/share/umm on Linux)
+    /// Data folder (default: UMM_DATA, else where `umm move-data` put it, else %APPDATA%\umm on
+    /// Windows, ~/.local/share/umm on Linux)
     #[arg(long, global = true)]
     data: Option<PathBuf>,
     #[command(subcommand)]
@@ -390,6 +391,11 @@ enum Cmd {
     Recover {
         #[arg(long)]
         discard_if_missing: bool,
+    },
+    /// Move UMM's data folder (mods, profiles, backups) to another folder, for good
+    MoveData {
+        /// Where to: the data goes in it, or in a `umm` folder inside it if it has files
+        folder: PathBuf,
     },
     /// Check a game's install, deployment state and installed mods
     Doctor {
@@ -1224,6 +1230,11 @@ fn run(cli: Cli) -> Result<()> {
             if failed {
                 bail!("some games were not added");
             }
+        }
+        Cmd::MoveData { folder } => {
+            let folder = std::path::absolute(&folder).context("reading the folder's path")?;
+            let to = s.move_data(&folder)?;
+            println!("moved the data folder to {}", to.display());
         }
         Cmd::Doctor { game, quick } => {
             let mut worst = Level::Ok;

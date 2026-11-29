@@ -72,7 +72,7 @@ umm self-update [--download]
 
 ## Where things are
 
-- **Data**: `%APPDATA%\umm` on Windows, `~/.local/share/umm` on Linux, or the folder `UMM_DATA` names. Each game's definition, mods, profiles and runtime folders are in `games/<game>/`.
+- **Data**: `%APPDATA%\umm` on Windows, `~/.local/share/umm` on Linux, or the folder `UMM_DATA` names. Each game's definition, mods, profiles and runtime folders are in `games/<game>/`. **Data folder…** in the app (or `umm move-data <folder>`) moves it: keep it on the drive your games are on, where mods are linked into the game folder rather than copied at every launch.
 - **Game definitions** are TOML (`games/<game>/game.toml`), commented and meant to be edited.
 - **Upgrades**: a newer UMM upgrades an older data folder when it opens it, after copying its records to `migration-backups/`. An older UMM refuses a newer folder rather than misread it.
 

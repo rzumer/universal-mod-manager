@@ -666,6 +666,10 @@ More text.` : "",
     delete profiles[game];
   },
   open_folder: () => {},
+  move_data_folder: async () => {
+    await sleep(1500);
+    throw "The preview cannot move folders. In the app, UMM moves its data and restarts.";
+  },
   open_package_page: () => {},
   quit_anyway: () => {},
   steam_games: () => ({

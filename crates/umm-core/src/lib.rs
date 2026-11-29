@@ -190,7 +190,10 @@ impl Session {
     pub fn open_with(root: Option<PathBuf>, http: Arc<dyn Http>) -> Result<Self> {
         games::register();
         Ok(Self {
-            data: DataDir::open(root.unwrap_or_else(DataDir::default_root))?,
+            data: DataDir::open(match root {
+                Some(r) => r,
+                None => DataDir::locate()?,
+            })?,
             http,
             ecosystem: Mutex::new(None),
             ts: Mutex::new(ts::TsCache::new()),
@@ -225,6 +228,32 @@ impl Session {
 
     pub fn data(&self) -> &DataDir {
         &self.data
+    }
+
+    /// Moves the data folder to `to` (or a `umm` folder in it, when it has files), for the next
+    /// start of UMM: this session keeps the old paths, so it should end right after. Refused
+    /// while mods are deployed, since the game folder holds links to the stored files, and
+    /// when `UMM_DATA` names the folder. Returns the new place.
+    pub fn move_data(&self, to: &Path) -> Result<PathBuf> {
+        if std::env::var_os("UMM_DATA").is_some() {
+            return Err(CoreError::Invalid(
+                "UMM_DATA sets the data folder; change it there instead".into(),
+            ));
+        }
+        // Where it went is recorded for the data folder UMM opens by default, not another one.
+        if !same_file::is_same_file(DataDir::locate()?, self.data.root()).unwrap_or(false) {
+            return Err(CoreError::Invalid(
+                "only the data folder UMM opens by default can be moved".into(),
+            ));
+        }
+        if let Some(g) = self.deployed_game() {
+            return Err(CoreError::Deployed(g));
+        }
+        Ok(umm_store::relocate(
+            self.data.root(),
+            to,
+            &DataDir::usual_root(),
+        )?)
     }
 
     pub fn game_dir(&self, id: &str) -> GameDir {

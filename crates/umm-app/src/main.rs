@@ -39,6 +39,7 @@ macro_rules! umm_handlers {
             commands::recover_all,
             commands::doctor,
             commands::delete_game_data,
+            commands::move_data_folder,
             commands::open_folder,
             commands::open_package_page,
             commands::quit_anyway,

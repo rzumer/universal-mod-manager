@@ -322,6 +322,22 @@ pub async fn doctor(
     .await
 }
 
+/// Moves UMM's data folder, then restarts UMM so that everything uses the new place.
+#[tauri::command]
+pub async fn move_data_folder<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    path: String,
+) -> Res<()> {
+    if let Some(g) = state.active.lock().map_err(|e| e.to_string())?.as_ref() {
+        return Err(format!(
+            "`{g}` is running through UMM; move the data folder once it has closed"
+        ));
+    }
+    blocking(&state, move |s| s.move_data(Path::new(&path))).await?;
+    app.restart()
+}
+
 #[tauri::command]
 pub async fn delete_game_data(state: State<'_, AppState>, game: String) -> Res<()> {
     blocking(&state, move |s| s.delete_game_data(&game)).await
