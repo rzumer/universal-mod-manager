@@ -1,5 +1,5 @@
-// UMM's own updates: a check at startup (at most once a day, unless turned off), a notice
-// with the release's notes, and installing it (Windows) or opening its page.
+// UMM's own updates: a check at startup (unless turned off), a notice with the release's
+// notes, and installing it (Windows) or opening its page.
 
 import { api } from "./api.js";
 import { h } from "./dom.js";
@@ -7,9 +7,7 @@ import { banner, modal } from "./modals.js";
 import { attempt, toast } from "./state.js";
 
 const KEY_AUTO = "umm.updates.auto";
-const KEY_LAST = "umm.updates.lastCheck";
 const KEY_SKIP = "umm.updates.skip";
-const DAY = 24 * 60 * 60 * 1000;
 
 // Browser storage may be unavailable (a private window, the preview): then it is as if empty.
 function load(key) {
@@ -33,18 +31,15 @@ export function setAutoCheck(on) {
   store(KEY_AUTO, on ? null : "off");
 }
 
-/** At startup: checks when due, and shows a newer release unless it was skipped. */
+/** At startup: checks, and shows a newer release unless it was skipped. */
 export async function startupCheck() {
   if (api.isMock || !autoCheck()) return;
-  const last = Number(load(KEY_LAST) || 0);
-  if (Date.now() - last < DAY) return;
   let u;
   try {
     u = await api.checkUpdate();
   } catch {
     return; // Offline, or GitHub unavailable: nothing to say at startup.
   }
-  store(KEY_LAST, String(Date.now()));
   if (u.version && load(KEY_SKIP) !== u.version) notice(u);
 }
 
@@ -72,7 +67,6 @@ export async function updateSettings() {
 export async function checkNow() {
   const u = await attempt(api.checkUpdate);
   if (!u) return;
-  store(KEY_LAST, String(Date.now()));
   if (!u.version) return toast(`UMM v${u.current} is the latest version`, "ok");
   store(KEY_SKIP, null);
   notice(u);
