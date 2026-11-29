@@ -35,3 +35,10 @@ umm-fomod = { path = "crates/umm-fomod" }
 # keep fast debug builds.
 [profile.dev.package."*"]
 opt-level = 3
+# Nobody steps through them in a debugger; their debug info was most of a debug build's size
+# on disk (tens of GB with tests and clippy).
+debug = false
+
+# UMM's own crates: line tables are enough for backtraces, at a fraction of full debug info.
+[profile.dev]
+debug = "line-tables-only"
