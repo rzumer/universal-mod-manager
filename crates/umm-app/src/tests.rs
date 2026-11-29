@@ -46,7 +46,17 @@ fn setup(exe: &str) -> Fx {
     let game_root = base.join("game");
     write(&game_root.join("Data/ui.bundle"), "orig");
     write(&game_root.join(exe), "placeholder exe");
-    let session = umm_core::Session::open(Some(base.join("data"))).unwrap();
+    // The stand-in game exits at once: no long wait for it to start again.
+    let brief = std::time::Duration::from_millis(300);
+    let session = umm_core::Session::open(Some(base.join("data")))
+        .unwrap()
+        .with_relaunch(umm_core::Relaunch {
+            settle: brief,
+            already: brief,
+            max: brief,
+            grace: brief,
+            ..Default::default()
+        });
     fs::write(
         def_file(&session, "ipc-game"),
         format!(

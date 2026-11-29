@@ -71,6 +71,7 @@ pub use umm_fomod::{
 pub use umm_gamedef::PluginListFormat;
 pub use umm_gamedef::{CompiledDef, GameDef, GameDefError};
 pub use umm_launch::catch_interrupts;
+pub use umm_launch::Relaunch;
 pub use umm_sources::gamebanana::{ModDetails as GbModDetails, ModFile as GbModFile};
 pub use umm_sources::nexus::graph::{
     Game as NexusGameInfo, ModFile as NexusModFile, ModSummary as NexusModSummary,
@@ -177,6 +178,8 @@ pub struct Session {
     delta_fits: Mutex<std::collections::HashMap<String, Option<bool>>>,
     /// Runs the Godot Mod Loader's setup; `None` for the real thing.
     godotml_runner: Mutex<Option<godotml::SetupRunner>>,
+    /// How long a launch waits for a game that exited soon after starting to start again.
+    relaunch: umm_launch::Relaunch,
 }
 
 impl Session {
@@ -199,7 +202,15 @@ impl Session {
             nexus_games: Mutex::new(Default::default()),
             delta_fits: Mutex::new(Default::default()),
             godotml_runner: Mutex::new(None),
+            relaunch: umm_launch::Relaunch::default(),
         })
+    }
+
+    /// With another wait for a game that exits soon after starting to start again (tests
+    /// shorten it: their stand-in game exits at once).
+    pub fn with_relaunch(mut self, relaunch: umm_launch::Relaunch) -> Self {
+        self.relaunch = relaunch;
+        self
     }
 
     pub(crate) fn http(&self) -> &dyn Http {

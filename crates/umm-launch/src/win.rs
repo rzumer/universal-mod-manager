@@ -1,19 +1,20 @@
 //! Win32 pieces: job objects, resuming a suspended process, listing processes, Ctrl+C.
 
-use std::ffi::c_void;
 use std::io;
-use std::mem::{size_of, zeroed};
+use std::mem::{offset_of, size_of, zeroed};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use windows_sys::Win32::Foundation::{CloseHandle, BOOL, HANDLE, INVALID_HANDLE_VALUE};
+use windows_sys::Win32::Foundation::{
+    CloseHandle, BOOL, ERROR_MORE_DATA, HANDLE, INVALID_HANDLE_VALUE,
+};
 use windows_sys::Win32::System::Console::{SetConsoleCtrlHandler, CTRL_BREAK_EVENT, CTRL_C_EVENT};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, Thread32First, Thread32Next,
     PROCESSENTRY32W, TH32CS_SNAPPROCESS, TH32CS_SNAPTHREAD, THREADENTRY32,
 };
 use windows_sys::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, JobObjectBasicAccountingInformation,
-    QueryInformationJobObject, JOBOBJECT_BASIC_ACCOUNTING_INFORMATION,
+    AssignProcessToJobObject, CreateJobObjectW, JobObjectBasicProcessIdList,
+    QueryInformationJobObject, JOBOBJECT_BASIC_PROCESS_ID_LIST,
 };
 use windows_sys::Win32::System::Threading::{OpenThread, ResumeThread, THREAD_SUSPEND_RESUME};
 
@@ -48,21 +49,50 @@ impl Job {
         Ok(())
     }
 
-    pub fn active_processes(&self) -> io::Result<u32> {
-        let mut info: JOBOBJECT_BASIC_ACCOUNTING_INFORMATION = unsafe { zeroed() };
-        let ok = unsafe {
-            QueryInformationJobObject(
-                self.0 .0,
-                JobObjectBasicAccountingInformation,
-                &mut info as *mut _ as *mut c_void,
-                size_of::<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION>() as u32,
-                null_mut(),
-            )
-        };
-        if ok == 0 {
-            return Err(io::Error::last_os_error());
+    /// The ids of the processes in the job now.
+    pub fn process_ids(&self) -> io::Result<Vec<u32>> {
+        // The list's header, in words of the buffer.
+        let header =
+            offset_of!(JOBOBJECT_BASIC_PROCESS_ID_LIST, ProcessIdList) / size_of::<usize>();
+        let mut room = 64usize;
+        loop {
+            let mut buf = vec![0usize; header + room];
+            let ok = unsafe {
+                QueryInformationJobObject(
+                    self.0 .0,
+                    JobObjectBasicProcessIdList,
+                    buf.as_mut_ptr().cast(),
+                    (buf.len() * size_of::<usize>()) as u32,
+                    null_mut(),
+                )
+            };
+            // SAFETY: the buffer starts with the list's header, written by the call.
+            let list = buf.as_ptr().cast::<JOBOBJECT_BASIC_PROCESS_ID_LIST>();
+            let (assigned, listed) = unsafe {
+                (
+                    (*list).NumberOfAssignedProcesses as usize,
+                    (*list).NumberOfProcessIdsInList as usize,
+                )
+            };
+            if ok == 0 {
+                let err = io::Error::last_os_error();
+                if err.raw_os_error() == Some(ERROR_MORE_DATA as i32) && room < 1 << 16 {
+                    room = room.max(assigned) * 2;
+                    continue;
+                }
+                return Err(err);
+            }
+            // More joined meanwhile: again, with room for them.
+            if listed < assigned && room < 1 << 16 {
+                room = assigned * 2;
+                continue;
+            }
+            let listed = listed.min(room);
+            return Ok(buf[header..header + listed]
+                .iter()
+                .map(|&p| p as u32)
+                .collect());
         }
-        Ok(info.ActiveProcesses)
     }
 }
 
@@ -103,7 +133,8 @@ pub fn resume_process(pid: u32) -> io::Result<()> {
     Ok(())
 }
 
-pub fn process_names() -> io::Result<Vec<String>> {
+/// Every running process: its id and executable name.
+pub fn processes() -> io::Result<Vec<(u32, String)>> {
     let snap = snapshot(TH32CS_SNAPPROCESS)?;
     let mut entry: PROCESSENTRY32W = unsafe { zeroed() };
     entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
@@ -115,7 +146,10 @@ pub fn process_names() -> io::Result<Vec<String>> {
             .iter()
             .position(|c| *c == 0)
             .unwrap_or(entry.szExeFile.len());
-        out.push(String::from_utf16_lossy(&entry.szExeFile[..len]));
+        out.push((
+            entry.th32ProcessID,
+            String::from_utf16_lossy(&entry.szExeFile[..len]),
+        ));
         more = unsafe { Process32NextW(snap.0, &mut entry) } != 0;
     }
     Ok(out)

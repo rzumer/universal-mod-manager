@@ -7,7 +7,7 @@ use windows_sys::Win32::Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS};
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegGetValueW, RegSetValueExW, HKEY,
     HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
-    RRF_RT_REG_SZ,
+    RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
 };
 
 /// A root of the registry.
@@ -78,6 +78,26 @@ pub fn read_string(hive: Hive, key: &str, value: &str) -> Option<String> {
         let end = s.iter().position(|&c| c == 0).unwrap_or(s.len());
         return Some(String::from_utf16_lossy(&s[..end]));
     }
+}
+
+/// A number (DWORD) value; `None` when the key or value is missing or not a number.
+pub fn read_dword(hive: Hive, key: &str, value: &str) -> Option<u32> {
+    let (key, value) = (wide(key), wide(value));
+    let mut data: u32 = 0;
+    let mut bytes = size_of::<u32>() as u32;
+    // SAFETY: the strings are NUL-terminated; `data` holds `bytes` bytes.
+    let status = unsafe {
+        RegGetValueW(
+            hive.key(),
+            key.as_ptr(),
+            value.as_ptr(),
+            RRF_RT_REG_DWORD,
+            null_mut(),
+            (&mut data as *mut u32).cast(),
+            &mut bytes,
+        )
+    };
+    (status == ERROR_SUCCESS).then_some(data)
 }
 
 /// The names of a key's subkeys; none when the key is missing.
@@ -168,6 +188,10 @@ mod tests {
     fn reads_a_missing_value_as_none() {
         assert_eq!(
             read_string(Hive::CurrentUser, r"Software\UMM-no-such-key", "x"),
+            None
+        );
+        assert_eq!(
+            read_dword(Hive::CurrentUser, r"Software\UMM-no-such-key", "x"),
             None
         );
         assert_eq!(Hive::parse("hkey_local_machine"), Some(Hive::LocalMachine));

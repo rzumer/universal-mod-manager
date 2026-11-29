@@ -473,6 +473,12 @@ pub enum SessionEvent {
     GameDetected {
         game: String,
     },
+    AwaitingRelaunch {
+        game: String,
+    },
+    Relaunched {
+        game: String,
+    },
     Exited {
         game: String,
         code: Option<i32>,
@@ -523,6 +529,8 @@ impl SessionEvent {
             LaunchEvent::Proton { notes } => SessionEvent::Proton { game, notes },
             LaunchEvent::WaitingForGame => SessionEvent::WaitingForGame { game },
             LaunchEvent::GameDetected => SessionEvent::GameDetected { game },
+            LaunchEvent::AwaitingRelaunch => SessionEvent::AwaitingRelaunch { game },
+            LaunchEvent::Relaunched => SessionEvent::Relaunched { game },
             LaunchEvent::Exited { code } => SessionEvent::Exited { game, code },
             LaunchEvent::Reverted(r) => SessionEvent::Reverted {
                 game,

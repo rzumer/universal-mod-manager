@@ -352,6 +352,14 @@ export function onSession(e) {
       S.session.phase = "running";
       logLine("The game is running");
       break;
+    case "awaitingRelaunch":
+      S.session.phase = "waiting";
+      logLine("The game closed soon after starting; waiting in case its launcher starts it again");
+      break;
+    case "relaunched":
+      S.session.phase = "running";
+      logLine("The game started again");
+      break;
     case "exited":
       S.session.phase = "reverting";
       logLine(e.code == null ? "The game exited" : `The game exited (code ${e.code})`);

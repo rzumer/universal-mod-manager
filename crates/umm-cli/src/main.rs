@@ -250,6 +250,12 @@ fn launch(s: &Session, game: &str, profile: &str) -> Result<()> {
             println!("launched through Steam; waiting for the game to start")
         }
         LaunchEvent::GameDetected => println!("game is running"),
+        LaunchEvent::AwaitingRelaunch => {
+            println!(
+                "game closed soon after starting; waiting in case its launcher starts it again"
+            )
+        }
+        LaunchEvent::Relaunched => println!("game started again"),
         LaunchEvent::Exited { code } => match code {
             Some(c) => println!("game exited (code {c})"),
             None => println!("game exited"),

@@ -57,6 +57,11 @@ pub enum LaunchEvent {
     /// Launched through Steam; waiting for the game's process to appear.
     WaitingForGame,
     GameDetected,
+    /// The game exited soon after starting: waiting in case its launcher starts it again
+    /// (L.A. Noire through the Rockstar Games Launcher) before restoring the folder.
+    AwaitingRelaunch,
+    /// It started again.
+    Relaunched,
     Exited {
         code: Option<i32>,
     },
@@ -369,14 +374,17 @@ impl Session {
                 .extend(g.launch_args(self, &def, &profile, &journal));
         }
 
-        let outcome = umm_launch::run(&spec, stop, &mut |e| {
-            on_event(match e {
-                umm_launch::Event::Started { pid } => LaunchEvent::Started { pid },
-                umm_launch::Event::WaitingForProcess => LaunchEvent::WaitingForGame,
-                umm_launch::Event::ProcessDetected => LaunchEvent::GameDetected,
-            })
-        });
-        let outcome = match outcome {
+        let event = |e| match e {
+            umm_launch::Event::Started { pid } => LaunchEvent::Started { pid },
+            umm_launch::Event::WaitingForProcess => LaunchEvent::WaitingForGame,
+            umm_launch::Event::ProcessDetected => LaunchEvent::GameDetected,
+            umm_launch::Event::AwaitingRelaunch => LaunchEvent::AwaitingRelaunch,
+            umm_launch::Event::Relaunched => LaunchEvent::Relaunched,
+        };
+        // Publishers' launchers already open: one the launch starts is told from them.
+        let launchers_before = umm_launch::launcher_pids().unwrap_or_default();
+        let outcome = umm_launch::run(&spec, stop, &mut |e| on_event(event(e)));
+        let mut outcome = match outcome {
             Ok(o) => o,
             Err(e) => {
                 // The game never started: put the folder back before reporting.
@@ -384,6 +392,43 @@ impl Session {
                 return Err(e.into());
             }
         };
+        // The game's processes are gone, but it may start again: handed off to its
+        // publisher's launcher (L.A. Noire's Rockstar Games Launcher, signing in), or
+        // restarted through Steam. The folder stays as it is until the session is really over.
+        // A Steam game: for as long as Steam counts the app as running. Another: when it exited
+        // soon after starting through a publisher's launcher (one it started, which joined its
+        // tracked processes; or one started since the launch), while that launcher runs; after
+        // a full run, at once, even with a launcher left in the tray. Without either (a crash),
+        // it is restored within seconds; should tracking fail, at once.
+        let relaunch = self.relaunch;
+        if outcome.appeared && !outcome.abandoned {
+            let names = def.def.process_names();
+            let quick = outcome.duration < relaunch.quick;
+            let again = match def.def.detect.steam_app_id {
+                Some(app) => umm_launch::await_app(
+                    &names,
+                    &|| steam::steam_app_running(app),
+                    quick,
+                    relaunch,
+                    stop,
+                    &mut |e| on_event(event(e)),
+                ),
+                None if quick => umm_launch::await_relaunch(
+                    &names,
+                    &launchers_before,
+                    outcome.launcher_seen,
+                    relaunch,
+                    stop,
+                    &mut |e| on_event(event(e)),
+                ),
+                None => Ok(None),
+            };
+            if let Ok(Some(again)) = again {
+                outcome.duration += again.duration;
+                outcome.abandoned = again.abandoned;
+                outcome.exit_code = None;
+            }
+        }
         if outcome.abandoned {
             return Ok(LaunchOutcome {
                 exit_code: outcome.exit_code,

@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
-use umm_core::{CoreError, Faults, ImportOptions, LaunchEvent, Session, DEFAULT_PROFILE};
+use umm_core::{CoreError, Faults, ImportOptions, LaunchEvent, Relaunch, Session, DEFAULT_PROFILE};
 
 mod common;
 use common::{def_file, write};
@@ -42,8 +42,25 @@ fn listing(root: &Path) -> Vec<String> {
     out
 }
 
+/// The wait for a game to start again after exiting at once, short: the stand-in game exits
+/// at once in most tests.
+fn brief_relaunch() -> Relaunch {
+    let short = Duration::from_millis(300);
+    Relaunch {
+        settle: short,
+        already: short,
+        max: short,
+        grace: short,
+        ..Default::default()
+    }
+}
+
 /// `extra` is appended to the game definition; `args` go in `[launch] args`.
 fn setup(test: &str, extra: &str, args: &[&str]) -> Fx {
+    setup_with(test, extra, args, brief_relaunch())
+}
+
+fn setup_with(test: &str, extra: &str, args: &[&str], relaunch: Relaunch) -> Fx {
     let tmp = tempfile::tempdir().unwrap();
     let base = tmp.path().to_path_buf();
     let root = base.join("game");
@@ -63,7 +80,9 @@ fn setup(test: &str, extra: &str, args: &[&str]) -> Fx {
          [[install]]\nmatch = \"**\"\ntarget = \"\"\n",
         args_toml.join(", ")
     );
-    let session = Session::open(Some(base.join("data"))).unwrap();
+    let session = Session::open(Some(base.join("data")))
+        .unwrap()
+        .with_relaunch(relaunch);
     fs::write(def_file(&session, GAME), &def).unwrap();
     session.set_install_path(GAME, &root).unwrap();
 
@@ -279,4 +298,79 @@ fn abandoning_the_wait_leaves_mods_for_recovery() {
         "{events:?}"
     );
     assert_eq!(read(&fx.root.join("Data/ui.bundle")), "orig");
+}
+
+#[test]
+fn a_game_its_launcher_starts_again_keeps_its_mods_until_it_exits() {
+    // L.A. Noire hands off to the Rockstar Games Launcher, which starts it again once signed
+    // in: here the game exits at once, a stand-in `Launcher.exe` starts, and the game starts
+    // again two seconds later, outside UMM's tracking. Without the launcher the wait would
+    // end after half a second.
+    let relaunch = Relaunch {
+        settle: Duration::from_millis(500),
+        already: Duration::from_millis(500),
+        max: Duration::from_secs(20),
+        grace: Duration::from_millis(500),
+        ..Default::default()
+    };
+    let fx = setup_with("relaunch", "", &[], relaunch);
+    let before = listing(&fx.root);
+    let again = fx.base.join("again");
+    let exe = fx.root.join(&fx.exe);
+    let launcher_dir = fx.base.join("Rockstar");
+    fs::create_dir_all(&launcher_dir).unwrap();
+    let launcher_exe = launcher_dir.join("Launcher.exe");
+    fs::copy(&exe, &launcher_exe).unwrap();
+    let (out, root, launcher_out) = (again.clone(), fx.root.clone(), fx.base.join("launcher"));
+    let stand_in = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        let mut launcher = Command::new(&launcher_exe)
+            .args([
+                "--out",
+                &launcher_out.display().to_string(),
+                "--sleep-ms",
+                "5000",
+            ])
+            .spawn()
+            .unwrap();
+        std::thread::sleep(Duration::from_secs(2));
+        Command::new(&exe)
+            .args(["--out", &out.display().to_string(), "--sleep-ms", "1500"])
+            .current_dir(&root)
+            .status()
+            .unwrap();
+        launcher.wait().unwrap();
+    });
+
+    let (o, events) = launch(&fx);
+    stand_in.join().unwrap();
+    assert!(!o.abandoned && o.game_appeared);
+    assert!(events
+        .iter()
+        .any(|e| matches!(e, LaunchEvent::AwaitingRelaunch)));
+    assert!(events.iter().any(|e| matches!(e, LaunchEvent::Relaunched)));
+    // The game started again found its mods in place, and they left only after it exited.
+    let seen = read(&again.join("main-seen.txt"));
+    assert!(seen.contains("BepInEx/plugins/ui/p.dll"), "saw: {seen}");
+    assert_eq!(listing(&fx.root), before);
+}
+
+#[test]
+fn a_game_that_crashes_at_once_is_restored_at_once() {
+    // No launcher starts: the folder is restored after the short settle, not a long wait.
+    // (The long wait is short too: tests run side by side, and another's stand-in launcher
+    // must not hold this one up.)
+    let relaunch = Relaunch {
+        settle: Duration::from_millis(500),
+        already: Duration::from_millis(500),
+        max: Duration::from_millis(500),
+        ..Default::default()
+    };
+    let fx = setup_with("crash", "", &[], relaunch);
+    let t0 = Instant::now();
+    let (o, events) = launch(&fx);
+    assert!(t0.elapsed() < Duration::from_secs(10), "{:?}", t0.elapsed());
+    assert!(!o.abandoned);
+    assert!(!events.iter().any(|e| matches!(e, LaunchEvent::Relaunched)));
+    assert!(!fx.root.join("BepInEx").exists());
 }

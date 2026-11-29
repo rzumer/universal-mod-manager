@@ -58,6 +58,64 @@ pub(super) fn ensure_steam(steam: Option<SteamCmd>) -> bool {
     true
 }
 
+/// Whether Steam counts an app as running. Steam does so while anything it started for the
+/// app runs, not only the game's own process: a publisher's launcher it handed off to (L.A.
+/// Noire's Rockstar Games Launcher, signing in), a restart through Steam. `None` when Steam
+/// is not running (its record would be stale) or keeps none for the app.
+pub(super) fn steam_app_running(app_id: u32) -> Option<bool> {
+    let steam = if cfg!(windows) { "steam.exe" } else { "steam" };
+    if !umm_launch::is_any_running(&[steam.to_string()]).unwrap_or(false) {
+        return None;
+    }
+    app_running_record(app_id)
+}
+
+/// `Running` in the app's key under Steam's own in the current user's registry.
+#[cfg(windows)]
+fn app_running_record(app_id: u32) -> Option<bool> {
+    umm_gamedef::registry::read_dword(
+        umm_gamedef::registry::Hive::CurrentUser,
+        &format!(r"Software\Valve\Steam\Apps\{app_id}"),
+        "Running",
+    )
+    .map(|v| v != 0)
+}
+
+/// Steam on Linux keeps the same record in `registry.vdf`, in `~/.steam` (its Flatpak's
+/// inside its own home).
+#[cfg(not(windows))]
+fn app_running_record(app_id: u32) -> Option<bool> {
+    use umm_gamedef::vdf::{self, Value};
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let text = [
+        home.join(".steam/registry.vdf"),
+        home.join(".var/app/com.valvesoftware.Steam/.steam/registry.vdf"),
+    ]
+    .iter()
+    .find_map(|p| std::fs::read_to_string(p).ok())?;
+    let root = vdf::parse(&text)?;
+    let id = app_id.to_string();
+    let mut obj: &[(String, Value)] = &root;
+    for key in [
+        "Registry",
+        "HKCU",
+        "Software",
+        "Valve",
+        "Steam",
+        "Apps",
+        id.as_str(),
+    ] {
+        match vdf::get(obj, key)? {
+            Value::Obj(o) => obj = o,
+            Value::Str(_) => return None,
+        }
+    }
+    match vdf::get(obj, "Running")? {
+        Value::Str(s) => Some(s.trim() != "0"),
+        Value::Obj(_) => None,
+    }
+}
+
 /// How to start Steam: its program, and the arguments before Steam's own.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SteamCmd {
