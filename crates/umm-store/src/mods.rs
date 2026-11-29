@@ -7,10 +7,11 @@ use crate::{read_toml, write_toml, GameDir, Result, StoreError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use umm_gamedef::{is_valid_id, RelPath};
 use walkdir::WalkDir;
+use zip::CompressionMethod;
 
 pub const MOD_META_FILE: &str = "mod.toml";
 
@@ -541,7 +542,12 @@ pub fn extract_zip(src: &Path, dst: &Path) -> Result<()> {
     let mut zip = zip::ZipArchive::new(f)?;
     fs::create_dir_all(dst).ctx(|| format!("creating {}", dst.display()))?;
     for i in 0..zip.len() {
-        let mut entry = zip.by_index(i)?;
+        // In a method the zip crate cannot decompress: read raw, and unpacked here.
+        let other = Some(zip.by_index_raw(i)?.compression()).filter(|m| OTHER_METHODS.contains(m));
+        let mut entry = match other {
+            Some(_) => zip.by_index_raw(i)?,
+            None => zip.by_index(i)?,
+        };
         let Some(name) = entry.enclosed_name() else {
             return Err(StoreError::UnsafeEntry(entry.name().to_string()));
         };
@@ -558,7 +564,85 @@ pub fn extract_zip(src: &Path, dst: &Path) -> Result<()> {
             fs::create_dir_all(parent).ctx(|| format!("creating {}", parent.display()))?;
         }
         let mut o = File::create(&out).ctx(|| format!("creating {}", out.display()))?;
-        io::copy(&mut entry, &mut o).ctx(|| format!("extracting {}", rel))?;
+        match other {
+            Some(method) => unpack_other(src, method, entry, &mut o, &rel)?,
+            None => {
+                io::copy(&mut entry, &mut o).ctx(|| format!("extracting {}", rel))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Zip compression methods the zip crate is built without, which [`unpack_other`] unpacks.
+const OTHER_METHODS: [CompressionMethod; 4] = [
+    CompressionMethod::DEFLATE64,
+    CompressionMethod::BZIP2,
+    CompressionMethod::LZMA,
+    CompressionMethod::ZSTD,
+];
+
+/// Unpacks a zip entry compressed in a method other than Deflate (7-Zip and WinRAR can make
+/// Deflate64, bzip2, LZMA and Zstandard ones), from its raw bytes, checked against its
+/// recorded size and CRC.
+fn unpack_other<R: Read>(
+    src: &Path,
+    method: CompressionMethod,
+    mut raw: zip::read::ZipFile<'_, R>,
+    out: &mut File,
+    rel: &RelPath,
+) -> Result<()> {
+    let bad = |message: String| archive_err(src, format!("{rel}: {message}"));
+    if raw.encrypted() {
+        return Err(bad("encrypted entries are not supported".into()));
+    }
+    let (size, crc) = (raw.size(), raw.crc32());
+    let mut reader: Box<dyn Read + '_> = match method {
+        m if m == CompressionMethod::DEFLATE64 => {
+            Box::new(deflate64::Deflate64Decoder::new(io::BufReader::new(raw)))
+        }
+        m if m == CompressionMethod::BZIP2 => Box::new(bzip2::read::BzDecoder::new(raw)),
+        m if m == CompressionMethod::ZSTD => Box::new(
+            ruzstd::StreamingDecoder::new(raw).map_err(|e| bad(format!("Zstandard: {e}")))?,
+        ),
+        m if m == CompressionMethod::LZMA => {
+            // A small header: the LZMA SDK's version (2 bytes), then the properties' size
+            // (2) and the properties: a byte for lc/lp/pb and the dictionary size.
+            let mut head = [0u8; 4];
+            raw.read_exact(&mut head)
+                .map_err(|e| bad(format!("LZMA header: {e}")))?;
+            let n = usize::from(u16::from_le_bytes([head[2], head[3]]));
+            if n < 5 {
+                return Err(bad(format!("LZMA properties of {n} bytes")));
+            }
+            let mut props = vec![0u8; n];
+            raw.read_exact(&mut props)
+                .map_err(|e| bad(format!("LZMA header: {e}")))?;
+            let dict = u32::from_le_bytes([props[1], props[2], props[3], props[4]]);
+            Box::new(
+                lzma_rust2::LzmaReader::new_with_props(raw, size, props[0], dict, None)
+                    .map_err(|e| bad(format!("LZMA: {e}")))?,
+            )
+        }
+        m => return Err(bad(format!("unsupported compression method {m:?}"))),
+    };
+    let mut hasher = crc32fast::Hasher::new();
+    let mut buf = vec![0u8; 1 << 16];
+    let mut written = 0u64;
+    loop {
+        let n = reader
+            .read(&mut buf)
+            .map_err(|e| bad(format!("decompressing: {e}")))?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+        out.write_all(&buf[..n])
+            .ctx(|| format!("extracting {rel}"))?;
+        written += n as u64;
+    }
+    if written != size || hasher.finalize() != crc {
+        return Err(bad("damaged: its contents do not match its checksum".into()));
     }
     Ok(())
 }
@@ -795,6 +879,102 @@ mod tests {
         let rar = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/version.rar");
         let meta = import_mod(&g, &rar, &ImportOptions::default()).unwrap();
         assert_eq!(meta.files.keys().collect::<Vec<_>>(), ["VERSION"]);
+    }
+
+    /// A zip of `(name, method, compressed bytes, contents)` entries, written by hand: the zip
+    /// crate, built for Deflate only, cannot write the other methods.
+    fn raw_zip(path: &Path, entries: &[(&str, u16, Vec<u8>, &[u8])]) {
+        let (mut body, mut central) = (Vec::new(), Vec::new());
+        for (name, method, data, plain) in entries {
+            let crc = crc32fast::hash(plain);
+            let offset = body.len() as u32;
+            let fields = |v: &mut Vec<u8>| {
+                v.extend(20u16.to_le_bytes()); // version needed
+                v.extend(0u16.to_le_bytes()); // flags
+                v.extend(method.to_le_bytes());
+                v.extend(0u32.to_le_bytes()); // time, date
+                v.extend(crc.to_le_bytes());
+                v.extend((data.len() as u32).to_le_bytes());
+                v.extend((plain.len() as u32).to_le_bytes());
+                v.extend((name.len() as u16).to_le_bytes());
+                v.extend(0u16.to_le_bytes()); // extra
+            };
+            body.extend(0x04034b50u32.to_le_bytes());
+            fields(&mut body);
+            body.extend(name.as_bytes());
+            body.extend(data);
+            central.extend(0x02014b50u32.to_le_bytes());
+            central.extend(20u16.to_le_bytes()); // made by
+            fields(&mut central);
+            central.extend([0u8; 10]); // comment, disk, attributes
+            central.extend(offset.to_le_bytes());
+            central.extend(name.as_bytes());
+        }
+        let (cd_offset, cd_size, n) = (body.len() as u32, central.len() as u32, entries.len() as u16);
+        body.extend(central);
+        body.extend(0x06054b50u32.to_le_bytes());
+        body.extend([0u8; 4]);
+        body.extend(n.to_le_bytes());
+        body.extend(n.to_le_bytes());
+        body.extend(cd_size.to_le_bytes());
+        body.extend(cd_offset.to_le_bytes());
+        body.extend(0u16.to_le_bytes());
+        fs::write(path, body).unwrap();
+    }
+
+    #[test]
+    fn zips_in_other_compression_methods_are_unpacked_and_checked() {
+        let (tmp, g) = game();
+        let text: &[u8] = b"Deflate64, bzip2, LZMA and Zstandard, as 7-Zip makes them.";
+        // Deflate64: one stored block, the same as in Deflate.
+        let mut d64 = vec![1u8];
+        d64.extend((text.len() as u16).to_le_bytes());
+        d64.extend((!(text.len() as u16)).to_le_bytes());
+        d64.extend(text);
+        let bz = {
+            let mut w = bzip2::write::BzEncoder::new(Vec::new(), bzip2::Compression::best());
+            w.write_all(text).unwrap();
+            w.finish().unwrap()
+        };
+        let lzma = {
+            let opts = lzma_rust2::LzmaOptions::with_preset(6);
+            let mut w = lzma_rust2::LzmaWriter::new_no_header(Vec::new(), &opts, true).unwrap();
+            let props = w.props();
+            w.write_all(text).unwrap();
+            let stream = w.finish().unwrap();
+            let mut v = vec![9, 20, 5, 0, props];
+            v.extend(opts.dict_size.to_le_bytes());
+            v.extend(stream);
+            v
+        };
+        // Zstandard: a frame of one raw block.
+        let mut zst = vec![0x28, 0xB5, 0x2F, 0xFD, 0x20, text.len() as u8];
+        let block = 1u32 | ((text.len() as u32) << 3);
+        zst.extend(&block.to_le_bytes()[..3]);
+        zst.extend(text);
+
+        let src = tmp.path().join("methods.zip");
+        raw_zip(
+            &src,
+            &[
+                ("d64.txt", 9, d64.clone(), text),
+                ("bz.txt", 12, bz, text),
+                ("lzma.txt", 14, lzma, text),
+                ("zst.txt", 93, zst, text),
+            ],
+        );
+        let meta = import_mod(&g, &src, &ImportOptions::default()).unwrap();
+        for f in ["d64.txt", "bz.txt", "lzma.txt", "zst.txt"] {
+            assert_eq!(fs::read(g.mod_files_dir(&meta.id).join(f)).unwrap(), text, "{f}");
+        }
+
+        // A damaged entry is refused, not imported half-right.
+        let mut wrong = d64;
+        *wrong.last_mut().unwrap() ^= 1;
+        let src = tmp.path().join("damaged.zip");
+        raw_zip(&src, &[("d64.txt", 9, wrong, text)]);
+        let err = import_mod(&g, &src, &ImportOptions::default()).unwrap_err();
+        assert!(err.to_string().contains("checksum"), "{err}");
     }
 
     #[test]

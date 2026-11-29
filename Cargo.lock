@@ -821,6 +821,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "deflate64"
+version = "0.1.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac6b926516df9c60bfa16e107b21086399f8285a44ca9711344b9e553c5146e2"
+
+[[package]]
 name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4379,7 +4385,12 @@ name = "umm-store"
 version = "0.4.0"
 dependencies = [
  "blake3",
+ "bzip2",
+ "crc32fast",
+ "deflate64",
  "dirs",
+ "lzma-rust2",
+ "ruzstd",
  "serde",
  "sevenz-rust2",
  "tempfile",
