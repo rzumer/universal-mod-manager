@@ -324,6 +324,12 @@ details.all-files summary { cursor: pointer; font-weight: 600; margin-bottom: 8p
 .add-games { margin-top: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 button.inline-link { display: inline; padding: 0; font-size: inherit; }
 .modal:has(.steam-list) { width: min(clamp(560px, 70vw, 1100px), calc(100vw - 32px)); }
+.launcher-tabs { margin-bottom: 12px; }
+.launcher-tabs .tab-count { margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--muted); background: var(--surface-2); border-radius: 999px; padding: 1px 7px; }
+.launcher-pane[hidden] { display: none; }
+/* With tabs, every launcher's list is as tall, so the dialog keeps its size between them. */
+.modal:has(.launcher-tabs) .steam-list { height: min(480px, max(240px, calc(100vh - 340px))); }
+.modal-actions .push-left { margin-right: auto; }
 .steam-list { max-height: max(360px, calc(100vh - 340px)); overflow-y: auto; margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; }
 .steam-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--border); cursor: pointer; }
 .steam-row:first-child { border-top: none; }

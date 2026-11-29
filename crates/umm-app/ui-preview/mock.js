@@ -1116,7 +1116,7 @@ More text.` : "",
     mods[id] = [];
     profiles[id] = { Default: { name: "Default", mods: [] } };
     const notes = setup === "thunderstore" ? [{ key: "thunderstore", text: "This game is set up for BepInEx 5. You can download mods directly from the Thunderstore tab." }] : [];
-    return { appId: 0, ok: true, id, name, message: `Added ${name} (${SETUP_LABELS[setup]})`, notes };
+    return { appId: 0, ok: true, id, name, message: `Added ${name} (${SETUP_LABELS[setup || "generic"]})`, notes };
   },
 };
 

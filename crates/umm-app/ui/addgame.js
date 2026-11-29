@@ -35,7 +35,7 @@ export async function addManually() {
       h("p", { class: "muted small path-text" }, info.folder),
       h("p", { class: "muted small" }, `Found: ${found}`),
       info.steamAppId &&
-        h("p", { class: "banner warn" }, `This is ${info.steamName} from Steam. Add from Steam sets it up with its Steam details, which this form leaves out.`),
+        h("p", { class: "banner warn" }, `This is ${info.steamName} from Steam. Add from launcher sets it up with its Steam details, which this form leaves out.`),
       h("label", { class: "field" }, h("span", {}, "Name"), name),
       h("label", { class: "field" }, h("span", {}, "Exe to launch"), exe),
       h("label", { class: "field" }, h("span", {}, "Mod loader"), setup),
@@ -55,47 +55,30 @@ export async function addManually() {
   await showNotes([r]);
 }
 
-export async function addFromSteam() {
-  $("#modal-root").replaceChildren(
-    h(
-      "div",
-      { class: "scrim" },
-      h(
-        "div",
-        { class: "modal", role: "status" },
-        h("div", { class: "loading" }, h("span", { class: "spinner" }), "Looking through your Steam libraries…"),
-      ),
-    ),
-  );
-  const res = await attempt(api.steamGames);
-  $("#modal-root").replaceChildren();
-  if (!res) return;
-  const list = res.games;
-  if (!list.length) {
-    await modal({
-      title: "No Steam games found",
-      body: h("p", {}, "UMM found no installed games in your Steam libraries."),
-      actions: [{ label: "OK", value: true, class: "primary", focus: true }],
-    });
-    return;
-  }
+// ----- Add games from the launchers: one dialog, a tab per launcher -----
 
-  const fresh = list.filter((g) => !g.definedAs);
-  const checks = new Map();
-  const filter = h("input", { type: "text", placeholder: "Filter by name", "aria-label": "Filter games" });
-  const rows = list.map((g) => {
+const plural_games = (n) => `${n} installed game${n === 1 ? "" : "s"}`;
+
+/** A launcher's list: a row per game, a box to pick it, and its loader when UMM sets one. */
+function launcherRows(list, pick) {
+  return list.map((g) => {
     const box = h("input", { type: "checkbox", disabled: !!g.definedAs, "aria-label": `Add ${g.name}` });
-    const setup = g.definedAs
-      ? null
-      : h(
-          "select",
-          { class: "setup", "aria-label": `Mod loader for ${g.name}`, title: "Mod loader", disabled: g.setups.length < 2 },
-          g.setups.map((o) => h("option", { value: o.value }, o.label)),
-        );
+    const setup =
+      g.definedAs || !g.setups
+        ? null
+        : h(
+            "select",
+            { class: "setup", "aria-label": `Mod loader for ${g.name}`, title: "Mod loader", disabled: g.setups.length < 2 },
+            g.setups.map((o) => h("option", { value: o.value }, o.label)),
+          );
     // Changing the loader means the game is wanted.
     setup?.addEventListener("change", () => (box.checked = true));
-    if (!g.definedAs) checks.set(g.appId, { box, setup });
-    const meta = [g.engine, g.community ? "on Thunderstore" : g.otherLoader ? `${g.otherLoader} on Thunderstore` : null, `app ${g.appId}`]
+    if (!g.definedAs) pick.push({ box, setup, g });
+    const meta = (
+      g.appId != null
+        ? [g.engine, g.community ? "on Thunderstore" : g.otherLoader ? `${g.otherLoader} on Thunderstore` : null, `app ${g.appId}`]
+        : [g.engine, g.exe || "no exe found"]
+    )
       .filter(Boolean)
       .join(" · ");
     return h(
@@ -110,90 +93,124 @@ export async function addFromSteam() {
       g.definedAs ? h("span", { class: "chip" }, "Added") : setup,
     );
   });
-  filter.addEventListener("input", () => {
-    const q = filter.value.trim().toLowerCase();
-    for (const r of rows) r.hidden = q && !r.dataset.name.includes(q);
-  });
-
-  const choice = await modal({
-    title: "Add games from Steam",
-    body: [
-      h("p", { class: "muted" }, `${list.length} installed game${list.length === 1 ? "" : "s"}, ${fresh.length} not in UMM yet. UMM drafts a game definition for each one you pick, with the mod loader shown; you can change it later.`),
-      res.thunderstoreError && h("p", { class: "banner warn" }, `Thunderstore's game list could not be loaded, so every game is offered as generic. ${res.thunderstoreError}`),
-      list.length > 8 && filter,
-      h("div", { class: "steam-list" }, rows),
-    ],
-    actions: [
-      { label: "Cancel", value: null, class: "ghost" },
-      { label: "Add selected", value: "add", class: "primary" },
-    ],
-  });
-  if (choice !== "add") return;
-  const picks = [...checks].filter(([, c]) => c.box.checked).map(([appId, c]) => ({ appId, setup: c.setup.value }));
-  if (!picks.length) return toast("No games selected.");
-
-  const results = await attempt(() => api.addSteamGames(picks));
-  if (!results) return;
-  const added = results.filter((r) => r.ok);
-  for (const r of results.filter((r) => !r.ok)) toast(r.message, "error");
-  if (added.length) {
-    toast(`Added ${added.map((r) => r.message.replace(/^Added /, "")).join(", ")}`, "ok");
-    S.gameId = added[0].id;
-    S.profileName = "Default";
-    await refreshAll();
-    await showNotes(added);
-  }
 }
 
-// ----- Add from GOG Galaxy or the Epic Games Launcher: each added like a folder by hand -----
-
-export async function addFromStores() {
-  const list = await attempt(api.storeGames);
-  if (!list) return;
-  if (!list.length) {
-    await modal({
-      title: "No GOG or Epic games found",
-      body: h("p", {}, "UMM found no games installed by GOG Galaxy or the Epic Games Launcher. For other games, add them manually by picking their folder."),
+/**
+ * Lists the games Steam, GOG Galaxy and the Epic Games Launcher have installed, a tab for each
+ * launcher with games, and adds the ones picked on any tab. Steam games get their Steam
+ * details; the others are added like a folder picked by hand.
+ */
+export async function addGames(first = "steam") {
+  $("#modal-root").replaceChildren(
+    h(
+      "div",
+      { class: "scrim" },
+      h("div", { class: "modal", role: "status" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Looking for installed games…")),
+    ),
+  );
+  const [steam, stores] = await Promise.allSettled([api.steamGames(), api.storeGames()]);
+  $("#modal-root").replaceChildren();
+  const others = stores.status === "fulfilled" ? stores.value : [];
+  const launchers = [
+    { key: "steam", label: "Steam", games: steam.status === "fulfilled" ? steam.value.games : [], error: steam.status === "rejected" ? String(steam.reason) : null },
+    { key: "gog", label: "GOG", games: others.filter((g) => g.store === "GOG") },
+    { key: "epic", label: "Epic Games", games: others.filter((g) => g.store !== "GOG") },
+  ];
+  if (stores.status === "rejected") launchers[1].error = launchers[2].error = String(stores.reason);
+  const shown = launchers.filter((l) => l.games.length || l.error);
+  if (!launchers.some((l) => l.games.length)) {
+    const why = shown.map((l) => h("p", { class: "banner warn" }, `${l.label}: ${l.error}`));
+    const v = await modal({
+      title: "No installed games found",
+      body: [h("p", {}, "UMM found no games installed by Steam, GOG Galaxy or the Epic Games Launcher. For other games, add them manually by picking their folder."), why],
       actions: [
         { label: "Close", value: null, class: "ghost" },
         { label: "Add manually…", value: "manual", class: "primary", focus: true },
       ],
-    }).then((v) => v === "manual" && addManually());
+    });
+    if (v === "manual") addManually();
     return;
   }
-  const checks = [];
-  const rows = list.map((g) => {
-    const box = h("input", { type: "checkbox", disabled: !!g.definedAs, "aria-label": `Add ${g.name}` });
-    if (!g.definedAs) checks.push({ box, g });
-    const meta = [g.store, g.engine, g.exe || "no exe found"].join(" · ");
-    return h(
-      "div",
-      { class: `steam-row ${g.definedAs ? "added" : ""}` },
-      h(
-        "label",
-        { class: "steam-pick" },
-        box,
-        h("div", { class: "mod-main" }, h("div", { class: "mod-name" }, g.name), h("div", { class: "mod-meta", title: `${meta}\n${g.path}` }, meta)),
+
+  const pick = [];
+  const panes = shown.map((l) => {
+    const rows = launcherRows(l.games, (l.picks = []));
+    pick.push(...l.picks.map((p) => ({ ...p, steam: l.key === "steam" })));
+    const fresh = l.games.filter((g) => !g.definedAs).length;
+    const intro =
+      l.key === "steam"
+        ? "UMM drafts a game definition for each one you pick, with the mod loader shown; you can change it later."
+        : "UMM drafts a game definition for each one you pick, as for a game added by hand; it starts them directly, not through their launcher.";
+    return {
+      l,
+      rows,
+      el: h(
+        "div",
+        { class: "launcher-pane", role: "tabpanel", "aria-label": l.label },
+        l.error && h("p", { class: "banner warn" }, `${l.label} could not be read: ${l.error}`),
+        l.games.length > 0 && h("p", { class: "muted" }, `${plural_games(l.games.length)}, ${fresh} not in UMM yet. ${intro}`),
+        l.key === "steam" &&
+          steam.value?.thunderstoreError &&
+          h("p", { class: "banner warn" }, `Thunderstore's game list could not be loaded, so every game is offered as generic. ${steam.value.thunderstoreError}`),
+        l.games.length > 0 && h("div", { class: "steam-list" }, rows),
       ),
-      g.definedAs && h("span", { class: "chip" }, "Added"),
-    );
+    };
   });
+
+  // Each tab names its launcher, its game count, and how many are picked there.
+  const tabButtons = panes.map((p) => h("button", { type: "button", role: "tab", onclick: () => show(p) }));
+  const label = (p, i) => {
+    const n = p.l.picks.filter((x) => x.box.checked).length;
+    tabButtons[i].replaceChildren(p.l.label, h("span", { class: "tab-count" }, n ? `${n} picked` : String(p.l.games.length)));
+  };
+  const relabel = () => panes.forEach(label);
+  const show = (p) => {
+    panes.forEach((q, i) => {
+      q.el.hidden = q !== p;
+      tabButtons[i].classList.toggle("active", q === p);
+      tabButtons[i].setAttribute("aria-selected", String(q === p));
+    });
+  };
+  for (const x of pick) {
+    x.box.addEventListener("change", relabel);
+    x.setup?.addEventListener("change", relabel);
+  }
+  relabel();
+  show(panes.find((p) => p.l.key === first && p.l.games.length) || panes.find((p) => p.l.games.length));
+
+  // One filter for every tab.
+  const total = shown.reduce((n, l) => n + l.games.length, 0);
+  const filter = h("input", { type: "text", placeholder: "Filter by name", "aria-label": "Filter games" });
+  filter.addEventListener("input", () => {
+    const q = filter.value.trim().toLowerCase();
+    for (const p of panes) for (const r of p.rows) r.hidden = q && !r.dataset.name.includes(q);
+  });
+
   const choice = await modal({
-    title: "Add games from GOG and Epic",
+    title: "Add from launcher",
     body: [
-      h("p", { class: "muted" }, `${list.length} installed game${list.length === 1 ? "" : "s"}. UMM drafts a game definition for each one you pick, as for a game added by hand; it starts them directly, not through their launcher.`),
-      h("div", { class: "steam-list" }, rows),
+      panes.length > 1 && h("div", { class: "tabs launcher-tabs", role: "tablist", "aria-label": "Launcher" }, tabButtons),
+      total > 8 && filter,
+      ...panes.map((p) => p.el),
     ],
     actions: [
+      { label: "Add manually…", value: "manual", class: "ghost push-left" },
       { label: "Cancel", value: null, class: "ghost" },
       { label: "Add selected", value: "add", class: "primary" },
     ],
   });
+  if (choice === "manual") return addManually();
   if (choice !== "add") return;
-  const picks = checks.filter((c) => c.box.checked).map((c) => c.g);
-  if (!picks.length) return toast("No games selected.");
+  const picked = pick.filter((x) => x.box.checked);
+  if (!picked.length) return toast("No games selected.");
+
   const added = [];
-  for (const g of picks) {
+  const steamPicks = picked.filter((x) => x.steam).map((x) => ({ appId: x.g.appId, setup: x.setup.value }));
+  if (steamPicks.length) {
+    const results = await attempt(() => api.addSteamGames(steamPicks));
+    for (const r of results || []) r.ok ? added.push(r) : toast(r.message, "error");
+  }
+  for (const { g } of picked.filter((x) => !x.steam)) {
     const r = await attempt(() => api.addManualGame(g.path, g.name, g.exe, null));
     if (r) added.push(r);
   }

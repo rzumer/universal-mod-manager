@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { afterInstall } from "../actions.js";
-import { addFromSteam } from "../addgame.js";
+import { addGames } from "../addgame.js";
 import { refreshAll } from "../data.js";
 import { $, fmtBytes, h, icon, plural } from "../dom.js";
 import { confirmModal, modal } from "../modals.js";
@@ -357,7 +357,7 @@ export function renderMain() {
         h("img", { src: "icon.png", alt: "", class: "hero-icon" }),
         h("h1", {}, "Universal Mod Manager"),
         h("p", {}, S.games.length ? "Pick a game on the left." : "Add a game to get started."),
-        !S.games.length && h("button", { class: "primary", onclick: addFromSteam }, "Add from Steam…"),
+        !S.games.length && h("button", { class: "primary", onclick: () => addGames() }, "Add from launcher…"),
       ),
     );
     return;
