@@ -31,7 +31,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
   - **GameBanana**: browse, install (checked against GameBanana's checksums) and update.
   - **Steam Workshop**: turn subscribed items on or off per profile for games that list them.
   - **Files**: drop in a zip, 7z, rar or folder. UMM suggests where its files go from what the game folder holds, and you can change it.
-- **Mod loaders**: BepInEx 5 and 6 (Mono and IL2CPP), MelonLoader, Unity Mod Manager, Shimloader (UE4SS), Lovely, GDWeave, Godot Mod Loader, Return of Modding, Northstar, MIO Mod Loader, Rivet, BepisLoader and SMAPI. Standalone UE4SS and Interpose work as mods for Unreal games. REFramework works as a mod for Capcom's RE Engine games (Resident Evil, Monster Hunter Rise and Wilds, Devil May Cry 5, Street Fighter 6, Dragon's Dogma 2), with Lua scripts and Fluffy Mod Manager-style `natives/` mods.
+- **Mod loaders**: BepInEx 5 and 6 (Mono and IL2CPP), MelonLoader, Unity Mod Manager, Shimloader (UE4SS), Lovely, GDWeave, Godot Mod Loader, Return of Modding, Northstar, MIO Mod Loader, Rivet, BepisLoader, SMAPI and me3 (Mod Engine 3, for Elden Ring, Nightreign, Dark Souls III, Sekiro and Armored Core VI, which runs mods made for Mod Engine 2 too). Standalone UE4SS and Interpose work as mods for Unreal games. REFramework works as a mod for Capcom's RE Engine games (Resident Evil, Monster Hunter Rise and Wilds, Devil May Cry 5, Street Fighter 6, Dragon's Dogma 2), with Lua scripts and Fluffy Mod Manager-style `natives/` mods.
 - **Games' own mod lists**, written while mods are deployed and put back afterwards: Bethesda plugin lists (Morrowind to Starfield), Paradox launchers, Baldur's Gate 3 and Divinity: Original Sin 2, Bannerlord, XCOM 2, Factorio, tModLoader, RimWorld, Oxygen Not Included and Kenshi.
 - **Loose files where the game reads them**: Unreal paks, Cyberpunk 2077 archives and scripts, The Witcher 3 mod and DLC folders, and more.
 - **Patches**: xdelta, G3M patches and UndertaleModTool scripts for GameMaker games (merged when two mods patch the same file), patcher programs, and WeiDU mods for the Infinity Engine games.
@@ -50,7 +50,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 4. Turn mods on or off and drag them to set their order in the **Mods** tab.
 5. Press **Launch**. Play. When the game closes, the game folder is clean again.
 
-For a game whose mods need a loader, the **Actions** tab sets it up: from Thunderstore, with your own BepInEx pack, or the loader the game is known to use (SMAPI for Stardew Valley).
+For a game whose mods need a loader, the **Actions** tab sets it up: from Thunderstore, with your own BepInEx pack, or the loader the game is known to use (SMAPI for Stardew Valley, me3 for FromSoftware's games, which you install from [its releases](https://github.com/garyttierney/me3/releases)).
 
 ## Command line
 
@@ -78,7 +78,7 @@ umm self-update [--download]
 
 ## Linux
 
-UMM runs on Linux for Windows games that Steam runs through Proton. Plugin lists, ini settings and user folders are the ones in the game's Proton prefix. The game always starts through Steam. Some things need a step in Steam: a loader that replaces a Windows DLL needs `WINEDLLOVERRIDES` in the game's launch options, and SMAPI needs Steam to start it. UMM's session log says exactly what to add. Native Linux games are not supported yet, nor are games run through Heroic or Lutris.
+UMM runs on Linux for Windows games that Steam runs through Proton. Plugin lists, ini settings and user folders are the ones in the game's Proton prefix. The game always starts through Steam. Some things need a step in Steam: a loader that replaces a Windows DLL needs `WINEDLLOVERRIDES` in the game's launch options, and SMAPI needs Steam to start it. me3 starts FromSoftware's games through Proton itself. UMM's session log says exactly what to add. Native Linux games are not supported yet, nor are games run through Heroic or Lutris.
 
 ## Not yet checked on real games
 
@@ -87,6 +87,7 @@ These work in tests and with copies of game folders, but haven't been tried for 
 - SMAPI with Stardew Valley.
 - Cyberpunk 2077 and The Witcher 3 mods in the real games.
 - REFramework and its mods in the real RE Engine games.
+- me3 with the real FromSoftware games, on Windows and Linux.
 - Games added from the Epic Games Launcher (GOG was checked).
 - The mod lists of Baldur's Gate 3, Divinity: Original Sin 2, Oxygen Not Included, Kenshi, Bannerlord and XCOM 2.
 - Bethesda plugin lists in a real Bethesda game.

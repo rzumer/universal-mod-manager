@@ -24,6 +24,7 @@ pub use loaders::doorstop::*;
 pub use loaders::gdweave::*;
 pub use loaders::godotml::*;
 pub use loaders::lovely::*;
+pub use loaders::me3::*;
 pub use loaders::melonloader::*;
 pub use loaders::mio::*;
 pub use loaders::northstar::*;

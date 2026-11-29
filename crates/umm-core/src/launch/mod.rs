@@ -280,6 +280,11 @@ impl Session {
         }
         if proton {
             let mut notes = Vec::new();
+            if injection.as_ref().is_some_and(|i| i.external().is_some()) {
+                notes.push(
+                    "me3 starts the game itself, with the Proton Steam has chosen for it".into(),
+                );
+            }
             if let Some(exe) = injection.as_ref().and_then(|i| i.program()) {
                 notes.push(format!(
                     "Steam starts the game itself under Proton, so the mod loader loads only with \
@@ -312,7 +317,10 @@ impl Session {
                 ));
             }
             on_event(LaunchEvent::Proton { notes });
-        } else if injection.as_ref().is_some_and(|i| i.program().is_some()) {
+        } else if injection
+            .as_ref()
+            .is_some_and(|i| i.program().is_some() || i.external().is_some())
+        {
             // The loader's exe starts the game directly; a Steam game needs Steam running for
             // that, else it restarts itself through Steam without the loader.
             if def_launch

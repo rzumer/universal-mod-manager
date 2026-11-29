@@ -53,6 +53,32 @@ pub(crate) fn build_spec_on(
         .ok_or_else(|| CoreError::NoLaunch(def.id.clone()))?;
     let exe_rel = RelPath::parse(&launch.exe).map_err(|e| CoreError::Invalid(e.to_string()))?;
 
+    // A loader that is a program of the system's (me3) starts the game itself, under Proton
+    // too, given its own arguments and then the game's.
+    if let Some((i, program)) = injection.and_then(|i| i.external().map(|p| (i, p))) {
+        let mut args = i.args(&RuntimePaths {
+            dir: runtime_dir,
+            proton: false,
+        })?;
+        let game_args: Vec<String> = launch
+            .args
+            .iter()
+            .chain(&profile.launch_args)
+            .cloned()
+            .collect();
+        if !game_args.is_empty() {
+            args.push("--".into());
+            args.extend(game_args);
+        }
+        return Ok(LaunchSpec {
+            program,
+            args,
+            env: Vec::new(),
+            cwd: None,
+            tracking: Tracking::names(def.process_names()),
+        });
+    }
+
     let mut game_args = launch.args.clone();
     if let Some(i) = injection {
         game_args.extend(i.args(&RuntimePaths {

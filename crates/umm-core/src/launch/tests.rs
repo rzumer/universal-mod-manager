@@ -1,7 +1,7 @@
 use super::*;
 use crate::loaders::{
-    godotml_built_in, place_by_exe, BepisLoaderStart, Doorstop, GodotMLStart, MelonLoaderStart,
-    ShimloaderStart, SmapiStart,
+    godotml_built_in, place_by_exe, BepisLoaderStart, Doorstop, GodotMLStart, Me3Start,
+    MelonLoaderStart, ShimloaderStart, SmapiStart,
 };
 use umm_deploy::PlannedFile;
 use umm_gamedef::loaders::{
@@ -664,5 +664,58 @@ inject = \"args\"
             )
         }
         other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn me3_starts_the_game_with_its_profile_under_proton_too() {
+    let d = def("[launch]
+exe = \"Game/eldenring.exe\"
+args = [\"-windowed\"]
+[loader]
+kind = \"me3\"
+inject = \"args\"
+");
+    let me3 = Me3Start {
+        program: PathBuf::from("/me3/me3.exe"),
+        game: "eldenring",
+        exe: Path::new("/game").join("Game/eldenring.exe"),
+    };
+    for proton in [false, true] {
+        let mut p = Profile::new("Default");
+        p.launch_args = vec!["-skipintro".into()];
+        let spec = build_spec_on(
+            &d,
+            Path::new("/game"),
+            Path::new("/rt"),
+            &p,
+            Some(&me3 as &dyn Started),
+            Some(SteamCmd::from(PathBuf::from("steam.exe"))),
+            proton,
+        )
+        .unwrap();
+        // Not through Steam: me3 starts the game, with the system's paths.
+        assert_eq!(spec.program, Path::new("/me3/me3.exe"));
+        let profile = native_path(&Path::new("/rt").join("umm.me3"));
+        let exe = native_path(&Path::new("/game").join("Game/eldenring.exe"));
+        assert_eq!(
+            spec.args,
+            [
+                "launch",
+                "--game",
+                "eldenring",
+                "--profile",
+                profile.as_str(),
+                "--exe",
+                exe.as_str(),
+                "--",
+                "-windowed",
+                "-skipintro"
+            ]
+        );
+        match &spec.tracking {
+            Tracking::Names { names, .. } => assert_eq!(names, &["eldenring.exe"]),
+            other => panic!("{other:?}"),
+        }
     }
 }

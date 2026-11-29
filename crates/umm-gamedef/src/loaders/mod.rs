@@ -9,6 +9,7 @@ pub mod doorstop;
 pub mod gdweave;
 pub mod godotml;
 pub mod lovely;
+pub mod me3;
 pub mod melonloader;
 pub mod mio;
 pub mod northstar;
@@ -84,6 +85,7 @@ pub static LOADERS: &[&dyn LoaderKind] = &[
     &rivet::Rivet,
     &bepisloader::BepisLoader,
     &smapi::Smapi,
+    &me3::Me3,
 ];
 
 /// The loader a kind is, if UMM knows it.

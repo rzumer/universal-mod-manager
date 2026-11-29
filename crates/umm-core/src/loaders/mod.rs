@@ -10,6 +10,7 @@ mod doorstop;
 mod gdweave;
 mod godotml;
 mod lovely;
+mod me3;
 mod melonloader;
 mod mio;
 mod northstar;
@@ -26,6 +27,8 @@ pub(crate) use bepisloader::BepisLoaderStart;
 pub(crate) use doorstop::Doorstop;
 #[cfg(test)]
 pub(crate) use godotml::{godotml_built_in, GodotMLStart};
+#[cfg(test)]
+pub(crate) use me3::Me3Start;
 #[cfg(test)]
 pub(crate) use melonloader::MelonLoaderStart;
 #[cfg(test)]
@@ -83,6 +86,15 @@ pub(crate) trait Started {
     /// The loader's own exe in the game folder, started in place of the game's (it starts
     /// the game itself, with the loader in it): SMAPI's.
     fn program(&self) -> Option<RelPath> {
+        None
+    }
+
+    /// A program of the system's (outside the game folder) started in place of the game,
+    /// which starts it with the loader in it, under Proton too: me3. Its [`args`] are its own,
+    /// with the system's paths; the game's arguments follow a `--`.
+    ///
+    /// [`args`]: Started::args
+    fn external(&self) -> Option<PathBuf> {
         None
     }
 
@@ -149,6 +161,7 @@ static LOADERS: &[&dyn LoaderIntegration] = &[
     &umm_gamedef::loaders::rivet::Rivet,
     &umm_gamedef::loaders::bepisloader::BepisLoader,
     &umm_gamedef::loaders::smapi::Smapi,
+    &umm_gamedef::loaders::me3::Me3,
 ];
 
 /// What UMM does with a loader `umm-gamedef` knows.

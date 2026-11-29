@@ -808,6 +808,10 @@ fn every_game_drafts_into_a_definition_that_is_still_that_game() {
             game("mhr", &["MonsterHunterRise.exe", "re_chunk_000.pak"]),
         ),
         (
+            "fromsoft",
+            game("er", &["Game/eldenring.exe", "Game/regulation.bin"]),
+        ),
+        (
             "stardew",
             game(
                 "sdv",

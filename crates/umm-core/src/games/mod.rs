@@ -6,6 +6,7 @@ pub mod bannerlord;
 pub mod bethesda;
 mod drafts;
 pub mod factorio;
+pub mod fromsoft;
 pub mod kenshi;
 pub mod larian;
 pub mod modfile;
@@ -126,6 +127,7 @@ games![
     redengine::Cyberpunk,
     redengine::Witcher3,
     reengine::ReEngine,
+    fromsoft::FromSoft,
 ];
 
 /// Makes these the games `umm-gamedef` knows when it recognises and drafts games.
