@@ -98,7 +98,7 @@ pub enum CoreError {
     #[error("no game definition with id `{0}`")]
     UnknownGame(String),
     #[error(
-        "`{0}` is not installed, or its folder was not found; set it with `umm game set-path`"
+        "`{0}` is not installed, or its folder was not found; set the game's folder"
     )]
     NotInstalled(String),
     #[error("mods are deployed for `{0}`; revert first")]
