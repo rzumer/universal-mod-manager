@@ -182,7 +182,7 @@ button.launch { justify-content: center; font-size: 16px; padding: 11px 18px; bo
 .hint { font-size: 12px; color: var(--muted); max-width: 300px; }
 
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 18px; overflow-x: auto; scrollbar-width: thin; }
-.tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 9px 12px; white-space: nowrap; flex: none; color: var(--muted); font-weight: 550; }
+.tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 9px 10px; white-space: nowrap; flex: none; color: var(--muted); font-weight: 550; }
 .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
 .tabs button:hover:not(:disabled) { color: var(--text); }
 .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
@@ -315,6 +315,12 @@ details.all-files summary { cursor: pointer; font-weight: 600; margin-bottom: 8p
 #drop-overlay { position: fixed; inset: 0; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 3px dashed var(--accent); display: grid; place-items: center; z-index: 50; font-size: 18px; font-weight: 600; color: var(--accent); }
 #drop-overlay[hidden] { display: none; }
 
+/* Every tab fits down to here at the default padding, and to about 985px with this; below
+   that, the tabs scroll. */
+@media (max-width: 1060px) {
+  .tabs { gap: 2px; }
+  .tabs button { padding: 9px 7px; }
+}
 @media (max-width: 900px) {
   #main { padding: 18px 18px 32px; }
   .stats { grid-template-columns: repeat(3, 1fr); }

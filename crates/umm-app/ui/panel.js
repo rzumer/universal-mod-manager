@@ -113,7 +113,8 @@ export function tabs() {
     ...(S.details?.game.thunderstore ? [["thunderstore", "Thunderstore"]] : []),
     ["nexus", "Nexus Mods"],
     ["gamebanana", "GameBanana"],
-    ...(workshopShown(S.details?.game) ? [["workshop", "Steam Workshop"]] : []),
+    // Only Steam games have it: "Steam" would only make the tabs too wide to fit.
+    ...(workshopShown(S.details?.game) ? [["workshop", "Workshop"]] : []),
     ["files", "Files"],
     ["config", "Configs"],
     ["health", "Health"],
