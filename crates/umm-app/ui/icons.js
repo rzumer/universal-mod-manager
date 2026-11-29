@@ -3,6 +3,7 @@ import { addFromSteam, addManually, hiddenNotes, setHiddenNotes } from "./addgam
 import { loadGame, reloadDefinitions } from "./data.js";
 import { $, h, icon } from "./dom.js";
 import { linkSettings } from "./links.js";
+import { updateSettings } from "./update.js";
 import { gameStatus } from "./sidebar.js";
 import { S, attempt, toast } from "./state.js";
 
@@ -113,6 +114,7 @@ export function renderSidebar() {
         ),
       h("button", { class: "link", onclick: reloadDefinitions }, "Reload game definitions"),
       h("button", { class: "link", onclick: linkSettings }, "Install buttons on mod sites…"),
+      h("button", { class: "link", onclick: updateSettings }, "Updates…"),
       hiddenNotes().size > 0 &&
         h(
           "button",

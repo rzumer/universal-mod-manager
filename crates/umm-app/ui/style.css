@@ -297,6 +297,8 @@ details.all-files summary { cursor: pointer; font-weight: 600; margin-bottom: 8p
 .banner.ok { background: var(--ok-soft); border-color: transparent; }
 .banner.warn { background: var(--warn-soft); border-color: transparent; }
 .banner-actions { display: flex; gap: 6px; flex: none; }
+.banner.info { background: var(--accent-soft, var(--surface)); border-color: transparent; }
+.release-notes { white-space: pre-wrap; font: inherit; font-size: 13px; max-height: 50vh; overflow: auto; margin: 0; }
 
 .scrim { position: fixed; inset: 0; background: rgba(10, 12, 20, 0.45); display: grid; place-items: center; z-index: 40; }
 .modal { width: min(clamp(460px, 45vw, 760px), calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; background: var(--surface); border-radius: 12px; padding: 22px 22px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.3); border: 1px solid var(--border); }

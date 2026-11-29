@@ -14,6 +14,7 @@ mod runtime;
 mod setup;
 mod sources;
 mod steam;
+pub mod update;
 
 // Used by path from outside: `umm_core::workshop::…`, `umm_core::vcdiff::…`.
 pub use patching::vcdiff;

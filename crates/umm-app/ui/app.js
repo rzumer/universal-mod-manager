@@ -10,6 +10,7 @@ import { S, attempt, toast } from "./state.js";
 import { action, renderMain } from "./tabs/gamebanana.js";
 import { storeProgress } from "./tabs/store.js";
 import { loadWorkshop, steamWindowPage, workshopAnswer } from "./tabs/workshop.js";
+import { startupCheck } from "./update.js";
 
 // ---------- startup ----------
 
@@ -83,6 +84,7 @@ async function main() {
   // Started from a Thunderstore install link.
   const link = await attempt(api.takePendingLink);
   if (link) await handleInstallLink(link);
+  startupCheck();
 }
 
 main();

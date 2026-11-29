@@ -1,0 +1,300 @@
+//! UMM's own updates: the latest release on GitHub, its installer for this system, downloaded
+//! and checked against the SHA-256 digest GitHub gives for it.
+
+use crate::{CoreError, Result};
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use std::cmp::Ordering;
+use std::path::{Path, PathBuf};
+use umm_sources::net::{Http, Progress};
+
+/// UMM's releases.
+pub const RELEASES_API: &str =
+    "https://api.github.com/repos/rzumer/universal-mod-manager/releases/latest";
+/// The version running.
+pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// A release newer than the one running.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Release {
+    pub version: String,
+    /// What changed, as the release says (Markdown).
+    pub notes: String,
+    /// Its page on GitHub.
+    pub page: String,
+    /// Its installer for this system, when it has one UMM can run.
+    pub installer: Option<Installer>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Installer {
+    pub name: String,
+    pub url: String,
+    pub size: u64,
+    /// `sha256:<hex>`, as GitHub records it, when it does.
+    pub digest: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ApiRelease {
+    tag_name: String,
+    #[serde(default)]
+    body: Option<String>,
+    html_url: String,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
+    assets: Vec<ApiAsset>,
+}
+
+#[derive(Deserialize)]
+struct ApiAsset {
+    name: String,
+    browser_download_url: String,
+    #[serde(default)]
+    size: u64,
+    #[serde(default)]
+    digest: Option<String>,
+}
+
+/// A version's numbers (`v1.2.3`, `1.2`), and whether it is a pre-release (`-beta.1`).
+fn parse_version(v: &str) -> Option<(Vec<u64>, bool)> {
+    let v = v.trim().trim_start_matches(['v', 'V']);
+    let (core, pre) = match v.split_once(['-', '+']) {
+        Some((c, rest)) => (c, !rest.is_empty() && v.contains('-')),
+        None => (v, false),
+    };
+    let nums: Option<Vec<u64>> = core.split('.').map(|n| n.parse().ok()).collect();
+    nums.filter(|n| !n.is_empty()).map(|n| (n, pre))
+}
+
+/// Compares two versions; `None` when either is not one.
+pub fn compare_versions(a: &str, b: &str) -> Option<Ordering> {
+    let (mut x, xp) = parse_version(a)?;
+    let (mut y, yp) = parse_version(b)?;
+    let n = x.len().max(y.len());
+    x.resize(n, 0);
+    y.resize(n, 0);
+    // A pre-release comes before its release.
+    Some(x.cmp(&y).then(yp.cmp(&xp)))
+}
+
+/// The installer UMM can run for this system among a release's files: NSIS's, else the MSI,
+/// on Windows; none elsewhere (Linux packages are updated by their package manager, or the
+/// AppImage by hand).
+fn pick_installer(assets: &[ApiAsset]) -> Option<&ApiAsset> {
+    if !cfg!(windows) {
+        return None;
+    }
+    let arch = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x64"
+    };
+    let ours = |a: &&ApiAsset| a.name.to_lowercase().contains(arch);
+    let by_end = |end: &str| {
+        let candidates: Vec<&ApiAsset> = assets
+            .iter()
+            .filter(|a| a.name.to_lowercase().ends_with(end))
+            .collect();
+        candidates
+            .iter()
+            .copied()
+            .find(ours)
+            .or_else(|| candidates.first().copied())
+    };
+    by_end("-setup.exe").or_else(|| by_end(".msi"))
+}
+
+/// The latest release, when it is newer than `current`.
+pub fn check(http: &dyn Http, current: &str) -> Result<Option<Release>> {
+    let body = match http.get_with(
+        RELEASES_API,
+        &[
+            ("Accept", "application/vnd.github+json"),
+            ("X-GitHub-Api-Version", "2022-11-28"),
+        ],
+    ) {
+        Ok(b) => b,
+        // No release published yet: nothing newer.
+        Err(e) if e.status == Some(404) => return Ok(None),
+        Err(e) => return Err(CoreError::Invalid(format!("checking for updates: {e}"))),
+    };
+    let r: ApiRelease = serde_json::from_slice(&body)
+        .map_err(|e| CoreError::Invalid(format!("reading GitHub's latest release: {e}")))?;
+    if r.draft || r.prerelease {
+        return Ok(None);
+    }
+    let version = r.tag_name.trim_start_matches(['v', 'V']).to_string();
+    if compare_versions(&version, current) != Some(Ordering::Greater) {
+        return Ok(None);
+    }
+    Ok(Some(Release {
+        installer: pick_installer(&r.assets).map(|a| Installer {
+            name: a.name.clone(),
+            url: a.browser_download_url.clone(),
+            size: a.size,
+            digest: a.digest.clone(),
+        }),
+        version,
+        notes: r.body.unwrap_or_default(),
+        page: r.html_url,
+    }))
+}
+
+/// Downloads a release's installer into `dir` and checks it against its digest. A download
+/// that does not match is deleted and refused.
+pub fn download(
+    http: &dyn Http,
+    installer: &Installer,
+    dir: &Path,
+    progress: Progress,
+) -> Result<PathBuf> {
+    // Its name as GitHub gives it, kept to a plain file name.
+    let name: String = installer
+        .name
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || "._- ".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if name.trim_matches('.').is_empty() {
+        return Err(CoreError::Invalid(format!(
+            "odd installer name `{}`",
+            installer.name
+        )));
+    }
+    std::fs::create_dir_all(dir)
+        .map_err(|e| CoreError::Invalid(format!("creating {}: {e}", dir.display())))?;
+    let dest = dir.join(&name);
+    http.download(&installer.url, &dest, progress)
+        .map_err(|e| CoreError::Invalid(format!("downloading the update: {e}")))?;
+    if let Some(digest) = &installer.digest {
+        let want = digest
+            .strip_prefix("sha256:")
+            .ok_or_else(|| CoreError::Invalid(format!("unknown digest `{digest}`")))?
+            .to_lowercase();
+        let got = sha256_file(&dest)?;
+        if got != want {
+            let _ = std::fs::remove_file(&dest);
+            return Err(CoreError::Invalid(
+                "the downloaded update does not match the release's checksum; try again".into(),
+            ));
+        }
+    }
+    Ok(dest)
+}
+
+fn sha256_file(path: &Path) -> Result<String> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(path)
+        .map_err(|e| CoreError::Invalid(format!("reading {}: {e}", path.display())))?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 16];
+    loop {
+        let n = f
+            .read(&mut buf)
+            .map_err(|e| CoreError::Invalid(format!("reading {}: {e}", path.display())))?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+impl crate::Session {
+    /// The latest release of UMM, when it is newer than this one.
+    pub fn check_update(&self) -> Result<Option<Release>> {
+        check(self.http(), CURRENT_VERSION)
+    }
+
+    /// Downloads a release's installer into the data folder's `updates/`, checked.
+    pub fn download_update(&self, installer: &Installer, progress: Progress) -> Result<PathBuf> {
+        download(
+            self.http(),
+            installer,
+            &self.data().root().join("updates"),
+            progress,
+        )
+    }
+
+    /// A game whose mods are still deployed (its journal there), if any.
+    pub fn deployed_game(&self) -> Option<String> {
+        self.data()
+            .games_with_data()
+            .into_iter()
+            .find(|g| self.data().game(g).journal_path().exists())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use umm_sources::net::FakeHttp;
+
+    #[test]
+    fn versions_compare_as_numbers() {
+        assert_eq!(compare_versions("0.10.0", "0.9.9"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("v1.0", "1.0.0"), Some(Ordering::Equal));
+        assert_eq!(
+            compare_versions("1.0.0-beta.1", "1.0.0"),
+            Some(Ordering::Less)
+        );
+        assert_eq!(compare_versions("1.0.0", "0.4.0"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("x", "1.0"), None);
+    }
+
+    fn release(tag: &str, assets: serde_json::Value) -> String {
+        serde_json::json!({
+            "tag_name": tag, "body": "Fixes", "html_url": "https://github.com/x/releases/1",
+            "draft": false, "prerelease": false, "assets": assets
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn a_newer_release_is_offered_with_its_installer_checked() {
+        let body = b"installer bytes";
+        let digest = format!("sha256:{}", {
+            let mut h = Sha256::new();
+            h.update(body);
+            h.finalize()
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>()
+        });
+        let assets = serde_json::json!([
+            {"name": "Universal Mod Manager_9.0.0_x64_en-US.msi", "browser_download_url": "https://dl/msi", "size": 3},
+            {"name": "Universal Mod Manager_9.0.0_x64-setup.exe", "browser_download_url": "https://dl/setup", "size": 15, "digest": digest},
+            {"name": "universal-mod-manager_9.0.0_amd64.AppImage", "browser_download_url": "https://dl/appimage", "size": 3}
+        ]);
+        let http = FakeHttp::default()
+            .with(RELEASES_API, release("v9.0.0", assets))
+            .with("https://dl/setup", body.to_vec());
+        let r = check(&http, "0.4.0").unwrap().unwrap();
+        assert_eq!(r.version, "9.0.0");
+        assert_eq!(r.notes, "Fixes");
+        if cfg!(windows) {
+            let i = r.installer.unwrap();
+            assert!(i.name.ends_with("-setup.exe"));
+            let tmp = tempfile::tempdir().unwrap();
+            let path = download(&http, &i, tmp.path(), &mut |_, _| {}).unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), body);
+            // A tampered or truncated download is refused and removed.
+            http.set("https://dl/setup", b"other".to_vec());
+            assert!(download(&http, &i, tmp.path(), &mut |_, _| {}).is_err());
+            assert!(!path.exists());
+        } else {
+            assert!(r.installer.is_none());
+        }
+        // Not newer: nothing.
+        assert!(check(&http, "9.0.0").unwrap().is_none());
+    }
+}

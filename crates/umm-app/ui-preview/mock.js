@@ -855,6 +855,18 @@ More text.` : "",
     return { profile: name, installed: { installed: [{ fullName: "Bob-Quiet_Footsteps", version: "0.4.0", replaced: null }], missing: [] }, notes: [], files: 3, skipped: [] };
   },
   profile_import_file: () => null,
+  app_version: () => "0.4.0",
+  check_update: () => ({
+    current: "0.4.0",
+    version: "0.5.0",
+    notes: "## Added\n- SMAPI support for Stardew Valley\n- Updates from within UMM",
+    installable: true,
+    size: 9437184,
+  }),
+  open_release_page: () => null,
+  install_update: () => {
+    throw "The preview cannot install updates";
+  },
   link_handler: () => ({ supported: true, ours: linkOurs.ror2mm && linkOurs.nxm, others: Object.keys(linkOurs).filter((k) => !linkOurs[k]).map((k) => linkOthers[k]) }),
   set_link_handler: ({ on }) => {
     linkOurs.ror2mm = linkOurs.nxm = on;

@@ -285,6 +285,12 @@ struct Cli {
 enum Cmd {
     /// List game definitions and whether each game was found
     Games,
+    /// Check for a newer version of UMM; with --download, download its installer (checked
+    /// against the release's checksum) and say where it is
+    SelfUpdate {
+        #[arg(long)]
+        download: bool,
+    },
     /// Manage a game's settings and data
     #[command(subcommand)]
     Game(GameCmd),
@@ -676,6 +682,31 @@ fn print_report(r: &RevertReport) {
 fn run(cli: Cli) -> Result<()> {
     let s = Session::open(cli.data).context("opening the data folder")?;
     match cli.cmd {
+        Cmd::SelfUpdate { download } => {
+            let current = umm_core::update::CURRENT_VERSION;
+            let Some(r) = s.check_update()? else {
+                println!("UMM {current} is the latest version");
+                return Ok(());
+            };
+            println!(
+                "UMM {} is available (you have {current}): {}",
+                r.version, r.page
+            );
+            if !r.notes.trim().is_empty() {
+                println!("\n{}\n", r.notes.trim());
+            }
+            match (&r.installer, download) {
+                (Some(i), true) => {
+                    let path = s.download_update(i, &mut |_, _| {})?;
+                    println!("downloaded and checked: {}", path.display());
+                    println!("close UMM and run it to install");
+                }
+                (None, true) => {
+                    println!("no installer for this system; download it from the page above")
+                }
+                (_, false) => {}
+            }
+        }
         Cmd::Games => {
             let (_, errors) = s.defs();
             for e in errors {

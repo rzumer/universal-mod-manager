@@ -13,6 +13,7 @@ mod patcher;
 mod steam;
 #[cfg(test)]
 mod tests;
+mod update;
 
 /// Every command the webview may call. A macro so tests can build the same handler.
 macro_rules! umm_handlers {
@@ -117,6 +118,10 @@ macro_rules! umm_handlers {
             crate::patcher::set_weidu_choice,
             crate::fomod::fomod_apply,
             crate::fomod::mod_image,
+            crate::update::check_update,
+            crate::update::app_version,
+            crate::update::open_release_page,
+            crate::update::install_update,
         ]
     };
 }
@@ -138,6 +143,8 @@ pub struct AppState {
     pub pending_link: Arc<Mutex<Option<String>>>,
     /// A Nexus Mods download the user is making on the website.
     pub nexus_download: Arc<Mutex<Option<nexus::PendingDownload>>>,
+    /// The newer release of UMM last found, if any.
+    pub update: Arc<Mutex<Option<umm_core::update::Release>>>,
 }
 
 fn link_in(args: impl IntoIterator<Item = String>) -> Option<String> {
@@ -163,6 +170,7 @@ fn main() {
         stop: Arc::new(AtomicBool::new(false)),
         pending_link: Arc::new(Mutex::new(link_in(std::env::args()))),
         nexus_download: Arc::new(Mutex::new(None)),
+        update: Arc::new(Mutex::new(None)),
     };
 
     tauri::Builder::default()
