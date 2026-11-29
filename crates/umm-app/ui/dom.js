@@ -58,3 +58,13 @@ export const ICONS = {
   sliders: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.3h12v1.4H2zM2 7.3h12v1.4H2zM2 11.3h12v1.4H2z"/><rect x="9" y="1.5" width="2.6" height="5" rx=".8"/><rect x="3.8" y="5.5" width="2.6" height="5" rx=".8"/><rect x="8" y="9.5" width="2.6" height="5" rx=".8"/></svg>',};
 
 export const icon = (name) => h("span", { class: "icon", html: ICONS[name] });
+
+/// A card with a title, a line of text and a button (the Actions tab's, banners').
+export function action(title, text, label, fn, disabled, danger = false) {
+  return h(
+    "div",
+    { class: "action" },
+    h("div", {}, h("strong", {}, title), h("p", { class: "muted" }, text)),
+    h("button", { class: danger ? "danger" : "", disabled, onclick: fn }, label),
+  );
+}

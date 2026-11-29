@@ -1,10 +1,10 @@
 import { api } from "../api.js";
-import { launch } from "../addgame.js";
+import { launch } from "../session.js";
 import { refreshAll } from "../data.js";
 import { $, h, plural } from "../dom.js";
 import { banner, modal } from "../modals.js";
 import { S, attempt, toast } from "../state.js";
-import { renderMain } from "../tabs/gamebanana.js";
+import { renderMain } from "../main.js";
 
 /// Where a mod's files go: the folder inside it they install from, the game folder they go
 /// into, and the files left out. `asked` when UMM could not tell and opened it after an install.

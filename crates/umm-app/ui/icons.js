@@ -1,10 +1,5 @@
 import { api } from "./api.js";
-import { addGames, addManually } from "./addgame.js";
-import { loadGame } from "./data.js";
 import { $, h, icon } from "./dom.js";
-import { closeSettings, openSettings } from "./settings.js";
-import { gameStatus } from "./sidebar.js";
-import { S } from "./state.js";
 
 // ----- Icons -----
 
@@ -45,76 +40,3 @@ export const workshopIcon = (item, name) => iconImage(`workshop/${item.id}`, () 
 
 /// A profile entry's Workshop item id (`workshop:<id>`), if it names one.
 export const workshopId = (id) => (id.startsWith("workshop:") ? id.slice(9) : null);
-
-export function renderSidebar() {
-  const list = S.games.length
-    ? h(
-        "ul",
-        { class: "game-list" },
-        S.games.map((g) => {
-          const [kind, text] = gameStatus(g);
-          return h(
-            "li",
-            {},
-            h(
-              "button",
-              {
-                class: `game-item ${g.id === S.gameId && !S.settings ? "selected" : ""}`,
-                "aria-current": g.id === S.gameId && !S.settings ? "true" : false,
-                onclick: () => {
-                  S.settings = false;
-                  S.gameId = g.id;
-                  S.profileName = "Default";
-                  renderSidebar();
-                  loadGame();
-                },
-              },
-              gameIcon(g),
-              h("span", { class: "game-text" }, h("span", { class: "game-name" }, g.name), h("span", { class: `status ${kind}` }, h("i", {}), text)),
-            ),
-          );
-        }),
-      )
-    : h(
-        "div",
-        { class: "sidebar-empty" },
-        h("strong", {}, "No games yet"),
-        h("p", {}, "Pick the games you want to mod from your Steam, GOG or Epic libraries."),
-        h("button", { class: "primary small", onclick: () => addGames() }, "Add from launcher…"),
-        h(
-          "p",
-          { class: "fine" },
-          "For a game from elsewhere, ",
-          h("button", { class: "link inline-link", onclick: addManually }, "add it manually"),
-          " by picking its folder.",
-        ),
-      );
-
-  $("#sidebar").replaceChildren(
-    h("div", { class: "section-label" }, "Games"),
-    list,
-    S.games.length > 0
-      ? h(
-          "div",
-          { class: "add-games" },
-          h("button", { class: "ghost small", onclick: () => addGames() }, "+ Add from launcher…"),
-          h("button", { class: "ghost small", onclick: addManually }, "+ Add manually…"),
-        )
-      : "",
-    h(
-      "div",
-      { class: "sidebar-foot" },
-      api.isMock && h("div", { class: "mock-note" }, "Preview with sample data"),
-      h(
-        "button",
-        {
-          class: `settings-link ${S.settings ? "selected" : ""}`,
-          "aria-pressed": S.settings ? "true" : "false",
-          onclick: () => (S.settings ? closeSettings() : openSettings()),
-        },
-        icon("gear"),
-        "Settings",
-      ),
-    ),
-  );
-}

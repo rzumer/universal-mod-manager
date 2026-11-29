@@ -1,12 +1,12 @@
 import { api } from "./api.js";
-import { logLine } from "./addgame.js";
+import { logLine } from "./session.js";
 import { loadGame, refreshAll } from "./data.js";
 import { fomodDialog } from "./dialogs/fomod.js";
 import { patcherDialog, placementDialog } from "./dialogs/install.js";
 import { $, h, plural } from "./dom.js";
 import { confirmModal, modal, promptModal } from "./modals.js";
 import { S, attempt, toast } from "./state.js";
-import { renderMain } from "./tabs/gamebanana.js";
+import { renderMain } from "./main.js";
 
 // ---------- actions ----------
 

@@ -1,11 +1,11 @@
 import { api } from "../api.js";
 import { afterInstall } from "../actions.js";
 import { refreshAll } from "../data.js";
-import { $, fmtBytes, h, icon, plural } from "../dom.js";
+import { $, fmtBytes, h, icon, plural, action } from "../dom.js";
 import { banner, modal } from "../modals.js";
 import { header } from "../panel.js";
 import { S, attempt, toast } from "../state.js";
-import { action, loadLoaderChoice, renderMain } from "./gamebanana.js";
+import { renderMain } from "../main.js";
 import { storeBanner, storeBanners, storeCheck, storeList, storeMore, storePage, storeRow, storeRun, storeSearch, storeSelect, storeTab } from "./store.js";
 import { fmtCount } from "./thunderstore.js";
 
@@ -159,10 +159,6 @@ export async function getCollectionFiles() {
   toast(`${stopped ? "Stopped: got" : "Got"} ${walk.got} of ${plural(walk.total, "file")} from ${c.name}${notes.length ? `; ${notes.join("; ")}` : ""}`, walk.got ? "ok" : "info");
   await refreshAll();
   await reloadCollection();
-}
-
-export async function loadActions() {
-  loadLoaderChoice();
 }
 
 /// Loads the Nexus tab: the game's Nexus game, then a page of mods (from the top unless

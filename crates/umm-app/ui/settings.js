@@ -3,10 +3,10 @@ import { hiddenNotes, setHiddenNotes } from "./addgame.js";
 import { reloadDefinitions } from "./data.js";
 import { moveDataFolder } from "./datafolder.js";
 import { h } from "./dom.js";
-import { renderSidebar } from "./icons.js";
+import { renderSidebar } from "./sidebar.js";
 import { programOf } from "./links.js";
 import { S, attempt, toast } from "./state.js";
-import { renderMain } from "./tabs/gamebanana.js";
+import { renderMain } from "./main.js";
 import { autoCheck, checkNow, includePrereleases, setAutoCheck, setIncludePrereleases } from "./update.js";
 
 // ---------- Settings: appearance, updates, install buttons on mod sites, data folder ----------

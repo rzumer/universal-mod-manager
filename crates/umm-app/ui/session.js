@@ -1,0 +1,117 @@
+import { api } from "./api.js";
+import { S, attempt, toast } from "./state.js";
+import { fmtTime, fmtDuration, plural } from "./dom.js";
+import { renderSidebar } from "./sidebar.js";
+import { renderMain } from "./main.js";
+import { loadHealth, refreshAll } from "./data.js";
+import { confirmModal } from "./modals.js";
+
+// A game session in the window: launching, its step-by-step log, and stopping the wait.
+
+export function logLine(text, kind = "") {
+  S.session.log.push({ time: fmtTime(), text, kind });
+}
+
+export async function launch() {
+  S.session = { game: S.gameId, phase: "deploying", log: [] };
+  logLine(`Launching with profile ${S.profileName}`);
+  S.tab = "health";
+  renderSidebar();
+  renderMain();
+  if (!S.health) loadHealth();
+  const ok = await attempt(() => api.launch(S.gameId, S.profileName));
+  if (ok === undefined) {
+    S.session.phase = "idle";
+    renderMain();
+    renderSidebar();
+  }
+}
+
+export async function stopWaiting() {
+  const ok = await confirmModal(
+    "Stop waiting for the game?",
+    "The game keeps running and its mods stay in place. UMM restores the folder the next time it starts after the game has exited, or when you choose Restore now.",
+    "Stop waiting",
+  );
+  if (ok) await attempt(api.stopWaiting);
+}
+
+export function onSession(e) {
+  const s = S.session;
+  if (s.game !== e.game) S.session = { game: e.game, phase: "deploying", log: [] };
+  switch (e.kind) {
+    case "recovered":
+      logLine("Restored the folder after an earlier, interrupted session");
+      break;
+    case "deployed":
+      logLine(
+        `Deployed ${e.gameFiles} file(s) to the game folder` +
+          (e.runtime ? `; runtime folder: ${e.runtime.placed} placed, ${e.runtime.unchanged} unchanged, ${e.runtime.removed} removed` : ""),
+      );
+      for (const k of e.runtime?.keptEdited || []) logLine(`Kept your edited ${k}`);
+      // The health check shown beside the session should describe the deployed state.
+      if (S.tab === "health" && S.gameId === e.game) loadHealth();
+      break;
+    case "extenderLoader":
+      S.session.loader = e.loader;
+      if (e.startedSteam) logLine("Started Steam first, so the game can connect to it");
+      logLine(`Starting the game with ${e.loader}, so that its script extender loads`);
+      break;
+    case "proton":
+      logLine("Starting the game through Steam, with Proton");
+      for (const n of e.notes) logLine(n);
+      break;
+    case "patched":
+      logLine(`Swapped in the patched ${e.files.join(", ")}`);
+      break;
+    case "preparing":
+      logLine(e.message);
+      break;
+    case "started":
+      S.session.phase = "running";
+      logLine(`Started the game (process ${e.pid})`);
+      break;
+    case "waitingForGame":
+      S.session.phase = "waiting";
+      logLine(S.session.loader ? `Started ${S.session.loader}; waiting for the game to appear` : "Launched through Steam; waiting for the game to appear");
+      break;
+    case "gameDetected":
+      S.session.phase = "running";
+      logLine("The game is running");
+      break;
+    case "awaitingRelaunch":
+      S.session.phase = "waiting";
+      logLine("The game closed soon after starting; waiting in case its launcher starts it again");
+      break;
+    case "relaunched":
+      S.session.phase = "running";
+      logLine("The game started again");
+      break;
+    case "exited":
+      S.session.phase = "reverting";
+      logLine(e.code == null ? "The game exited" : `The game exited (code ${e.code})`);
+      break;
+    case "reverted":
+      S.lastReport[e.game] = e.report;
+      logLine(
+        `Restored the game folder: ${plural(e.report.restored, "original file")} back, ${plural(e.report.removed, "mod file")} removed`,
+        "ok",
+      );
+      break;
+    case "finished":
+      S.session.phase = "idle";
+      if (e.abandoned) logLine("Stopped waiting. Mods stay deployed until the game exits.", "warn");
+      else if (!e.appeared) logLine("The game never started; the folder was restored.", "warn");
+      else logLine(`Session over after ${fmtDuration(e.seconds)}`, "ok");
+      refreshAll();
+      break;
+    case "failed":
+      S.session.phase = "idle";
+      logLine(e.message, "error");
+      toast(e.message, "error");
+      refreshAll();
+      break;
+  }
+  renderMain();
+  renderSidebar();
+}

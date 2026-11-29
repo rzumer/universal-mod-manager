@@ -1,8 +1,8 @@
-import { $, h, icon } from "../dom.js";
+import { $, h, icon, action } from "../dom.js";
 import { banner } from "../modals.js";
 import { header, tabs } from "../panel.js";
 import { S, attempt } from "../state.js";
-import { action, renderMain } from "./gamebanana.js";
+import { renderMain } from "../main.js";
 
 // ----- Store tabs (Thunderstore, Nexus Mods): the parts they share -----
 //

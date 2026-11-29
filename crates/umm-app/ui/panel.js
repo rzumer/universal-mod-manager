@@ -1,12 +1,14 @@
 import { api } from "./api.js";
 import { changeInstall, deleteProfile, newProfile } from "./actions.js";
-import { launch } from "./addgame.js";
+import { launch } from "./session.js";
 import { loadGame, loadHealth, loadPlan, workshopShown } from "./data.js";
 import { h, icon } from "./dom.js";
 import { S, attempt } from "./state.js";
 import { loadConfigs } from "./tabs/configs.js";
-import { loadGb, renderMain } from "./tabs/gamebanana.js";
-import { loadActions, loadNexus, refreshCollections } from "./tabs/nexus.js";
+import { loadGb } from "./tabs/gamebanana.js";
+import { renderMain } from "./main.js";
+import { loadActions } from "./tabs/actions.js";
+import { loadNexus, refreshCollections } from "./tabs/nexus.js";
 import { loadTs } from "./tabs/thunderstore.js";
 import { loadWorkshop } from "./tabs/workshop.js";
 

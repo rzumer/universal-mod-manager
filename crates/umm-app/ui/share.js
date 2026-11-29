@@ -3,7 +3,7 @@ import { refreshAll } from "./data.js";
 import { $, fmtBytes, h } from "./dom.js";
 import { modal } from "./modals.js";
 import { S, attempt, toast } from "./state.js";
-import { renderMain } from "./tabs/gamebanana.js";
+import { renderMain } from "./main.js";
 import { loadTs } from "./tabs/thunderstore.js";
 
 // ----- r2modman profiles: share and import -----

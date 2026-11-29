@@ -1,9 +1,9 @@
 import { api } from "../api.js";
-import { launch } from "../addgame.js";
+import { launch } from "../session.js";
 import { $, h, icon, plural } from "../dom.js";
 import { modal } from "../modals.js";
 import { S, attempt } from "../state.js";
-import { renderMain } from "./gamebanana.js";
+import { renderMain } from "../main.js";
 
 // ----- WeiDU mods -----
 

@@ -1,5 +1,5 @@
 import { changeInstall, revertNow } from "../actions.js";
-import { stopWaiting } from "../addgame.js";
+import { stopWaiting } from "../session.js";
 import { api } from "../api.js";
 import { loadHealth, refreshAll } from "../data.js";
 import { $, h } from "../dom.js";

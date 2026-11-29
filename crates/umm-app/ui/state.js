@@ -1,5 +1,4 @@
-import { $, h } from "./dom.js";
-import { action } from "./tabs/gamebanana.js";
+import { $, h, action } from "./dom.js";
 
 // ---------- state ----------
 

@@ -6,7 +6,8 @@ import { patcherChip, pendingInstall, placementDialog } from "../dialogs/install
 import { $, fmtBytes, h, icon } from "../dom.js";
 import { modIcon, workshopIcon, workshopId } from "../icons.js";
 import { S, attempt, toast } from "../state.js";
-import { loadGb, renderMain } from "./gamebanana.js";
+import { loadGb } from "./gamebanana.js";
+import { renderMain } from "../main.js";
 import { loadNexus } from "./nexus.js";
 import { tsFollowLatest, tsUpdate } from "./thunderstore.js";
 import { weiduPanel } from "./weidu.js";

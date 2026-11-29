@@ -3,7 +3,7 @@ import { loadPlan } from "../data.js";
 import { $, h } from "../dom.js";
 import { banner, confirmModal } from "../modals.js";
 import { S, attempt } from "../state.js";
-import { renderMain } from "./gamebanana.js";
+import { renderMain } from "../main.js";
 
 // ----- Files tab -----
 

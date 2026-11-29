@@ -1,13 +1,13 @@
 import { api } from "./api.js";
 import { importPaths } from "./actions.js";
-import { onSession } from "./addgame.js";
+import { onSession } from "./session.js";
 import { loadGames, refreshAll } from "./data.js";
-import { $, h } from "./dom.js";
-import { renderSidebar } from "./icons.js";
+import { $, h, action } from "./dom.js";
+import { renderSidebar } from "./sidebar.js";
 import { handleInstallLink } from "./links.js";
 import { banner, confirmModal } from "./modals.js";
 import { S, attempt, toast } from "./state.js";
-import { action, renderMain } from "./tabs/gamebanana.js";
+import { renderMain } from "./main.js";
 import { storeProgress } from "./tabs/store.js";
 import { loadWorkshop, steamWindowPage, workshopAnswer } from "./tabs/workshop.js";
 import { applyStartupAppearance } from "./settings.js";

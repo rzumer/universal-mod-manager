@@ -1,13 +1,16 @@
 import { api } from "./api.js";
-import { launch } from "./addgame.js";
+import { launch } from "./session.js";
 import { $, h } from "./dom.js";
-import { forgetMissingIcons, renderSidebar } from "./icons.js";
+import { forgetMissingIcons } from "./icons.js";
+import { renderSidebar } from "./sidebar.js";
 import { modal } from "./modals.js";
 import { tabs } from "./panel.js";
 import { S, attempt } from "./state.js";
 import { loadConfigs } from "./tabs/configs.js";
-import { loadGb, renderMain } from "./tabs/gamebanana.js";
-import { loadActions, loadNexus } from "./tabs/nexus.js";
+import { loadGb } from "./tabs/gamebanana.js";
+import { renderMain } from "./main.js";
+import { loadActions } from "./tabs/actions.js";
+import { loadNexus } from "./tabs/nexus.js";
 import { loadTs, tsInstall } from "./tabs/thunderstore.js";
 import { loadWorkshop } from "./tabs/workshop.js";
 

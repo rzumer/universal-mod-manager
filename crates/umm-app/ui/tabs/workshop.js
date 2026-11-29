@@ -1,10 +1,10 @@
 import { api } from "../api.js";
 import { workshopShown } from "../data.js";
-import { $, fmtBytes, h, plural } from "../dom.js";
+import { $, fmtBytes, h, plural, action } from "../dom.js";
 import { header } from "../panel.js";
 import { importProfile, shareProfile } from "../share.js";
 import { S, attempt, toast } from "../state.js";
-import { action, renderMain } from "./gamebanana.js";
+import { renderMain } from "../main.js";
 import { storeBanner, storeBanners, storeCheck, storeList, storeMore, storeRow, storeSearch, storeSelect, storeTab } from "./store.js";
 import { fmtCount, installByName, loadTs, pinnedVersion, tsFollowLatest, tsInstall, tsUpdate, tsVersionsDialog } from "./thunderstore.js";
 

@@ -3,7 +3,7 @@ import { refreshAll } from "../data.js";
 import { $, fmtBytes, h } from "../dom.js";
 import { banner, modal } from "../modals.js";
 import { S, attempt, toast } from "../state.js";
-import { renderMain } from "./gamebanana.js";
+import { renderMain } from "../main.js";
 import { storePage, storeRun } from "./store.js";
 
 // ----- Thunderstore tab -----

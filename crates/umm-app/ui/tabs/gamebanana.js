@@ -1,20 +1,13 @@
-import { settingsPage } from "../settings.js";
 import { api } from "../api.js";
 import { afterInstall } from "../actions.js";
-import { addGames } from "../addgame.js";
 import { refreshAll } from "../data.js";
-import { $, fmtBytes, h, icon, plural } from "../dom.js";
-import { confirmModal, modal } from "../modals.js";
-import { header, tabs } from "../panel.js";
+import { $, action, fmtBytes, h, icon, plural } from "../dom.js";
+import { renderMain } from "../main.js";
+import { modal } from "../modals.js";
 import { S, attempt, toast } from "../state.js";
-import { actionsTab } from "./actions.js";
-import { configTab, filesTab } from "./configs.js";
-import { healthTab } from "./health.js";
-import { modsTab } from "./mods.js";
-import { nexusTab } from "./nexus.js";
 import { storeBanner, storeBanners, storeCheck, storeList, storeMore, storePage, storeRow, storeRun, storeSearch, storeSelect, storeTab } from "./store.js";
+
 import { fmtCount } from "./thunderstore.js";
-import { tsTab, workshopTab } from "./workshop.js";
 
 // ----- GameBanana tab -----
 
@@ -278,112 +271,4 @@ export async function gbGet(modId, fileId) {
   toast(r.replaced ? `Updated ${r.name} to${v || " its newest file"}` : `Installed ${r.name}${v}`, "ok");
   await afterInstall({ id: r.id, name: r.name, installer: r.installerWaiting ? "waiting" : null, placement: { guessed: r.placementGuessed } }, !r.replaced);
   return r;
-}
-
-export async function loadLoaderChoice() {
-  const game = S.gameId;
-  const c = await attempt(() => api.loaderChoice(game));
-  if (c && S.gameId === game) {
-    S.loader = { ...c, game };
-    if (S.tab === "actions") renderMain();
-  }
-}
-
-export const SETUP_HELP = {
-  thunderstore: "Mods and the mod loader come from Thunderstore, laid out the way r2modman does.",
-  bepinex: "BepInEx 5 or 6 through Doorstop, with a pack you import yourself as the mod “bepinex”.",
-  generic: "No mod loader: mod files are copied into the game folder as they are.",
-};
-
-export function loaderAction(g, playing) {
-  const c = S.loader;
-  if (!c) return h("div", { class: "action" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Mod loader…"));
-  const select = h(
-    "select",
-    { "aria-label": "Mod loader" },
-    c.available.map((o) => h("option", { value: o.value, selected: o.value === c.current }, o.label)),
-    c.current === null && h("option", { value: "", selected: true }, c.currentLabel),
-  );
-  const notes = [
-    c.community && `Thunderstore community: ${c.community}.`,
-    c.otherLoader && `On Thunderstore this game uses ${c.otherLoader}, which UMM does not support yet.`,
-  ].filter(Boolean);
-  const apply = async () => {
-    const value = select.value;
-    if (!value || value === c.current) return;
-    const ok = await confirmModal(
-      "Change the mod loader?",
-      "UMM rewrites the loader and install rule sections of this game's game.toml. Install rules you wrote there by hand are replaced; the rest of the file is kept.",
-      "Change",
-    );
-    if (!ok) return;
-    const r = await attempt(() => api.setLoader(g.id, value), "Mod loader changed");
-    if (r) {
-      S.loader = { ...r, game: g.id };
-      S.plan = null;
-      await refreshAll();
-    }
-  };
-  return h(
-    "div",
-    { class: "action loader-action" },
-    h(
-      "div",
-      {},
-      h("strong", {}, "Mod loader"),
-      h("p", { class: "muted" }, SETUP_HELP[c.current] || "Set by hand in this game's game.toml."),
-      notes.length > 0 && h("p", { class: "muted small" }, notes.join(" ")),
-      g.deployed && h("p", { class: "muted small" }, "Restore the game folder before changing it."),
-    ),
-    h("div", { class: "row" }, select, h("button", { disabled: playing || g.deployed, onclick: apply }, "Apply")),
-  );
-}
-
-export function action(title, text, label, fn, disabled, danger = false) {
-  return h(
-    "div",
-    { class: "action" },
-    h("div", {}, h("strong", {}, title), h("p", { class: "muted" }, text)),
-    h("button", { class: danger ? "danger" : "", disabled, onclick: fn }, label),
-  );
-}
-
-export function renderMain() {
-  if (S.settings) {
-    $("#main").replaceChildren(settingsPage());
-    return;
-  }
-  const d = S.details;
-  if (!d) {
-    $("#main").replaceChildren(
-      h(
-        "div",
-        { class: "empty center" },
-        h("img", { src: "icon.png", alt: "", class: "hero-icon" }),
-        h("h1", {}, "Universal Mod Manager"),
-        h("p", {}, S.games.length ? "Pick a game on the left." : "Add a game to get started."),
-        !S.games.length && h("button", { class: "primary", onclick: () => addGames() }, "Add from launcher…"),
-      ),
-    );
-    return;
-  }
-  const body =
-    S.tab === "mods"
-      ? modsTab(d)
-      : S.tab === "thunderstore"
-        ? tsTab(d)
-        : S.tab === "nexus"
-          ? nexusTab(d)
-        : S.tab === "gamebanana"
-          ? gbTab(d)
-        : S.tab === "workshop"
-          ? workshopTab(d)
-        : S.tab === "files"
-          ? filesTab()
-        : S.tab === "config"
-          ? configTab(d)
-          : S.tab === "health"
-            ? healthTab()
-            : actionsTab(d);
-  $("#main").replaceChildren(header(d), tabs(), body);
 }
