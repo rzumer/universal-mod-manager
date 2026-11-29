@@ -157,11 +157,27 @@ fn link_in(args: impl IntoIterator<Item = String>) -> Option<String> {
     })
 }
 
+/// Says why UMM cannot start. In a message box: the release build has no console on Windows,
+/// and an app started from a menu shows none anywhere, so the error would go nowhere.
+fn cannot_start(error: &str) {
+    let folder = umm_core::DataDir::default_root();
+    eprintln!("cannot open the UMM data folder {}: {error}", folder.display());
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title("Universal Mod Manager cannot start")
+        .set_description(format!(
+            "UMM cannot open its data folder, {}.\n\n{error}",
+            folder.display()
+        ))
+        .set_buttons(rfd::MessageButtons::Ok)
+        .show();
+}
+
 fn main() {
     let session = match umm_core::Session::open(None) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("cannot open the UMM data folder: {e}");
+            cannot_start(&e.to_string());
             std::process::exit(1);
         }
     };

@@ -19,6 +19,8 @@ umm-sources.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
+# The dialog plugin's own backend, for the one message shown before Tauri starts.
+rfd = { version = "0.16", default-features = false, features = ["common-controls-v6"] }
 serde.workspace = true
 serde_json.workspace = true
 
