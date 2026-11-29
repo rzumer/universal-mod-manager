@@ -105,10 +105,14 @@ export async function loadPlan() {
   renderMain();
 }
 
-export async function loadHealth() {
+/// The health checks. `verify` reads every installed mod's files to compare them with what was
+/// imported; otherwise only their sizes are checked, which is quick enough to run at every launch.
+export async function loadHealth(verify = false) {
   S.health = "loading";
+  S.healthVerifying = verify;
   renderMain();
-  S.health = (await attempt(() => api.doctor(S.gameId))) || null;
+  S.health = (await attempt(() => api.doctor(S.gameId, verify))) || null;
+  S.healthVerifying = false;
   renderMain();
 }
 

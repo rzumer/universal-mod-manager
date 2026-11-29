@@ -101,7 +101,7 @@ fn interpose_ue4ss_and_their_mods_go_where_each_reads_them() {
     );
 
     // Both loaders on, with a Blueprint mod: it may load twice.
-    let findings = s.doctor(GAME).unwrap();
+    let findings = s.doctor(GAME, umm_core::Verify::Sizes).unwrap();
     assert!(
         findings
             .iter()
@@ -161,7 +161,7 @@ fn an_older_ue4ss_beside_the_exe_gets_its_mods_there() {
         "lua",
         &[("Scripts/main.lua", "-- lua"), ("enabled.txt", "")],
     );
-    let findings = s.doctor(GAME).unwrap();
+    let findings = s.doctor(GAME, umm_core::Verify::Sizes).unwrap();
     assert!(!findings.iter().any(|f| f.message.contains("Interpose")));
 
     s.deploy(GAME, DEFAULT_PROFILE, &mut Faults::none())

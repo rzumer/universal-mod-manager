@@ -392,7 +392,12 @@ enum Cmd {
         discard_if_missing: bool,
     },
     /// Check a game's install, deployment state and installed mods
-    Doctor { game: String },
+    Doctor {
+        game: String,
+        /// Check installed mods' files by size only, without reading them all
+        #[arg(long)]
+        quick: bool,
+    },
     /// Add game definitions for games installed through Steam
     #[command(subcommand)]
     Steam(SteamCmd),
@@ -1215,9 +1220,14 @@ fn run(cli: Cli) -> Result<()> {
                 bail!("some games were not added");
             }
         }
-        Cmd::Doctor { game } => {
+        Cmd::Doctor { game, quick } => {
             let mut worst = Level::Ok;
-            for f in s.doctor(&game)? {
+            let files = if quick {
+                umm_core::Verify::Sizes
+            } else {
+                umm_core::Verify::Contents
+            };
+            for f in s.doctor(&game, files)? {
                 let tag = match f.level {
                     Level::Ok => "ok   ",
                     Level::Info => "info ",

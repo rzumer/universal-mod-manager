@@ -3,7 +3,7 @@ use std::fs;
 use umm_deploy::Journal;
 use umm_gamedef::IN_GAME_BACKUP_DIR;
 use umm_store::fsutil::{count_files, dir_is_empty};
-use umm_store::MOD_META_FILE;
+use umm_store::{Verify, MOD_META_FILE};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -26,7 +26,7 @@ fn f(level: Level, message: impl Into<String>) -> Finding {
     }
 }
 
-pub(crate) fn run(s: &Session, id: &str) -> Result<Vec<Finding>> {
+pub(crate) fn run(s: &Session, id: &str, files: Verify) -> Result<Vec<Finding>> {
     let mut out = Vec::new();
     let def = s.def(id)?;
     let game = s.game_dir(id);
@@ -110,7 +110,7 @@ pub(crate) fn run(s: &Session, id: &str) -> Result<Vec<Finding>> {
     let mods = umm_store::list_mods(&game)?;
     let mut clean = 0;
     for m in &mods {
-        let issues = umm_store::verify_mod(&game, m)?;
+        let issues = umm_store::verify_mod(&game, m, files)?;
         if issues.is_empty() {
             clean += 1;
             continue;
@@ -134,8 +134,12 @@ pub(crate) fn run(s: &Session, id: &str) -> Result<Vec<Finding>> {
     out.push(f(
         Level::Ok,
         format!(
-            "{clean} of {} installed mod(s) match their recorded hashes",
-            mods.len()
+            "{clean} of {} installed mod(s) {}",
+            mods.len(),
+            match files {
+                Verify::Sizes => "have their files at their recorded sizes",
+                Verify::Contents => "match their recorded hashes",
+            }
         ),
     ));
 

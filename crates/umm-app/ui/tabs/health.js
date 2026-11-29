@@ -53,13 +53,32 @@ export function activityView() {
 export function healthTab() {
   const findings =
     S.health === "loading" || S.health === null
-      ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Checking…")
+      ? h("div", { class: "loading" }, h("span", { class: "spinner" }), S.healthVerifying ? "Reading every installed mod's files…" : "Checking…")
       : h("ul", { class: "findings" }, S.health.map((f) => h("li", { class: f.level }, h("span", { class: "badge" }, f.level), f.message)));
+  const busy = S.health === "loading";
   return h(
     "section",
     { class: "panel" },
     sessionView(),
-    h("div", { class: "toolbar" }, h("h2", {}, "Health check"), h("button", { onclick: loadHealth }, "Run again")),
+    h(
+      "div",
+      { class: "toolbar" },
+      h("h2", {}, "Health check"),
+      h(
+        "div",
+        { class: "toolbar-actions" },
+        h("button", { onclick: () => loadHealth(), disabled: busy }, "Run again"),
+        h(
+          "button",
+          {
+            onclick: () => loadHealth(true),
+            disabled: busy,
+            title: "Reads every file of every installed mod and compares it with what was imported. Takes a while for big mods.",
+          },
+          "Verify files",
+        ),
+      ),
+    ),
     findings,
     activityView(),
   );

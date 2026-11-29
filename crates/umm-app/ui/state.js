@@ -13,6 +13,8 @@ export const S = {
   tab: "mods",
   plan: null,
   health: null,
+  // Whether the health check running reads every mod file ("Verify files").
+  healthVerifying: false,
   busy: false,
   session: { game: null, phase: "idle", log: [] }, // phase: idle|deploying|running|waiting|reverting
   lastReport: {},

@@ -352,7 +352,7 @@ fn health_checks_a_profiles_workshop_items_against_steam() {
         ],
     );
     let warnings: Vec<String> = s
-        .doctor("ck3")
+        .doctor("ck3", umm_core::Verify::Sizes)
         .unwrap()
         .into_iter()
         .filter(|f| f.level == umm_core::Level::Warn)

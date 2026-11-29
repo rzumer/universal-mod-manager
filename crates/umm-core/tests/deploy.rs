@@ -158,7 +158,9 @@ impl Fixture {
         assert!(!game.backups_dir().exists(), "backups left behind");
         for m in self.session.mods(GAME).unwrap() {
             assert!(
-                umm_store::verify_mod(&game, &m).unwrap().is_empty(),
+                umm_store::verify_mod(&game, &m, umm_store::Verify::Contents)
+                    .unwrap()
+                    .is_empty(),
                 "store changed: {}",
                 m.id
             );
@@ -376,7 +378,7 @@ fn uninstalling_the_game_never_touches_mods() {
         3
     );
 
-    let findings = fx.session.doctor(GAME).unwrap();
+    let findings = fx.session.doctor(GAME, umm_core::Verify::Sizes).unwrap();
     assert!(
         findings
             .iter()
@@ -396,7 +398,7 @@ fn doctor_is_clean_after_a_round_trip() {
     let fx = setup();
     fx.deploy(&mut Faults::none()).unwrap();
     fx.revert(&mut Faults::none()).unwrap();
-    let findings = fx.session.doctor(GAME).unwrap();
+    let findings = fx.session.doctor(GAME, umm_core::Verify::Contents).unwrap();
     let bad: Vec<_> = findings
         .iter()
         .filter(|f| f.level >= umm_core::Level::Warn)

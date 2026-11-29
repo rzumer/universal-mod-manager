@@ -303,10 +303,21 @@ pub async fn revert(
     .await
 }
 
+/// The game's health checks. Installed mods' files are checked by size, or read in full when
+/// `verify` is set: that reads every byte of every mod, so only when asked.
 #[tauri::command]
-pub async fn doctor(state: State<'_, AppState>, game: String) -> Res<Vec<FindingDto>> {
+pub async fn doctor(
+    state: State<'_, AppState>,
+    game: String,
+    verify: Option<bool>,
+) -> Res<Vec<FindingDto>> {
+    let files = if verify.unwrap_or(false) {
+        umm_core::Verify::Contents
+    } else {
+        umm_core::Verify::Sizes
+    };
     blocking(&state, move |s| {
-        Ok(s.doctor(&game)?.into_iter().map(Into::into).collect())
+        Ok(s.doctor(&game, files)?.into_iter().map(Into::into).collect())
     })
     .await
 }

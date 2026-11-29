@@ -645,15 +645,18 @@ More text.` : "",
     games[game].deployed = false;
     return { restored: 1, removed: 4, quarantined: [], keptGameVersions: [], dirsLeft: [], errors: [] };
   },
-  doctor: ({ game }) =>
-    games[game].install
+  doctor: async ({ game, verify }) => {
+    // Reading every mod file takes a moment.
+    if (verify) await new Promise((r) => setTimeout(r, 1200));
+    return games[game].install
       ? [
           { level: "ok", message: `installed at ${games[game].install} (found via steam)` },
           { level: "ok", message: "no deployment in progress" },
           { level: "info", message: "2 quarantined file(s) (files changed while deployed); review or delete them" },
-          { level: "ok", message: `${mods[game].length} of ${mods[game].length} stored mod(s) match their recorded hashes` },
+          { level: "ok", message: `${mods[game].length} of ${mods[game].length} installed mod(s) ${verify ? "match their recorded hashes" : "have their files at their recorded sizes"}` },
         ]
-      : [{ level: "warn", message: "game not found; mods and profiles are kept. Set the folder with Change…" }],
+      : [{ level: "warn", message: "game not found; mods and profiles are kept. Set the folder with Change…" }];
+  },
   delete_game_data: ({ game }) => {
     delete games[game];
     delete mods[game];

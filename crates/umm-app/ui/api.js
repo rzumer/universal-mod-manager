@@ -61,7 +61,7 @@ export const api = {
   stopWaiting: () => backend.invoke("stop_waiting"),
   revert: (game, discardIfMissing = false) =>
     backend.invoke("revert", { game, discardIfMissing }),
-  doctor: (game) => backend.invoke("doctor", { game }),
+  doctor: (game, verify = false) => backend.invoke("doctor", { game, verify }),
   deleteGameData: (game) => backend.invoke("delete_game_data", { game }),
   openFolder: (path) => backend.invoke("open_folder", { path }),
   openPackagePage: (game, fullName) => backend.invoke("open_package_page", { game, fullName }),

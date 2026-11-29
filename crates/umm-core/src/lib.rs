@@ -78,7 +78,7 @@ pub use umm_sources::nexus::NxmLink;
 pub use umm_sources::thunderstore::index::Package;
 pub use umm_store::{
     name_archive, DataDir, GameDir, ImportOptions, Layout as ModLayout, ModMeta, Placement,
-    Profile, ProfileEntry, StoreError, DEFAULT_PROFILE,
+    Profile, ProfileEntry, StoreError, Verify, DEFAULT_PROFILE,
 };
 
 pub use umm_gamedef::LoaderSetup;
@@ -658,8 +658,10 @@ impl Session {
         Ok(())
     }
 
-    pub fn doctor(&self, id: &str) -> Result<Vec<Finding>> {
-        doctor::run(self, id)
+    /// Checks a game's state in UMM and on disk. Installed mods' files are checked by size, or
+    /// read in full with [`Verify::Contents`].
+    pub fn doctor(&self, id: &str, files: Verify) -> Result<Vec<Finding>> {
+        doctor::run(self, id, files)
     }
 }
 

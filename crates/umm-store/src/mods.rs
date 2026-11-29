@@ -579,6 +579,12 @@ fn unwrap_root(content: &Path, keep: &[String]) -> Result<PathBuf> {
 }
 
 fn index_files(root: &Path) -> Result<BTreeMap<String, FileRecord>> {
+    walk_files(root, true)
+}
+
+/// Every file under `root` with its size, and its hash when `hash` is set (left empty
+/// otherwise). Symlinks are refused.
+fn walk_files(root: &Path, hash: bool) -> Result<BTreeMap<String, FileRecord>> {
     let mut files = BTreeMap::new();
     for entry in WalkDir::new(root).follow_links(false) {
         let entry = entry.map_err(|e| {
@@ -597,7 +603,11 @@ fn index_files(root: &Path) -> Result<BTreeMap<String, FileRecord>> {
         }
         let rel = RelPath::from_path(entry.path().strip_prefix(root).unwrap_or(entry.path()))?;
         let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
-        let hash = hash_file(entry.path()).ctx(|| format!("hashing {}", entry.path().display()))?;
+        let hash = if hash {
+            hash_file(entry.path()).ctx(|| format!("hashing {}", entry.path().display()))?
+        } else {
+            String::new()
+        };
         files.insert(String::from(rel), FileRecord { size, hash });
     }
     Ok(files)
@@ -662,19 +672,33 @@ pub fn list_mods(game: &GameDir) -> Result<Vec<ModMeta>> {
     Ok(out)
 }
 
-/// Compares a stored mod with its recorded hashes.
-pub fn verify_mod(game: &GameDir, meta: &ModMeta) -> Result<Vec<FileIssue>> {
+/// How closely [`verify_mod`] looks at a stored mod's files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Verify {
+    /// Each file there, at its recorded size: quick, and enough to catch a missing, extra or
+    /// truncated file.
+    Sizes,
+    /// Each file's contents against its recorded hash: reads every byte of every file.
+    Contents,
+}
+
+/// Compares a stored mod with what was recorded when it was imported.
+pub fn verify_mod(game: &GameDir, meta: &ModMeta, how: Verify) -> Result<Vec<FileIssue>> {
     let root = game.mod_files_dir(&meta.id);
     let mut issues = Vec::new();
     let on_disk = if root.is_dir() {
-        index_files(&root)?
+        walk_files(&root, how == Verify::Contents)?
     } else {
         BTreeMap::new()
     };
     for (path, rec) in &meta.files {
+        let changed = |r: &FileRecord| match how {
+            Verify::Sizes => r.size != rec.size,
+            Verify::Contents => r != rec,
+        };
         match on_disk.get(path) {
             None => issues.push(FileIssue::Missing(path.clone())),
-            Some(r) if r != rec => issues.push(FileIssue::Changed(path.clone())),
+            Some(r) if changed(r) => issues.push(FileIssue::Changed(path.clone())),
             _ => {}
         }
     }
@@ -765,7 +789,7 @@ mod tests {
             meta.files.keys().collect::<Vec<_>>(),
             ["plugins/glow.dll", "readme.txt"]
         );
-        assert!(verify_mod(&g, &meta).unwrap().is_empty());
+        assert!(verify_mod(&g, &meta, Verify::Contents).unwrap().is_empty());
 
         // A small archive from the unrar crate's own tests: one file, VERSION.
         let rar = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/version.rar");
@@ -803,7 +827,7 @@ mod tests {
         .unwrap();
         assert_eq!(meta.id, "cool-mod-1-0");
         assert_eq!(meta.files.keys().collect::<Vec<_>>(), ["plugins/a.dll"]);
-        assert!(verify_mod(&g, &meta).unwrap().is_empty());
+        assert!(verify_mod(&g, &meta, Verify::Contents).unwrap().is_empty());
         assert!(matches!(
             import_mod(&g, &src, &ImportOptions::default()),
             Err(StoreError::ModExists(_))
@@ -823,14 +847,23 @@ mod tests {
         };
         let meta = import_mod(&g, &src, &opts).unwrap();
         assert!(meta.files.contains_key("BepInEx/core/x.dll"));
-        fs::write(
-            g.mod_files_dir("pack").join("BepInEx/core/x.dll"),
-            b"tampered",
-        )
-        .unwrap();
+        let changed = [FileIssue::Changed("BepInEx/core/x.dll".into())];
+        let dll = g.mod_files_dir("pack").join("BepInEx/core/x.dll");
+        // The same size: only the contents tell.
+        fs::write(&dll, b"y").unwrap();
+        assert!(verify_mod(&g, &meta, Verify::Sizes).unwrap().is_empty());
+        assert_eq!(verify_mod(&g, &meta, Verify::Contents).unwrap(), changed);
+        fs::write(&dll, b"tampered").unwrap();
+        assert_eq!(verify_mod(&g, &meta, Verify::Sizes).unwrap(), changed);
+        // Gone, or added.
+        fs::remove_file(&dll).unwrap();
+        fs::write(dll.with_file_name("extra.dll"), b"e").unwrap();
         assert_eq!(
-            verify_mod(&g, &meta).unwrap(),
-            [FileIssue::Changed("BepInEx/core/x.dll".into())]
+            verify_mod(&g, &meta, Verify::Sizes).unwrap(),
+            [
+                FileIssue::Missing("BepInEx/core/x.dll".into()),
+                FileIssue::Extra("BepInEx/core/extra.dll".into())
+            ]
         );
     }
 
