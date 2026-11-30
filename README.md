@@ -39,7 +39,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 - **Any game.** Add games from Steam, GOG Galaxy or the Epic Games Launcher, or any folder by hand. UMM recognises the engine (Unity, Unreal, GameMaker, Gamebryo/Creation) and drafts a game definition with install rules, which you can edit.
 - **Mod sources**
   - **Thunderstore**: browse, install with dependencies, update, pin versions, and share profiles as r2modman-compatible codes and `.r2z` files.
-  - **Nexus Mods**: browse and download without an account or API key, updates by file group, collections as a checklist, FOMOD installers, `nxm://` links.
+  - **Nexus Mods**: browse and download, updates by file group, collections as a checklist, FOMOD installers, `nxm://` links.
   - **GameBanana**: browse, install (checked against GameBanana's checksums) and update.
   - **Steam Workshop**: turn subscribed items on or off per profile for games that list them.
   - **Files**: drop in a zip, 7z, rar or folder. UMM suggests where its files go from what the game folder holds, and you can change it.
