@@ -1,5 +1,5 @@
-// Formatted text from elsewhere: BBCode (Nexus Mods and Steam Workshop descriptions), turned
-// into elements. Nothing in the text is ever HTML to the
+// Formatted text from elsewhere: Markdown (UMM's release notes) and BBCode (Nexus Mods and
+// Steam Workshop descriptions), turned into elements. Nothing in the text is ever HTML to the
 // page: each piece becomes an element or a text node, so a tag in it shows as the text it is.
 // Links open in the browser (web addresses only); pictures show as their description.
 
@@ -23,6 +23,123 @@ function link(words, url) {
     },
     words,
   );
+}
+
+// ----- Markdown -----
+
+// Inline: code, a picture, a link, an address in <>, bold, strike, italic, a bare address.
+const INLINE =
+  /(`+)([\s\S]+?)\1|!\[([^\]]*)\]\(((?:[^()\s]|\([^()\s]*\))+)[^)]*\)|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)[^)]*\)|<(https?:\/\/[^>\s]+)>|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([\s\S]+?)~~|\*(?!\s)([^*]+?)\*|(?<![\w])_(?!\s)([^_]+?)_(?![\w])|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g;
+
+/// Markdown's inline formatting in one paragraph or line, as nodes.
+function inline(text) {
+  const out = [];
+  let at = 0;
+  for (const m of text.matchAll(INLINE)) {
+    if (m.index > at) out.push(text.slice(at, m.index));
+    at = m.index + m[0].length;
+    if (m[1]) out.push(h("code", {}, m[2].trim()));
+    else if (m[4]) out.push(m[3] ? `[${m[3]}]` : "");
+    else if (m[6]) out.push(link(inline(m[5]), m[6]));
+    else if (m[7]) out.push(link(m[7], m[7]));
+    else if (m[8] || m[9]) out.push(h("strong", {}, inline(m[8] || m[9])));
+    else if (m[10]) out.push(h("s", {}, inline(m[10])));
+    else if (m[11] || m[12]) out.push(h("em", {}, inline(m[11] || m[12])));
+    else if (m[13]) out.push(link(m[13], m[13]));
+  }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
+
+/// A paragraph's lines, each break kept (as GitHub shows release notes).
+function lines(ls) {
+  return ls.flatMap((l, i) => (i ? [h("br"), ...inline(l.trim())] : inline(l.trim())));
+}
+
+const LIST = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+const FENCE = /^\s*(```|~~~)/;
+const HEADING = /^\s*(#{1,6})\s+(.*?)\s*#*\s*$/;
+const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+const QUOTE = /^\s*>\s?/;
+const startsBlock = (l) => FENCE.test(l) || HEADING.test(l) || RULE.test(l) || QUOTE.test(l) || LIST.test(l);
+
+/// A list from line `i`, with the lists indented under its items; and the line after it.
+function list(ls, i) {
+  const first = ls[i].match(LIST);
+  const indent = first[1].length;
+  const ordered = /\d/.test(first[2]);
+  const items = [];
+  while (i < ls.length) {
+    const m = ls[i].match(LIST);
+    if (!m || m[1].length < indent) {
+      // A line indented under the item goes on with it.
+      if (items.length && /^\s+\S/.test(ls[i]) && !startsBlock(ls[i])) {
+        items[items.length - 1].push(" ", ...inline(ls[i].trim()));
+        i++;
+        continue;
+      }
+      // A blank line between two items of the list.
+      const next = ls[i + 1]?.match(LIST);
+      if (!ls[i].trim() && next && next[1].length >= indent) {
+        i++;
+        continue;
+      }
+      break;
+    }
+    if (m[1].length > indent && items.length) {
+      const [sub, j] = list(ls, i);
+      items[items.length - 1].push(sub);
+      i = j;
+      continue;
+    }
+    if (/\d/.test(m[2]) !== ordered) break;
+    // A task list's box.
+    const task = m[3].match(/^\[([ xX])\]\s+(.*)$/);
+    items.push(task ? [task[1] === " " ? "☐ " : "☑ ", ...inline(task[2])] : inline(m[3]));
+    i++;
+  }
+  return [h(ordered ? "ol" : "ul", { class: "rt-list" }, items.map((it) => h("li", {}, it))), i];
+}
+
+/// Markdown as elements: headings, paragraphs, lists, quotes, code blocks and rules, with
+/// inline formatting. Headings start at a small size, for text shown inside UMM's panels.
+export function markdown(text) {
+  const ls = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+  const out = [];
+  let i = 0;
+  while (i < ls.length) {
+    const l = ls[i];
+    if (!l.trim()) {
+      i++;
+      continue;
+    }
+    let m;
+    if ((m = l.match(FENCE))) {
+      const body = [];
+      for (i++; i < ls.length && !ls[i].trim().startsWith(m[1]); i++) body.push(ls[i]);
+      i++;
+      out.push(h("pre", { class: "rt-code" }, h("code", {}, body.join("\n"))));
+    } else if ((m = l.match(HEADING))) {
+      out.push(h(`h${Math.min(6, m[1].length + 3)}`, { class: "rt-h" }, inline(m[2])));
+      i++;
+    } else if (RULE.test(l)) {
+      out.push(h("hr", { class: "rt-rule" }));
+      i++;
+    } else if (QUOTE.test(l)) {
+      const body = [];
+      for (; i < ls.length && QUOTE.test(ls[i]); i++) body.push(ls[i].replace(QUOTE, ""));
+      out.push(h("blockquote", { class: "rt-quote" }, markdown(body.join("\n"))));
+    } else if (LIST.test(l)) {
+      const [el, j] = list(ls, i);
+      out.push(el);
+      i = j;
+    } else {
+      const para = [];
+      for (; i < ls.length && ls[i].trim() && !startsBlock(ls[i]); i++) para.push(ls[i]);
+      out.push(h("p", {}, lines(para)));
+    }
+  }
+  return out;
 }
 
 // ----- BBCode -----

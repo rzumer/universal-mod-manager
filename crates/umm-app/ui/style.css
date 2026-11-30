@@ -360,15 +360,18 @@ tr:has(> td > button) > td { vertical-align: middle; }
 .mod-filter-bar .mod-filter { flex: 0 1 280px; min-width: 160px; }
 .mod-filter-bar .spacer { flex: 1; }
 .banner.info { background: var(--accent-soft, var(--surface)); border-color: transparent; }
-.release-notes { white-space: pre-wrap; font: inherit; font-size: 13px; max-height: 50vh; overflow: auto; margin: 0; }
+.release-notes { font-size: 13px; max-height: 55vh; overflow: auto; margin: 0; padding-right: 4px; }
+.release-notes > :first-child { margin-top: 0; }
 
-/* Text from elsewhere, formatted (richtext.js): mods' descriptions. */
+/* Text from elsewhere, formatted (richtext.js): release notes, mods' descriptions. */
 .rt-h { margin: 12px 0 4px; font-size: 13px; }
+h4.rt-h { font-size: 14px; }
+.release-notes p, .release-notes .rt-list { margin: 6px 0; }
 .rt-list { padding-left: 20px; }
 .rt-list .rt-list { margin: 2px 0; }
 .rt-list li + li { margin-top: 2px; }
 .rt-code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; overflow: auto; font-size: 12px; margin: 6px 0; }
-.ts-desc code, .nexus-file-desc code { background: var(--surface-2); border-radius: 4px; padding: 0 4px; font-size: 0.92em; }
+.release-notes :not(pre) > code, .ts-desc code, .nexus-file-desc code { background: var(--surface-2); border-radius: 4px; padding: 0 4px; font-size: 0.92em; }
 .rt-quote { margin: 6px 0; padding-left: 10px; border-left: 3px solid var(--border); color: var(--muted); }
 .rt-rule { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
 .rt-center { text-align: center; }

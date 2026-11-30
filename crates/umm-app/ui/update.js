@@ -6,6 +6,7 @@ import { api } from "./api.js";
 import { h } from "./dom.js";
 import { banner, modal } from "./modals.js";
 import { attempt, toast } from "./state.js";
+import { markdown } from "./richtext.js";
 
 const KEY_AUTO = "umm.updates.auto";
 const KEY_SKIP = "umm.updates.skip";
@@ -88,7 +89,7 @@ function installButton(u) {
 async function whatsNew(u) {
   const choice = await modal({
     title: `What's new in UMM ${u.version}`,
-    body: h("pre", { class: "release-notes" }, u.notes.trim() || "This release has no notes."),
+    body: h("div", { class: "release-notes" }, u.notes.trim() ? markdown(u.notes) : h("p", { class: "muted" }, "This release has no notes.")),
     actions: [
       { label: "Release page", value: "page", class: "ghost" },
       { label: u.installable ? "Install and restart" : "Close", value: u.installable ? "install" : null, class: "primary", focus: true },
