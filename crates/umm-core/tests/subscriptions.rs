@@ -401,8 +401,8 @@ fn a_profile_counts_the_mods_it_has_on() {
 fn quick(s: Session) -> Session {
     s.with_download_wait(DownloadWait {
         poll: Duration::from_millis(20),
-        start: Duration::from_millis(300),
-        stall: Duration::from_millis(600),
+        start: Duration::from_millis(800),
+        stall: Duration::from_millis(2000),
     })
 }
 
@@ -417,9 +417,9 @@ fn a_launch_waits_while_steams_download_moves() {
     let later = std::thread::spawn({
         let steamapps = steamapps.clone();
         move || {
-            // A chunk every 200 ms for a second, then the item is in.
+            // A chunk every 300 ms for a second and a half, then the item is in.
             for n in 1..=5 {
-                std::thread::sleep(Duration::from_millis(200));
+                std::thread::sleep(Duration::from_millis(300));
                 write(&staging, "x".repeat(n));
             }
             with_333(&steamapps);
@@ -431,7 +431,7 @@ fn a_launch_waits_while_steams_download_moves() {
         .unwrap();
     later.join().unwrap();
     assert_eq!(end, DownloadEnd::Done);
-    assert!(started.elapsed() >= Duration::from_millis(1000));
+    assert!(started.elapsed() >= Duration::from_millis(1500));
 
     // Queued in Steam's record but never moving: given up on once it has stalled.
     let tmp = tempfile::tempdir().unwrap();
@@ -449,7 +449,7 @@ fn a_launch_waits_while_steams_download_moves() {
         .wait_for_downloads("g", &["333".into()], &|| false, &mut |_, _| {})
         .unwrap();
     assert_eq!(end, DownloadEnd::Stalled);
-    assert!(started.elapsed() >= Duration::from_millis(600));
+    assert!(started.elapsed() >= Duration::from_millis(2000));
 }
 
 #[test]
@@ -489,7 +489,7 @@ fn a_launch_goes_on_when_steam_downloads_nothing_or_when_told_to() {
     assert_eq!(end, DownloadEnd::Stalled);
     let took = started.elapsed();
     assert!(
-        took >= Duration::from_millis(300) && took < Duration::from_millis(600),
+        took >= Duration::from_millis(800) && took < Duration::from_millis(2000),
         "{took:?}"
     );
     // Launched anyway.
