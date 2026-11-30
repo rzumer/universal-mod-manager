@@ -105,13 +105,7 @@ These work in tests and with copies of game folders, but haven't been tried for 
 - me3 with the real FromSoftware games, on Windows and Linux.
 - Games added from the Epic Games Launcher (GOG was checked).
 - The mod lists of Baldur's Gate 3, Divinity: Original Sin 2, Oxygen Not Included, Kenshi, Bannerlord, XCOM 2 and Left 4 Dead 2.
-- Workshop subscriptions changed for a session and restored, against Steam itself.
 - Bethesda plugin lists in a real Bethesda game.
-- Standalone UE4SS and Interpose imported as mods (Escape the Backrooms).
-- Northstar started through Steam or the EA app.
-- A FOMOD mod installed and played from the app.
-- Importing a profile code made by r2modman, and the `ror2mm://` and `nxm://` link handlers in the installed app.
-- Installing an update from within UMM (no release has had one to install yet).
 - Linux and Proton on a real Linux PC or Steam Deck.
 
 If you try one, please open an issue and say how it went. **Copy diagnostics** in a game's **Health** tab copies what helps: UMM's version, the game's definition and health, and the end of UMM's log (`logs/umm.log` in the data folder).
