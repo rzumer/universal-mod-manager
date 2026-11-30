@@ -22,7 +22,7 @@ export async function newProfile() {
   if (!name) return;
   const copy = await modal({
     title: "Start from",
-    body: h("p", {}, `Copy the mods and order of “${S.profileName}”, or start empty?`),
+    body: h("p", {}, `Copy the mods and order of "${S.profileName}", or start empty?`),
     actions: [
       { label: "Empty", value: "empty", class: "ghost" },
       { label: `Copy ${S.profileName}`, value: "copy", class: "primary", focus: true },
@@ -38,7 +38,7 @@ export async function newProfile() {
 
 export async function deleteProfile() {
   const ok = await confirmModal(
-    `Delete “${S.profileName}”?`,
+    `Delete "${S.profileName}"?`,
     "The profile and its runtime folder (configs the game saved for this profile) are deleted. Its mods stay installed for this game.",
     "Delete profile",
     true,

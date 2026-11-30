@@ -203,7 +203,7 @@ export async function placementDialog(m, asked = false) {
       h(
         "p",
         { class: "muted small" },
-        `UMM suggests: ${s.root ? `“${s.root}”` : "the whole mod"} into ${s.target ? `“${s.target}”` : "the game folder"}${leftOut}${s.guessed ? " (a guess)" : ""}. `,
+        `UMM suggests: ${s.root ? `"${s.root}"` : "the whole mod"} into ${s.target ? `"${s.target}"` : "the game folder"}${leftOut}${s.guessed ? " (a guess)" : ""}. `,
         h("button", { class: "link inline-link", title: "Fill in the suggestion below; nothing is saved until you press Save", onclick: showSuggestion }, "Apply"),
       ),
       summary,

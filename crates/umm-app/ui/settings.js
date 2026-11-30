@@ -107,7 +107,7 @@ function appearance() {
 function updates(i) {
   const version = i?.version ? `v${i.version}` : "";
   if (i?.dev)
-    return group("Updates", row(`Version ${version}`, "A development build: it doesn't check for or install updates. Set UMM_DATA to keep its data apart from an installed UMM's."));
+    return group("Updates", row(`Version ${version} (dev build)`, "Updates are disabled for development."));
   return group(
     "Updates",
     row(`Version ${version}`, null, h("button", { class: "small", onclick: checkNow }, "Check now")),
@@ -118,7 +118,7 @@ function updates(i) {
 
 function linkButtons(i) {
   const st = i?.link;
-  const what = "“Install with Mod Manager” on thunderstore.io and “Mod Manager Download” on nexusmods.com open UMM, which asks which game to install into.";
+  const what = 'Register UMM as the URL handler for the "Install with Mod Manager" button on thunderstore.io and the "Mod Manager Download" button on nexusmods.com.';
   if (!st) return group("Install buttons on mod sites", row("Install buttons", i ? "Their state could not be read." : "Checking…"));
   if (!st.supported) return group("Install buttons on mod sites", row("Install buttons", "Not available on this system."));
   const now = st.ours ? "On." : st.others.length ? `Off: they open ${st.others.map(programOf).join(", ")}.` : "Off.";
@@ -149,7 +149,7 @@ function dataFolder() {
       h("button", { class: "small", disabled: !dir, onclick: () => attempt(() => api.openFolder(dir)) }, "Open"),
       h("button", { class: "small ghost", disabled: !dir, onclick: moveDataFolder }, "Move…"),
     ),
-    h("p", { class: "muted small settings-note" }, "Keep it on your games' drive: mods are linked into the game folder there, and copied from any other drive at every launch."),
+    h("p", { class: "muted small settings-note" }, "For optimal performance, keep the data folder on the same drive as modded games."),
   );
 }
 

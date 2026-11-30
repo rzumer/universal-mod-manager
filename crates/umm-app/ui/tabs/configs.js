@@ -296,13 +296,12 @@ export function configTab(d) {
       h("button", { class: "ghost small", disabled: !list?.files?.length, onclick: () => attempt(() => api.openFolder(list.dir)), title: "Show the profile's runtime folder" }, "Show folder"),
       h("button", { class: "ghost small", onclick: loadConfigs }, "Refresh"),
     ),
-    h("p", { class: "muted small" }, `Mods' config files in the profile “${S.profileName}”. Your edits stay, and so do the game's to mods' settings in its folder.`),
     !list
       ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Loading configs…")
       : list.error
         ? h("p", { class: "muted" }, "The config files could not be listed.")
         : !list.files.length
-          ? h("p", { class: "muted" }, "No config files yet. Mods generate default configs the first time the game runs with them in this profile.")
+          ? h("p", { class: "muted" }, "No config files detected. Mods may generate default configs the first time the game runs with them enabled in this profile.")
           : !files.length
             ? h("p", { class: "muted" }, "No configs match.")
             : h("div", { class: "config-list" }, files.map(row)),

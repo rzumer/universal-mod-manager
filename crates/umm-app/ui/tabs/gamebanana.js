@@ -74,7 +74,7 @@ export function gbPicker(g) {
     "section",
     { class: "panel" },
     h("h2", {}, "Which game is this on GameBanana?"),
-    h("p", { class: "muted" }, `UMM did not find “${g.name}” on GameBanana by its name. Search for it and pick it; UMM saves the choice in this game’s game.toml.`),
+    h("p", { class: "muted" }, `UMM did not find "${g.name}" on GameBanana by its name. Search for it and pick it; UMM saves the choice in this game's game.toml.`),
     h("div", { class: "ts-toolbar" }, field, h("button", { onclick: () => gbFindGames(field.value) }, "Search")),
     P.results === null
       ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Searching…")
@@ -201,7 +201,7 @@ export function gbTab(d) {
       h("button", { class: "ghost small", onclick: () => loadGb(true), title: "Load the list and updates again" }, "Refresh"),
     ],
     banners,
-    count: p && !p.error && `${plural(p.total, "mod")} · downloads straight from gamebanana.com · into the profile “${S.profileName}”`,
+    count: p && !p.error && `${plural(p.total, "mod")} · downloads straight from gamebanana.com · into the profile "${S.profileName}"`,
     list: storeList(p, { loading: "Loading mods…", noun: "mod", retry: () => loadGb(false), row }),
     more:
       p &&
@@ -233,7 +233,7 @@ export async function gbFilesDialog(it) {
         x.platform && h("span", { class: "chip warn", title: `This file is for ${x.platform}, not this computer` }, `For ${x.platform}`),
         " ",
         h("span", { class: "muted small" }, [x.description && x.name, x.version, fmtBytes(x.size), fmtDate(x.added), `${fmtCount(x.downloads)} downloads`, x.installed ? "installed" : null].filter(Boolean).join(" · ")),
-        x.clean === false && h("span", { class: "nexus-file-desc chip warn" }, "GameBanana’s virus scan flagged this file"),
+        x.clean === false && h("span", { class: "nexus-file-desc chip warn" }, "GameBanana's virus scan flagged this file"),
         x.containsExe.length > 0 && h("span", { class: "nexus-file-desc muted small" }, `Contains programs: ${x.containsExe.join(", ")}`),
       ),
     );
@@ -241,7 +241,7 @@ export async function gbFilesDialog(it) {
   const body = [
     f.text && h("details", {}, h("summary", { class: "muted small" }, "Description"), h("p", { class: "gb-text small" }, f.text)),
     f.files.length ? files : h("p", { class: "muted" }, "This mod has no files."),
-    f.files.length > 0 && h("p", { class: "muted small" }, "UMM downloads the file from gamebanana.com, checks it against GameBanana’s checksum, and installs it."),
+    f.files.length > 0 && h("p", { class: "muted small" }, "UMM downloads the file from gamebanana.com, checks it against GameBanana's checksum, and installs it."),
     h("p", {}, h("button", { class: "link small", onclick: () => attempt(() => api.openGbPage(f.url)) }, "Open its page on gamebanana.com", icon("external"))),
   ].filter(Boolean);
   const v = await modal({

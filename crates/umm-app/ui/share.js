@@ -21,7 +21,7 @@ export async function shareProfile() {
     h("p", { class: "muted" }, "Get a code uploads the profile, configs included, to Thunderstore. Anyone with the code can download it, and Thunderstore may delete it after a while."),
   ];
   const choice = await modal({
-    title: `Share the profile “${profile}”`,
+    title: `Share the profile "${profile}"`,
     body,
     actions: [
       { label: "Cancel", value: null, class: "ghost" },
@@ -58,7 +58,7 @@ export async function shareProfile() {
 
 export function importSummary(r) {
   const n = r.installed.installed.length;
-  toast(`Imported into the new profile “${r.profile}”: ${n} package${n === 1 ? "" : "s"} downloaded, ${r.files} config file${r.files === 1 ? "" : "s"}`, "ok");
+  toast(`Imported into the new profile "${r.profile}": ${n} package${n === 1 ? "" : "s"} downloaded, ${r.files} config file${r.files === 1 ? "" : "s"}`, "ok");
   for (const m of r.notes) toast(m, "info");
   for (const x of r.installed.missing) toast(`${x} is no longer on Thunderstore; skipped`, "error");
 }

@@ -509,7 +509,8 @@ ul.notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .setting-text p { margin: 2px 0 0; overflow-wrap: anywhere; }
 .setting-controls { display: flex; gap: 8px; align-items: center; flex: none; }
 label.check.setting-check { margin: 0; }
-.settings-note { margin: 6px 2px 0; }
+/* Inside the group's card, under its last row: in line with the rows' text. */
+.settings-note { margin: 0; padding: 0 14px 10px; }
 .settings-link { background: none; border: 1px solid transparent; padding: 5px 8px; margin-left: -8px; color: var(--muted); }
 .settings-link:hover:not(:disabled), .settings-link.selected { color: var(--text); background: var(--surface); border-color: var(--border); }
 

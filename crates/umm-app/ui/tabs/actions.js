@@ -18,11 +18,11 @@ export function actionsTab(d) {
       "div",
       { class: "actions-grid" },
       loaderAction(g, playing),
-      action("Restore the game folder", "Undo a deployment left in place (after a crash, or after you stopped waiting).", "Restore now", revertNow, !g.deployed || playing),
+      action("Restore the game folder", "Undo a deployment left in place (after a crash or interrupted deployment).", "Restore now", revertNow, !g.deployed || playing),
       action("Open UMM's data for this game", "Mods, profiles, backups and runtime folders.", "Open folder", () => attempt(() => api.openFolder(d.dataDir)), false),
       action(
         "Remove this game from UMM",
-        "Permanently deletes its definition and every mod, profile and setting UMM stores for it. Uninstalling the game never does this.",
+        "Permanently deletes the game entry and every mod, profile and setting UMM stores for it.",
         "Remove…",
         deleteAllData,
         playing || g.deployed,
@@ -44,7 +44,7 @@ export async function loadActions() {
 
 export const SETUP_HELP = {
   thunderstore: "Mods and the mod loader come from Thunderstore, laid out the way r2modman does.",
-  bepinex: "BepInEx 5 or 6 through Doorstop, with a pack you import yourself as the mod “bepinex”.",
+  bepinex: 'BepInEx 5 or 6 through Doorstop, with a pack you import yourself as the mod "bepinex".',
   generic: "No mod loader: mod files are copied into the game folder as they are.",
 };
 

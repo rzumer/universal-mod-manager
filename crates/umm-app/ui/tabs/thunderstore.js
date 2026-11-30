@@ -66,7 +66,7 @@ export async function pinConflictDialog(conflicts) {
   return modal({
     title: "Pinned versions are in the way",
     body: [
-      h("p", { class: "muted" }, `In “${S.profileName}”:`),
+      h("p", { class: "muted" }, `In "${S.profileName}":`),
       h(
         "ul",
         {},
@@ -203,7 +203,7 @@ export async function tsVersionsDialog(it) {
       h(
         "p",
         { class: "muted" },
-        `Pin “${S.profileName}” to a version. Other profiles keep theirs, and a pinned version is not updated with the others. ${pinned ? `This profile is pinned to ${pinned}.` : "This profile follows the latest installed version."}`,
+        `Pin "${S.profileName}" to a version. Other profiles keep theirs, and a pinned version is not updated with the others. ${pinned ? `This profile is pinned to ${pinned}.` : "This profile follows the latest installed version."}`,
       ),
       h("div", { class: "version-list", role: "radiogroup", "aria-label": "Versions" }, rows),
     ],
@@ -307,7 +307,7 @@ export function tsTab(d) {
   return storeTab({
     header: [
       h("span", { class: "muted small" }, "r2modman profiles:"),
-      h("button", { class: "link", disabled: locked, onclick: shareProfile }, `Share “${S.profileName}”…`),
+      h("button", { class: "link", disabled: locked, onclick: shareProfile }, `Share "${S.profileName}"…`),
       h("button", { class: "link", disabled: locked, onclick: importProfile }, "Import a profile…"),
     ],
     toolbar: [
@@ -329,7 +329,7 @@ export function tsTab(d) {
       h("button", { class: "ghost small", disabled: locked, onclick: () => installByName(""), title: "Install a Thunderstore package this game's list does not show" }, "Install unlisted package…"),
     ],
     banners,
-    count: p && !p.error && `${plural(p.total, "package")} · installs into the profile “${S.profileName}” with dependencies`,
+    count: p && !p.error && `${plural(p.total, "package")} · installs into the profile "${S.profileName}" with dependencies`,
     list: storeList(p, { loading: "Loading packages… the first time can take a while for big communities.", noun: "package", retry: () => loadTs(true), row }),
     more: storeMore(p, () => {
       q.offset = p.items.length;

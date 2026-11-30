@@ -27,7 +27,7 @@ export async function handleCollectionLink(url) {
     const go = await modal({
       title: "Open this collection?",
       body: [
-        h("p", {}, "UMM shows the collection’s mods as a checklist, with what is installed for the game you pick."),
+        h("p", {}, "UMM shows the collection's mods as a checklist, with what is installed for the game you pick."),
         h("label", { class: "field" }, h("span", {}, "Game"), pick),
         !matching.length && h("p", { class: "muted small" }, `None of your games is set to nexusmods.com/${l.domain} yet. Set the game you pick to it in its Nexus Mods tab first.`),
       ],
@@ -232,7 +232,7 @@ export function nexusPicker(g) {
     "section",
     { class: "panel" },
     h("h2", {}, "Which game is this on Nexus Mods?"),
-    h("p", { class: "muted" }, `UMM did not find “${g.name}” on Nexus Mods by its name. Search for it and pick it; UMM saves the choice in this game’s game.toml.`),
+    h("p", { class: "muted" }, `UMM did not find "${g.name}" on Nexus Mods by its name. Search for it and pick it; UMM saves the choice in this game's game.toml.`),
     h("div", { class: "ts-toolbar" }, field, h("button", { onclick: () => nexusFindGames(field.value) }, "Search")),
     P.results === null
       ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Searching…")
@@ -363,7 +363,7 @@ export function nexusTab(d) {
       h("button", { class: "ghost small", onclick: () => loadNexus(true), title: "Load the list and updates again" }, "Refresh"),
     ],
     banners,
-    count: p && !p.error && `${plural(p.total, "mod")} · downloads open in a UMM window on nexusmods.com · into the profile “${S.profileName}”`,
+    count: p && !p.error && `${plural(p.total, "mod")} · downloads open in a UMM window on nexusmods.com · into the profile "${S.profileName}"`,
     list: storeList(p, { loading: "Loading mods…", noun: "mod", retry: () => loadNexus(false), row }),
     more: storeMore(p, () => {
       q.offset = p.items.length;
@@ -412,7 +412,7 @@ export function collectionsView(g, header, locked, playing) {
       h("button", { class: "ghost small", onclick: () => loadCollections(), title: "Load the list again" }, "Refresh"),
     ],
     banners: storeBanners(N, g, playing),
-    count: p && !p.error && `${plural(p.total, "collection")} · UMM gets a collection’s mods one by one, each from its page on nexusmods.com`,
+    count: p && !p.error && `${plural(p.total, "collection")} · UMM gets a collection's mods one by one, each from its page on nexusmods.com`,
     list: storeList(p, { loading: "Loading collections…", noun: "collection", retry: () => loadCollections(), row }),
     more: storeMore(p, () => {
       q.offset = p.items.length;
@@ -510,7 +510,7 @@ export function collectionChecklist(g, header, locked, playing) {
     count: [
       `${have(required)} of ${plural(required.length, "mod")} installed`,
       optional.length && `${have(optional)} of ${optional.length} optional`,
-      `each file downloads on its page on nexusmods.com, into the profile “${S.profileName}”`,
+      `each file downloads on its page on nexusmods.com, into the profile "${S.profileName}"`,
     ]
       .filter(Boolean)
       .join(" · "),
@@ -521,7 +521,7 @@ export function collectionChecklist(g, header, locked, playing) {
       h(
         "p",
         { class: "muted small" },
-        "The collection’s installer choices, load order and extra instructions are on its page on nexusmods.com.",
+        "The collection's installer choices, load order and extra instructions are on its page on nexusmods.com.",
       ),
     ],
   });
@@ -597,7 +597,7 @@ export async function nexusFilesDialog(it) {
     );
   const files = h("div", { class: "nexus-files" }, current.map(row), old.length > 0 && h("details", {}, h("summary", { class: "muted small" }, `Older versions (${old.length})`), old.map(row)));
   const body = [
-    h("p", { class: "muted" }, "Pick a file. Its page opens in a UMM window: click “Slow download” there (log in first if asked), and UMM installs the file once it has downloaded."),
+    h("p", { class: "muted" }, 'Pick a file. Its page opens in a UMM window: click "Slow download" there (log in first if asked), and UMM installs the file once it has downloaded.'),
     files,
     requirementList(f.requirements, (r) => {
       wanted = r;
@@ -647,7 +647,7 @@ export function waitForDownload(dir, label) {
       const p = await attempt(() => api.pickPath("archive"));
       if (p) finish({ path: p });
     };
-    const how = h("p", {}, "Its page is open in a UMM window. Click “Slow download” there; log in to Nexus Mods in that window first if the page asks. UMM installs the file as soon as it has downloaded.");
+    const how = h("p", {}, 'Its page is open in a UMM window. Click "Slow download" there; log in to Nexus Mods in that window first if the page asks. UMM installs the file as soon as it has downloaded.');
     const resumable = h("p", { class: "muted small" }, `A resumable download asks where to save the file: save it in ${dir}, where UMM looks for it, or choose the file here once it is done.`);
     const waiting = h("div", { class: "loading" }, h("span", { class: "spinner" }), "Waiting for the download…");
     const note = h("p", { class: "muted small" }, "Logging in there keeps you logged in for next time.");
@@ -676,7 +676,7 @@ export function waitForDownload(dir, label) {
           inBrowser = true;
           browserBtn.remove();
           if (reopen.isConnected) reopen.replaceWith(waiting);
-          how.textContent = "Its page is open in your browser. Click “Slow download” there; log in to Nexus Mods first if the page asks. A resumable download asks where to save the file: save it in your Downloads folder.";
+          how.textContent = 'Its page is open in your browser. Click "Slow download" there; log in to Nexus Mods first if the page asks. A resumable download asks where to save the file: save it in your Downloads folder.';
           waiting.lastChild.textContent = `Waiting for it in ${dir}…`;
           note.textContent = "If your browser saves downloads somewhere else, choose the file once it is done.";
         },

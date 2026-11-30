@@ -29,7 +29,7 @@ export async function handleNxmLink(url) {
   const go = await modal({
     title: `Install ${what}?`,
     body: [
-      h("p", {}, "From a Nexus Mods download link, into the current profile of the game you pick. Its page opens in a UMM window, where you click “Slow download”."),
+      h("p", {}, 'From a Nexus Mods download link, into the current profile of the game you pick. Its page opens in a UMM window, where you click "Slow download".'),
       h("label", { class: "field" }, h("span", {}, "Game"), pick),
       !matching.length && h("p", { class: "muted small" }, `None of your games is set to nexusmods.com/${l.domain} yet; the game you pick will be.`),
     ],

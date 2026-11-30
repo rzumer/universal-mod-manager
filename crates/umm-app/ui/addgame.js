@@ -57,8 +57,6 @@ export async function addManually() {
 
 // ----- Add games from the launchers: one dialog, a tab per launcher -----
 
-const plural_games = (n) => `${n} installed game${n === 1 ? "" : "s"}`;
-
 /** A launcher's list: a row per game, a box to pick it, and its loader when UMM sets one. */
 function launcherRows(list, pick) {
   return list.map((g) => {
@@ -139,8 +137,8 @@ export async function addGames(first = "steam") {
     const fresh = l.games.filter((g) => !g.definedAs).length;
     const intro =
       l.key === "steam"
-        ? "UMM drafts a game definition for each one you pick, with the mod loader shown; you can change it later."
-        : "UMM drafts a game definition for each one you pick, as for a game added by hand; it starts them directly, not through their launcher.";
+        ? "UMM creates an entry for each selected game. The mod loader can be changed later."
+        : "UMM creates an entry for each selected game. Some launcher features may not be supported.";
     return {
       l,
       rows,
@@ -148,7 +146,7 @@ export async function addGames(first = "steam") {
         "div",
         { class: "launcher-pane", role: "tabpanel", "aria-label": l.label },
         l.error && h("p", { class: "banner warn" }, `${l.label} could not be read: ${l.error}`),
-        l.games.length > 0 && h("p", { class: "muted" }, `${plural_games(l.games.length)}, ${fresh} not in UMM yet. ${intro}`),
+        l.games.length > 0 && h("p", { class: "muted" }, `${intro}`),
         l.key === "steam" &&
           steam.value?.thunderstoreError &&
           h("p", { class: "banner warn" }, `Thunderstore's game list could not be loaded, so every game is offered as generic. ${steam.value.thunderstoreError}`),

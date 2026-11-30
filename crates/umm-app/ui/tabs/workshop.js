@@ -332,7 +332,7 @@ export function workshopTab(d) {
         : p?.error
           ? "The Steam Workshop could not be reached."
           : p
-            ? `${fmtCount(p.total)} item${p.total === 1 ? "" : "s"}${q.text.trim() ? ` matching “${q.text.trim()}”` : ""}`
+            ? `${fmtCount(p.total)} item${p.total === 1 ? "" : "s"}${q.text.trim() ? ` matching "${q.text.trim()}"` : ""}`
             : null,
     list: h("div", { class: "ts-list" }, mine ? shown.map(here) : (p && p !== "loading" ? p.items : []).map(found)),
     more:
