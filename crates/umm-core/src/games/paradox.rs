@@ -627,7 +627,7 @@ mod tests {
             subscriptions: 0,
             favorited: 0,
             filename: filename.into(),
-            tags: Vec::new(),
+            ..Default::default()
         };
         let items = BTreeMap::from([
             ("608738995".to_string(), item("mod/SketchyCheatMenu.zip")),

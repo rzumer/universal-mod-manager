@@ -24,7 +24,7 @@ pub const DETAILS_URL: &str =
 const PER_REQUEST: usize = 100;
 
 /// What Steam says about an item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkshopDetails {
     pub title: String,
     #[serde(default)]
@@ -46,6 +46,11 @@ pub struct WorkshopDetails {
     pub filename: String,
     #[serde(default)]
     pub tags: Vec<String>,
+    /// From the item's page, as Steam's details API does not show it (an item it filters out,
+    /// as it does some mature ones, for requests not signed in): its title, picture and
+    /// description only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub from_page: bool,
 }
 
 /// The `steamapps` folder holding the game's Workshop record: the one above its install
@@ -265,6 +270,7 @@ pub fn read_details(body: &[u8]) -> Option<(BTreeMap<String, WorkshopDetails>, B
                                     .collect()
                             })
                             .unwrap_or_default(),
+                        from_page: false,
                     },
                 ))
             })
@@ -525,7 +531,105 @@ pub fn fetch_details(
             None => complete = false,
         }
     }
+    // Steam's API says "not found" for removed and private items, and for some it filters out
+    // of requests not signed in (mature ones): the item's page tells them apart.
+    for item in std::mem::take(&mut gone) {
+        match check_item_page(http, &item) {
+            PageCheck::There(d) => {
+                fresh.insert(item, d);
+            }
+            PageCheck::Gone => {
+                gone.insert(item);
+            }
+            // Asked about again next time.
+            PageCheck::Unknown => complete = false,
+        }
+    }
     (fresh, gone, complete)
+}
+
+/// What an item's page on Steam's community site says of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PageCheck {
+    /// It is there: its title, picture and description, from the page.
+    There(WorkshopDetails),
+    /// Removed, or private: Steam answers with an error (HTTP 500).
+    Gone,
+    /// The page could not be read (offline, too many requests, an answer UMM does not know).
+    Unknown,
+}
+
+/// Reads an item's page on Steam's community site (no sign-in): see [`PageCheck`].
+pub fn check_item_page(http: &dyn Http, item: &str) -> PageCheck {
+    // Steam's community site answers "too many requests" to any request for an item's page
+    // that names encodings it accepts, which UMM's client does by default: an empty list asks
+    // for the page as it is.
+    match http.get_with(&item_web_page(item), &[("Accept-Encoding", "")]) {
+        Ok(body) => read_item_page(&String::from_utf8_lossy(&body))
+            .map_or(PageCheck::Unknown, PageCheck::There),
+        Err(e) if e.status == Some(500) => PageCheck::Gone,
+        Err(_) => PageCheck::Unknown,
+    }
+}
+
+/// An item's title, picture and description, from its page; `None` without a title.
+pub fn read_item_page(html: &str) -> Option<WorkshopDetails> {
+    let between = |start: &str, end: &str| -> Option<String> {
+        let from = html.find(start)? + start.len();
+        let to = html[from..].find(end)? + from;
+        Some(html[from..to].to_string())
+    };
+    let title = unescape(between("class=\"workshopItemTitle\">", "<")?.trim());
+    if title.is_empty() {
+        return None;
+    }
+    // The picture shown first: the large one, else the only one.
+    let preview_url = ["id=\"previewImageMain\"", "id=\"previewImage\""]
+        .iter()
+        .find_map(|tag| {
+            let at = html.find(tag)?;
+            let rest = &html[at..];
+            let end = rest.find('>')?;
+            let src = rest[..end].split("src=\"").nth(1)?.split('"').next()?;
+            Some(unescape(src))
+        })
+        .filter(|u| u.starts_with("https://"));
+    // Its description as text: the page's HTML, line breaks kept.
+    let description = between("id=\"highlightContent\">", "</div>")
+        .map(|d| {
+            let d = d
+                .replace("<br>", "\n")
+                .replace("<br/>", "\n")
+                .replace("<br />", "\n");
+            let mut text = String::new();
+            let mut in_tag = false;
+            for c in d.chars() {
+                match c {
+                    '<' => in_tag = true,
+                    '>' => in_tag = false,
+                    c if !in_tag => text.push(c),
+                    _ => {}
+                }
+            }
+            unescape(text.trim())
+        })
+        .unwrap_or_default();
+    Some(WorkshopDetails {
+        title,
+        description,
+        preview_url,
+        from_page: true,
+        ..Default::default()
+    })
+}
+
+/// Text with the HTML entities a page uses decoded.
+fn unescape(s: &str) -> String {
+    s.replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
 }
 
 /// A page of the game's Workshop, as its browse page lists it.
@@ -555,6 +659,70 @@ pub fn workshop_web_page(app_id: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Steam's details API says "not found" (result 9) for removed and private items, and for
+    /// some it filters out when not signed in; their pages tell which.
+    #[test]
+    fn items_the_api_does_not_show_are_checked_on_their_page() {
+        use crate::net::FakeHttp;
+        let answer = r#"{"response":{"result":1,"resultcount":4,"publishedfiledetails":[
+          {"publishedfileid":"1","result":1,"title":"Shown","description":"","file_size":1,"time_updated":1,"tags":[]},
+          {"publishedfileid":"2","result":9},{"publishedfileid":"3","result":9},{"publishedfileid":"4","result":9}]}}"#;
+        // As Steam's page has it, trimmed.
+        let page = r#"<div class="workshopItemTitle">Chestpaddles &amp; Pistols</div>
+          <img id="previewImage" class="workshopItemPreviewImageEnlargeable" src="https://images.steamusercontent.com/ugc/1/A/?imw=637&amp;imh=358">
+          <div class="workshopItemDescription" id="highlightContent">Made for my mod.<br>Second line &quot;quoted&quot;.</div>
+          <div class="notice">This item is incompatible with Left 4 Dead 2.</div>"#;
+        let http = FakeHttp::default()
+            .with_post(DETAILS_URL, "itemcount=4", answer)
+            // 2: there, filtered out of the API.
+            .with(&item_web_page("2"), page)
+            // 3: removed (Steam answers its page with an error).
+            .with_error(&item_web_page("3"), 500, "Steam Community")
+            // 4: the page could not be read (too many requests): asked again later.
+            .with_error(&item_web_page("4"), 429, "");
+        let (fresh, gone, complete) = fetch_details(&http, &["1", "2", "3", "4"]);
+        assert_eq!(fresh.keys().collect::<Vec<_>>(), ["1", "2"]);
+        let d = &fresh["2"];
+        assert_eq!(d.title, "Chestpaddles & Pistols");
+        assert_eq!(
+            d.preview_url.as_deref(),
+            Some("https://images.steamusercontent.com/ugc/1/A/?imw=637&imh=358")
+        );
+        assert_eq!(d.description, "Made for my mod.\nSecond line \"quoted\".");
+        assert!(d.from_page && !fresh["1"].from_page);
+        assert_eq!(gone.into_iter().collect::<Vec<_>>(), ["3"]);
+        assert!(!complete);
+        // Pages asked for without naming encodings, which Steam answers with "too many
+        // requests".
+        let headers = http.headers.lock().unwrap();
+        let (_, h) = headers
+            .iter()
+            .find(|(u, _)| u == &item_web_page("2"))
+            .unwrap();
+        assert_eq!(h, &[("Accept-Encoding".to_string(), String::new())]);
+        // A page without a title (not an item's page): not known.
+        assert_eq!(read_item_page("<html>Steam Community</html>"), None);
+    }
+
+    /// Against Steam itself: `UMM_TEST_WORKSHOP_IDS=<id>,<id> cargo test -p umm-sources --
+    /// --ignored real_items --nocapture`.
+    #[test]
+    #[ignore]
+    fn real_items() {
+        let Ok(ids) = std::env::var("UMM_TEST_WORKSHOP_IDS") else {
+            return;
+        };
+        let ids: Vec<&str> = ids.split(',').map(str::trim).collect();
+        let (fresh, gone, complete) = fetch_details(&crate::net::UreqHttp::default(), &ids);
+        for (id, d) in &fresh {
+            println!(
+                "{id}: there, {:?} (from its page: {})",
+                d.title, d.from_page
+            );
+        }
+        println!("gone: {gone:?}; complete: {complete}");
+    }
 
     #[test]
     fn reads_the_users_subscriptions() {

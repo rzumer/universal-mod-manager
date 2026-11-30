@@ -11,6 +11,13 @@ use umm_sources::net::FakeHttp;
 mod common;
 use common::write;
 
+/// Steam's answer to these items' pages: an error, as for an item removed from the Workshop.
+fn removed(http: FakeHttp, items: &[&str]) -> FakeHttp {
+    items.iter().fold(http, |h, i| {
+        h.with_error(&umm_sources::workshop::item_web_page(i), 500, "")
+    })
+}
+
 const RECORD: &str = r#""AppWorkshop"
 {
 	"appid"		"4242"
@@ -68,7 +75,10 @@ fn workshop_items_come_from_steams_record_with_their_details() {
     write(&steamapps.join("workshop/appworkshop_4242.acf"), RECORD);
     write(&steamapps.join("workshop/content/4242/111/mod.txt"), "a");
     write(&steamapps.join("workshop/content/4242/222/mod.txt"), "b");
-    let http = Arc::new(FakeHttp::default().with_post(DETAILS_URL, "itemcount=3", DETAILS));
+    let http = Arc::new(removed(
+        FakeHttp::default().with_post(DETAILS_URL, "itemcount=3", DETAILS),
+        &["333"],
+    ));
     let s = Session::open_with(Some(tmp.path().join("data")), http.clone()).unwrap();
     write(
         &s.data().game("g").def_path(),
@@ -150,7 +160,10 @@ fn items_a_profile_names_are_listed_unsubscribed_and_removed_ones_are_marked() {
       {"publishedfileid":"222","result":1,"title":"Apple Mod","description":"","file_size":1,"time_updated":1,"tags":[]},
       {"publishedfileid":"333","result":9},
       {"publishedfileid":"555","result":1,"title":"Added Mod","description":"","file_size":1,"time_updated":1,"tags":[]}]}}"#;
-    let http = Arc::new(FakeHttp::default().with_post(DETAILS_URL, "itemcount=4", details));
+    let http = Arc::new(removed(
+        FakeHttp::default().with_post(DETAILS_URL, "itemcount=4", details),
+        &["333"],
+    ));
     let s = Session::open_with(Some(tmp.path().join("data")), http).unwrap();
     write(
         &s.data().game("g").def_path(),
@@ -174,6 +187,118 @@ fn items_a_profile_names_are_listed_unsubscribed_and_removed_ones_are_marked() {
     assert!(!get("111").added && !get("111").gone);
     // Removed from the Workshop.
     assert!(get("333").gone);
+}
+
+/// An item Steam's details API does not show is checked on its page: there (filtered out of
+/// the API, as some mature items are), it keeps its title and is not taken for removed. When
+/// the page cannot be read (too many requests), UMM waits a while before asking again by
+/// itself; a refresh asks at once.
+#[test]
+fn an_item_hidden_from_steams_api_is_not_taken_for_removed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let steamapps = tmp.path().join("lib/steamapps");
+    let root = steamapps.join("common/Game");
+    write(&root.join("Game.exe"), "exe");
+    write(&steamapps.join("workshop/appworkshop_4242.acf"), RECORD);
+    let page = "<div class=\"workshopItemTitle\">Hidden One</div>";
+    // 333: hidden from the API, its page there; 222: its page answered "too many requests".
+    let details = r#"{"response":{"result":1,"resultcount":3,"publishedfiledetails":[
+      {"publishedfileid":"111","result":1,"title":"Zebra Mod","description":"","file_size":1,"time_updated":1,"tags":[]},
+      {"publishedfileid":"222","result":9},{"publishedfileid":"333","result":9}]}}"#;
+    let http = Arc::new(
+        FakeHttp::default()
+            .with_post(DETAILS_URL, "itemcount=3", details)
+            .with(&umm_sources::workshop::item_web_page("333"), page)
+            .with_error(&umm_sources::workshop::item_web_page("222"), 429, ""),
+    );
+    let s = Session::open_with(Some(tmp.path().join("data")), http.clone()).unwrap();
+    write(
+        &s.data().game("g").def_path(),
+        "schema = 1\nname = \"G\"\n[detect]\nsteam_app_id = 4242\nmarker = \"Game.exe\"\n\
+         [[install]]\nmatch = \"**\"\ntarget = \"\"\n",
+    );
+    s.set_install_path("g", &root).unwrap();
+    let asked = || http.posts.lock().unwrap().len();
+
+    let w = s.workshop_items("g", false, false).unwrap();
+    let get = |w: &umm_core::workshop::WorkshopList, id: &str| {
+        let i = w.items.iter().find(|i| i.id == id).unwrap();
+        (i.details.as_ref().map(|d| d.title.clone()), i.gone)
+    };
+    assert_eq!(get(&w, "333"), (Some("Hidden One".to_string()), false));
+    assert_eq!(get(&w, "222"), (None, false));
+    assert!(w.stale);
+    assert_eq!(asked(), 1);
+    // 222 still has no details, but Steam is left alone a while.
+    let w = s.workshop_items("g", false, false).unwrap();
+    assert!(w.stale);
+    assert_eq!(asked(), 1);
+    // Unless refreshed.
+    s.workshop_items("g", true, false).unwrap();
+    assert_eq!(asked(), 2);
+}
+
+/// An item taken for removed (by an older UMM, on the word of Steam's API alone) stays so until
+/// Steam answers about it: a refresh while its page cannot be read leaves it as it was, and
+/// one that reads its page corrects it.
+#[test]
+fn an_item_taken_for_removed_is_corrected_once_its_page_is_read() {
+    let tmp = tempfile::tempdir().unwrap();
+    let steamapps = tmp.path().join("lib/steamapps");
+    let root = steamapps.join("common/Game");
+    write(&root.join("Game.exe"), "exe");
+    write(&steamapps.join("workshop/appworkshop_4242.acf"), RECORD);
+    let details = r#"{"response":{"result":1,"resultcount":3,"publishedfiledetails":[
+      {"publishedfileid":"111","result":1,"title":"Zebra Mod","description":"","file_size":1,"time_updated":1,"tags":[]},
+      {"publishedfileid":"222","result":1,"title":"Apple Mod","description":"","file_size":1,"time_updated":1,"tags":[]},
+      {"publishedfileid":"333","result":9}]}}"#;
+    let http = Arc::new(
+        FakeHttp::default()
+            .with_post(DETAILS_URL, "itemcount=3", details)
+            .with_error(&umm_sources::workshop::item_web_page("333"), 429, ""),
+    );
+    let s = Session::open_with(Some(tmp.path().join("data")), http.clone()).unwrap();
+    write(
+        &s.data().game("g").def_path(),
+        "schema = 1\nname = \"G\"\n[detect]\nsteam_app_id = 4242\nmarker = \"Game.exe\"\n\
+         [[install]]\nmatch = \"**\"\ntarget = \"\"\n",
+    );
+    s.set_install_path("g", &root).unwrap();
+    // As an older UMM left it, just now: 333 removed, the others' details there.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let d = |t: &str| {
+        format!(r#"{{"title":"{t}","description":"","file_size":1,"time_updated":1,"tags":[]}}"#)
+    };
+    write(
+        &s.data().root().join("steam/workshop/4242.json"),
+        format!(
+            r#"{{"fetched_unix":{now},"items":{{"111":{},"222":{}}},"gone":["333"]}}"#,
+            d("Zebra Mod"),
+            d("Apple Mod")
+        ),
+    );
+    let get = |w: &umm_core::workshop::WorkshopList| {
+        let i = w.items.iter().find(|i| i.id == "333").unwrap();
+        (i.gone, i.details.as_ref().map(|d| d.title.clone()))
+    };
+    // As cached: Steam is not asked.
+    let w = s.workshop_items("g", false, false).unwrap();
+    assert_eq!(get(&w), (true, None));
+    assert!(http.posts.lock().unwrap().is_empty());
+    // Refreshed while its page cannot be read (too many requests): as it was.
+    let w = s.workshop_items("g", true, false).unwrap();
+    assert_eq!(get(&w), (true, None));
+    assert!(w.stale);
+    // Refreshed once its page answers: there.
+    let page = umm_sources::workshop::item_web_page("333");
+    http.errors.lock().unwrap().remove(&page);
+    http.set(&page, "<div class=\"workshopItemTitle\">Hidden One</div>");
+    let w = s.workshop_items("g", true, false).unwrap();
+    assert_eq!(get(&w), (false, Some("Hidden One".to_string())));
+    assert!(!w.stale);
 }
 
 /// A Steam library with the game, and Workshop items 1, 2 and 3 downloaded and subscribed,
@@ -380,7 +505,10 @@ fn health_checks_a_profiles_workshop_items_against_steam() {
       {"publishedfileid":"7","result":1,"title":"Still Here","description":"","file_size":1,"time_updated":1,"tags":[]},
       {"publishedfileid":"8","result":9},
       {"publishedfileid":"9","result":9}]}}"#;
-    let http = Arc::new(FakeHttp::default().with_post(DETAILS_URL, "itemcount=", details));
+    let http = Arc::new(removed(
+        FakeHttp::default().with_post(DETAILS_URL, "itemcount=", details),
+        &["8", "9"],
+    ));
     let s = Session::open_with(Some(tmp.path().join("data")), http).unwrap();
     write(
         &s.data().game("ck3").def_path(),

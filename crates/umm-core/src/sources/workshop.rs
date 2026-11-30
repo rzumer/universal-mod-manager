@@ -86,7 +86,18 @@ struct Cache {
     /// Items Steam does not show (removed, private): not asked about again until refreshed.
     #[serde(default)]
     gone: std::collections::BTreeSet<String>,
+    /// When Steam last answered only in part (offline, too many requests): not asked again
+    /// before [`RETRY_SECS`] after, unless refreshed.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    partial_unix: u64,
 }
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+/// How long after an answer in part Steam is asked again by itself.
+const RETRY_SECS: u64 = 10 * 60;
 
 /// A game's app id, its folder of downloaded items, and Steam's record of them.
 type GameRecord = (u32, Option<PathBuf>, Vec<(String, Recorded)>);
@@ -249,16 +260,27 @@ impl Session {
         let ids: Vec<&str> = record.iter().map(|r| r.0.as_str()).collect();
         // On the older Workshop, the file each item is finds what the game downloaded.
         let missing = ids.iter().any(|i| match cache.items.get(*i) {
-            Some(d) => legacy.is_some() && d.filename.is_empty(),
+            // (Not one from its page, which does not say.)
+            Some(d) => legacy.is_some() && d.filename.is_empty() && !d.from_page,
             None => !cache.gone.contains(*i),
         });
         let old = now.saturating_sub(cache.fetched_unix) > MAX_AGE_SECS;
-        let mut stale = false;
-        if !ids.is_empty() && (refresh || missing || old) {
+        // Steam answered in part a moment ago (too many requests, likely): left alone a while,
+        // rather than asked again at every look, which keeps it answering so.
+        let resting = now.saturating_sub(cache.partial_unix) < RETRY_SECS;
+        let mut stale = resting && (missing || old);
+        if !ids.is_empty() && (refresh || ((missing || old) && !resting)) {
             let (fresh, gone, complete) = fetch_details(self.http(), &ids);
+            stale = !complete;
+            cache.partial_unix = if complete { 0 } else { now };
             if !complete {
-                stale = true;
-                // What did come back is still news.
+                // What did come back is still news; an item without an answer stays as it was.
+                for id in fresh.keys() {
+                    cache.gone.remove(id);
+                }
+                for id in &gone {
+                    cache.items.remove(id);
+                }
                 cache.items.extend(fresh);
                 cache.gone.extend(gone);
             } else {
