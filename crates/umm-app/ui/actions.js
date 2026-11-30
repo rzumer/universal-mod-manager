@@ -4,7 +4,7 @@ import { loadGame, refreshAll } from "./data.js";
 import { fomodDialog } from "./dialogs/fomod.js";
 import { patcherDialog, placementDialog } from "./dialogs/install.js";
 import { $, h, plural } from "./dom.js";
-import { confirmModal, modal, promptModal } from "./modals.js";
+import { confirmModal, modal } from "./modals.js";
 import { S, attempt, toast } from "./state.js";
 import { renderMain } from "./main.js";
 
@@ -17,19 +17,46 @@ export async function changeInstall() {
   await refreshAll();
 }
 
+/// A new profile, in one step: its name, and whether it starts as a copy of the profile shown
+/// (its mods and their order) or empty.
 export async function newProfile() {
-  const name = await promptModal("New profile", "Name", "e.g. Vanilla+, Hardcore");
-  if (!name) return;
-  const copy = await modal({
-    title: "Start from",
-    body: h("p", {}, `Copy the mods and ordering from "${S.profileName}", or start empty?`),
+  const from = S.profileName;
+  const taken = new Set((S.details?.profiles || []).map((p) => p.toLowerCase()));
+  const input = h("input", { type: "text", placeholder: "e.g. Vanilla+, Hardcore", "aria-label": "Name" });
+  const hint = h("span", { class: "field-hint", hidden: true }, "A profile has this name already.");
+  const option = (value, text, checked) =>
+    h("label", {}, h("input", { type: "radio", name: "profile-start", value, checked }), h("span", {}, text));
+  const choices = h(
+    "div",
+    { class: "choices", role: "radiogroup", "aria-label": "Start from" },
+    option("copy", `A copy of "${from}"`, true),
+    option("empty", "Empty", false),
+  );
+  const done = modal({
+    title: "New profile",
+    body: [h("label", { class: "field" }, h("span", {}, "Name"), input, hint), h("div", { class: "field" }, h("span", {}, "Start from"), choices)],
     actions: [
-      { label: "Empty", value: "empty", class: "ghost" },
-      { label: `Copy ${S.profileName}`, value: "copy", class: "primary", focus: true },
+      { label: "Cancel", value: null, class: "ghost" },
+      { label: "Create", value: "create", class: "primary" },
     ],
   });
-  if (!copy) return;
-  const p = await attempt(() => api.createProfile(S.gameId, name, copy === "copy" ? S.profileName : null), `Created ${name}`);
+  const create = $("#modal-root .primary");
+  const check = () => {
+    const name = input.value.trim();
+    const clash = taken.has(name.toLowerCase());
+    hint.hidden = !clash;
+    create.disabled = !name || clash;
+  };
+  check();
+  input.addEventListener("input", check);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !create.disabled) create.click();
+  });
+  setTimeout(() => input.focus());
+  if ((await done) !== "create") return;
+  const name = input.value.trim();
+  const copy = choices.querySelector("input:checked")?.value === "copy";
+  const p = await attempt(() => api.createProfile(S.gameId, name, copy ? from : null), `Created ${name}`);
   if (p) {
     S.profileName = name;
     await loadGame();

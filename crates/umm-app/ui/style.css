@@ -388,6 +388,10 @@ a.rt-link:hover { text-decoration: underline; }
 .field { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .field span { font-size: 13px; color: var(--muted); }
 .modal .field input, .modal .field select { width: 100%; }
+.field-hint { font-size: 12px; color: var(--warn); }
+.choices { display: flex; flex-direction: column; gap: 6px; }
+.choices label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.modal .choices input { width: auto; margin: 0; accent-color: var(--accent); }
 
 #drop-overlay { position: fixed; inset: 0; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 3px dashed var(--accent); display: grid; place-items: center; z-index: 50; font-size: 18px; font-weight: 600; color: var(--accent); }
 #drop-overlay[hidden] { display: none; }
