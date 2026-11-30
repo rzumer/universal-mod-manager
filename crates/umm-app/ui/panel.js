@@ -102,6 +102,7 @@ export function phaseLabel(p) {
   return (
     {
       deploying: "Deploying mods...",
+      downloading: "Downloading Workshop items...",
       running: "Game running",
       waiting: "Waiting for Steam...",
       reverting: "Restoring folder...",

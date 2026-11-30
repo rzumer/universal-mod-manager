@@ -262,6 +262,42 @@ fn launch(s: &Session, game: &str, profile: &str) -> Result<()> {
             None => println!("game exited"),
         },
         LaunchEvent::Reverted(r) => print_report(&r),
+        LaunchEvent::Subscriptions(r) | LaunchEvent::SubscriptionsRestored(r) => {
+            if !r.subscribed.is_empty() {
+                println!("subscribed to Workshop items: {}", r.subscribed.join(", "));
+            }
+            if !r.unsubscribed.is_empty() {
+                println!(
+                    "unsubscribed from Workshop items: {}",
+                    r.unsubscribed.join(", ")
+                );
+            }
+            for (item, why) in r.failed {
+                println!("  Workshop item {item}: {why}");
+            }
+        }
+        LaunchEvent::Downloading { done, total } => {
+            println!("waiting for Steam to download Workshop items: {done} of {total}")
+        }
+        LaunchEvent::Downloads(end) => match end {
+            umm_core::subscriptions::DownloadEnd::Done => {}
+            umm_core::subscriptions::DownloadEnd::Stalled => {
+                println!("Steam is not downloading the rest; starting the game anyway")
+            }
+            umm_core::subscriptions::DownloadEnd::Skipped => {
+                println!("starting without waiting for the downloads")
+            }
+            umm_core::subscriptions::DownloadEnd::GameDownloads => {
+                println!("the game downloads its Workshop items itself")
+            }
+        },
+        LaunchEvent::SubscriptionsPending(why) => {
+            println!("Workshop subscriptions not restored yet: {why}")
+        }
+        LaunchEvent::SubscriptionsAdded { profile, items } => println!(
+            "subscribed to while playing, added to profile `{profile}`: {}",
+            items.join(", ")
+        ),
     })?;
     if outcome.abandoned {
         println!(
@@ -1333,6 +1369,9 @@ fn run(cli: Cli) -> Result<()> {
                         format!("import it with `umm import {game} <file or folder> --id {id}`")
                     }
                     // The folder is in the message.
+                    Some(umm_core::Fix::RestoreSubscriptions) => {
+                        "UMM's app restores them, signed in to Steam".into()
+                    }
                     Some(umm_core::Fix::OpenFolder(_)) | None => String::new(),
                 };
                 if !hint.is_empty() {

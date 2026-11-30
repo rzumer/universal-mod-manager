@@ -29,6 +29,9 @@ pub enum Fix {
     OpenFolder(PathBuf),
     /// Importing the loader mod the game definition names, under this id.
     ImportLoader(String),
+    /// Undoing the Workshop subscription changes a session left (see
+    /// [`crate::subscriptions`]): UMM's app does, signed in to Steam.
+    RestoreSubscriptions,
 }
 
 #[derive(Debug, Clone)]
@@ -80,6 +83,36 @@ pub(crate) fn run(s: &Session, id: &str, files: Verify) -> Result<Vec<Finding>> 
             "Game folder not found",
             Fix::SetGameFolder,
         )),
+    }
+
+    // Workshop subscriptions a session changed and could not undo yet.
+    let changes = s.pending_subscription_changes(id).unwrap_or_default();
+    if !changes.is_empty() {
+        let on = changes.iter().filter(|c| c.1).count();
+        let parts = [
+            (on > 0).then(|| format!("{on} subscribed")),
+            (changes.len() > on).then(|| format!("{} unsubscribed", changes.len() - on)),
+        ];
+        let what: Vec<String> = parts.into_iter().flatten().collect();
+        // While the game runs, its session is not over: they are restored when it exits.
+        if s.is_running(&def.def).unwrap_or(false) {
+            out.push(f(
+                Level::Info,
+                format!(
+                    "Workshop subscriptions changed for this session ({}): restored when the game exits",
+                    what.join(", ")
+                ),
+            ));
+        } else {
+            out.push(fixed(
+                Level::Warn,
+                format!(
+                    "Workshop subscriptions from a session not restored: {}",
+                    what.join(", ")
+                ),
+                Fix::RestoreSubscriptions,
+            ));
+        }
     }
 
     match Journal::load(&game.journal_path()) {
@@ -185,17 +218,29 @@ pub(crate) fn run(s: &Session, id: &str, files: Verify) -> Result<Vec<Finding>> 
     }
     out.push(summary(clean, mods.len(), files));
 
-    // Workshop items are Steam's, not installed in UMM: checked against what Steam records
-    // as subscribed, when it records anything for the game.
+    // Workshop items are Steam's, not installed in UMM. One not subscribed to is subscribed to
+    // while the profile is played, unless Steam no longer shows it (removed from the
+    // Workshop, or made private).
     let subscribed = s.workshop_subscribed_ids(&def.def);
+    let app = def.def.detect.steam_app_id;
+    let gone = app.map(|a| s.workshop_gone(a)).unwrap_or_default();
+    let titles = app.map(|a| s.workshop_titles(a)).unwrap_or_default();
     for name in umm_store::list_profiles(&game) {
         let p = umm_store::load_profile(&game, &name)?;
         for m in &p.mods {
             if let Some(item) = m.workshop_item() {
-                if subscribed.as_ref().is_some_and(|s| !s.contains(item)) {
+                let unsubscribed = subscribed.as_ref().is_some_and(|s| !s.contains(item));
+                if unsubscribed && gone.contains(item) {
+                    let what = match titles.get(item) {
+                        Some(t) => format!("`{t}` (Workshop item {item})"),
+                        None => format!("Workshop item {item}"),
+                    };
                     out.push(f(
                         Level::Warn,
-                        format!("Profile `{name}`: Workshop item {item} not subscribed in Steam"),
+                        format!(
+                            "Profile `{name}`: {what} is no longer on the Workshop, so it \
+                             cannot be subscribed to while you play: remove it from the profile"
+                        ),
                     ));
                 }
             } else if !mods.iter().any(|x| x.id == m.id) {

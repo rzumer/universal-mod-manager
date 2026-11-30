@@ -98,6 +98,45 @@ export function onSession(e) {
         "ok",
       );
       break;
+    case "subscriptions": {
+      // Workshop subscriptions changed for the session, or undone after it.
+      const what = [
+        e.subscribed.length && `subscribed to ${plural(e.subscribed.length, "Workshop item")}`,
+        e.unsubscribed.length && `unsubscribed from ${plural(e.unsubscribed.length, "Workshop item")}`,
+      ].filter(Boolean);
+      if (what.length) logLine(`${e.restored ? "Restored subscriptions: " : "For the session: "}${what.join(", ")}`, e.restored ? "ok" : "");
+      // By title, when the game's Workshop items have been read.
+      const listed = S.workshop.game === e.game && Array.isArray(S.workshop.list?.items) ? S.workshop.list.items : [];
+      const title = (item) => listed.find((i) => i.id === item)?.title;
+      for (const [item, why] of e.failed) logLine(`${title(item) ? `${title(item)} (Workshop item ${item})` : `Workshop item ${item}`}: ${why}`, "warn");
+      break;
+    }
+    case "downloading":
+      // Waited for before anything is deployed; logged when it starts and as it moves.
+      if (S.session.phase !== "downloading") logLine(`Waiting for Steam to download ${plural(e.total, "Workshop item")}`);
+      S.session.phase = "downloading";
+      S.session.downloads = { done: e.done, total: e.total };
+      break;
+    case "downloads":
+      S.session.phase = "deploying";
+      S.session.downloads = null;
+      logLine(
+        {
+          done: "Steam has downloaded them",
+          stalled: "Steam is not downloading the rest: starting anyway (the game may get them itself)",
+          skipped: "Launched without waiting for the downloads",
+          gameDownloads: "The game downloads its Workshop items itself when it starts",
+        }[e.end] || "Done waiting for downloads",
+        e.end === "done" ? "ok" : e.end === "stalled" ? "warn" : "",
+      );
+      break;
+    case "subscriptionsPending":
+      logLine(`Workshop subscriptions not restored yet: ${e.message}. UMM tries again when it next starts, or from the Health tab.`, "warn");
+      break;
+    case "subscriptionsAdded":
+      // Subscribed to in the game's own menu: kept, and on in the profile played.
+      logLine(`Subscribed to while playing, added to ${e.profile}: ${plural(e.items.length, "Workshop item")}`, "ok");
+      break;
     case "finished":
       S.session.phase = "idle";
       if (e.abandoned) logLine("Stopped waiting. Mods stay deployed until the game exits.", "warn");

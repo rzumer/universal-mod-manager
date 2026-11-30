@@ -541,7 +541,7 @@ fn a_script_extenders_loader_starts_the_game() {
         s.tracking,
         Tracking::names(vec!["Fallout3.exe".into(), "fose_loader.exe".into()])
     );
-    // Set up in Steam (or a patched exe): launched through Steam as usual.
+    // Set up on Steam (or a patched exe): launched through Steam as usual.
     let s = spec(&def(&format!("{launch}ignore_extender_loader = true\n")));
     assert_eq!(s.program, PathBuf::from("steam.exe"));
     // No loader deployed (a vanilla profile): through Steam, which starts the game's

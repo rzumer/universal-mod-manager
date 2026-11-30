@@ -65,7 +65,7 @@ async function main() {
   api.listen("gb-progress", (e) => storeProgress(S.gb, e));
   api.listen("workshop-action", (e) => workshopAnswer(e));
   api.listen("steam-window-page", () => steamWindowPage());
-  // Back in UMM after installing or removing a game in Steam: the sidebar shows it.
+  // Back in UMM after installing or removing a game on Steam: the sidebar shows it.
   window.addEventListener("focus", () => refreshStatus());
   // Steam's record of a game's Workshop items changed (an item subscribed to, downloaded or
   // removed, from UMM's Steam Workshop window or Steam itself).
@@ -93,6 +93,18 @@ async function main() {
   const link = await attempt(api.takePendingLink);
   if (link) await handleInstallLink(link);
   startupCheck();
+  restoreLeftSubscriptions();
+}
+
+/// Workshop subscriptions sessions left changed (UMM closed during one, or Steam unreachable
+/// after it), restored in the background: a banner for those still left, and why.
+async function restoreLeftSubscriptions() {
+  const left = await api.restoreSubscriptions(null).catch(() => []);
+  for (const r of left || []) {
+    const name = S.games?.find((g) => g.id === r.game)?.name || r.game;
+    if (r.restored) banner("ok", `${name}: restored the Workshop subscriptions an earlier session changed.`);
+    else banner("warn", `${name}: Workshop subscriptions from an earlier session are not restored yet${r.message ? ` (${r.message})` : ""}. Restore them from the Health tab.`);
+  }
 }
 
 main();

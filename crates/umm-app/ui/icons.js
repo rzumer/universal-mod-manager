@@ -145,7 +145,9 @@ async function accentOf(url) {
   return { h: hue, s: Math.round(Math.min(85, Math.max(45, sat * 100))) };
 }
 export const modIcon = (game, id, name) => iconImage(`mod/${game}/${id}`, () => api.modIcon(game, id), name, "mod-icon");
-export const workshopIcon = (item, name) => iconImage(`workshop/${item.id}`, () => Promise.resolve(item.previewUrl || null), name, "mod-icon");
+/// By its picture's address too: an item listed before Steam's details came (Steam not
+/// reachable for a moment) gets its picture once they do.
+export const workshopIcon = (item, name) => iconImage(`workshop/${item.id}/${item.previewUrl || ""}`, () => Promise.resolve(item.previewUrl || null), name, "mod-icon");
 
 /// A profile entry's Workshop item id (`workshop:<id>`), if it names one.
 export const workshopId = (id) => (id.startsWith("workshop:") ? id.slice(9) : null);

@@ -20,7 +20,7 @@ export const S = {
   // Whether the health check running reads every mod file ("Verify files").
   healthVerifying: false,
   busy: false,
-  session: { game: null, phase: "idle", log: [] }, // phase: idle|deploying|running|waiting|reverting
+  session: { game: null, phase: "idle", log: [] }, // phase: idle|deploying|downloading|running|waiting|reverting
   lastReport: {},
   // Patcher mods' status, by `game/mod`: `{ s, gen, loading }`, loaded as their rows show
   // and again after each refresh (`patchersGen`).

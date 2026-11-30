@@ -15,6 +15,7 @@ use steam::*;
 
 use crate::loaders::{check_proxy_architecture, Injection, RuntimePaths, Started};
 use crate::runtime::{self, SyncReport};
+use crate::subscriptions::{DownloadEnd, SteamClient, SubReport};
 use crate::{CoreError, Result, Session};
 use std::path::{Path, PathBuf};
 use umm_deploy::{
@@ -47,7 +48,7 @@ pub enum LaunchEvent {
         runtime: Option<SyncReport>,
     },
     /// A Windows game run through Proton: started through Steam, which picks its Proton.
-    /// `notes`: what the user has to set in Steam themselves for its mods to load.
+    /// `notes`: what the user has to set on Steam themselves for its mods to load.
     Proton {
         notes: Vec<String>,
     },
@@ -66,6 +67,26 @@ pub enum LaunchEvent {
         code: Option<i32>,
     },
     Reverted(RevertReport),
+    /// Workshop subscriptions changed for the session (see [`crate::subscriptions`]).
+    Subscriptions(SubReport),
+    /// Waiting for Steam to download the Workshop items subscribed to: `done` of `total` in.
+    Downloading {
+        done: usize,
+        total: usize,
+    },
+    /// How waiting for those downloads ended.
+    Downloads(DownloadEnd),
+    /// Workshop subscriptions changed for a session, undone.
+    SubscriptionsRestored(SubReport),
+    /// Workshop subscriptions changed for the session could not all be undone now (signed out
+    /// of Steam, offline): they are kept to undo later, for this reason.
+    SubscriptionsPending(String),
+    /// Workshop items subscribed to while playing (in the game's own menu), added to the
+    /// profile played, on.
+    SubscriptionsAdded {
+        profile: String,
+        items: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -230,10 +251,51 @@ impl Session {
     /// Deploys the profile, starts the game, waits until every game process has exited, then
     /// reverts. `stop` is polled while waiting; if it returns true, waiting ends and the mods
     /// stay deployed (the next launch or `recover` reverts them once the game has exited).
+    /// Without a Steam client: a profile that needs Workshop subscriptions changed is refused
+    /// (see [`Self::launch_with`]).
     pub fn launch(
         &self,
         id: &str,
         profile_name: &str,
+        stop: &dyn Fn() -> bool,
+        on_event: &mut dyn FnMut(LaunchEvent),
+    ) -> Result<LaunchOutcome> {
+        self.launch_with(id, profile_name, None, &|| false, stop, on_event)
+    }
+
+    /// Undoes the session's Workshop subscription changes, if any, saying how it went; one that
+    /// cannot be undone now is kept to undo later.
+    fn end_subscriptions(
+        &self,
+        id: &str,
+        steam: Option<&mut dyn SteamClient>,
+        on_event: &mut dyn FnMut(LaunchEvent),
+    ) {
+        if !self.subscriptions_pending(id) {
+            return;
+        }
+        match self.restore_subscriptions(id, steam) {
+            Ok(Some(r)) if r.failed.is_empty() => on_event(LaunchEvent::SubscriptionsRestored(r)),
+            Ok(Some(r)) => {
+                let why = r.failed.first().map(|f| f.1.clone()).unwrap_or_default();
+                on_event(LaunchEvent::SubscriptionsRestored(r));
+                on_event(LaunchEvent::SubscriptionsPending(why));
+            }
+            Ok(None) => {}
+            Err(e) => on_event(LaunchEvent::SubscriptionsPending(e.to_string())),
+        }
+    }
+
+    /// [`Self::launch`], changing the game's Workshop subscriptions for the session through
+    /// `steam` as the profile needs (see [`crate::subscriptions`]): before anything is deployed,
+    /// and undone once the game folder is restored, or when the launch fails. Items subscribed
+    /// to are waited for until Steam has downloaded them, unless `skip_downloads` says to go on.
+    pub fn launch_with(
+        &self,
+        id: &str,
+        profile_name: &str,
+        mut steam: Option<&mut dyn SteamClient>,
+        skip_downloads: &dyn Fn() -> bool,
         stop: &dyn Fn() -> bool,
         on_event: &mut dyn FnMut(LaunchEvent),
     ) -> Result<LaunchOutcome> {
@@ -257,11 +319,48 @@ impl Session {
         if let Some(r) = self.revert(id, false, &mut Faults::none())? {
             on_event(LaunchEvent::Recovered(r));
         }
+        // Subscriptions an earlier session left changed are undone first; then this session's
+        // are made, before anything is deployed: a sign-in they need stops the launch there.
+        if self.subscriptions_pending(id) {
+            if let Some(r) = self.restore_subscriptions(id, reborrow(&mut steam))? {
+                on_event(LaunchEvent::SubscriptionsRestored(r));
+            }
+        }
+        // Subscriptions dropped since UMM last looked stay on in the profiles that had them on;
+        // those there are now are noted, to tell the ones made while playing.
+        self.keep_unsubscribed(id)?;
+        self.begin_session_subscriptions(id, profile_name)?;
+        if let Some(r) = self.apply_subscriptions(id, profile_name, reborrow(&mut steam))? {
+            let new = r.subscribed.clone();
+            on_event(LaunchEvent::Subscriptions(r));
+            // Steam downloads them only while it runs: started first, then waited for, before
+            // anything is deployed (a game's own mod list names only downloaded items).
+            if !new.is_empty() {
+                ensure_steam(find_steam());
+                let waited =
+                    self.wait_for_downloads(id, &new, skip_downloads, &mut |done, total| {
+                        on_event(LaunchEvent::Downloading { done, total })
+                    });
+                match waited {
+                    Ok(end) => on_event(LaunchEvent::Downloads(end)),
+                    Err(e) => {
+                        self.end_subscriptions(id, reborrow(&mut steam), on_event);
+                        return Err(e);
+                    }
+                }
+            }
+        }
 
-        let (journal, runtime, injection) =
-            self.deploy_profile(id, profile_name, &mut Faults::none(), &mut |m| {
-                on_event(LaunchEvent::Preparing(m.to_string()))
-            })?;
+        let deployed = self.deploy_profile(id, profile_name, &mut Faults::none(), &mut |m| {
+            on_event(LaunchEvent::Preparing(m.to_string()))
+        });
+        let (journal, runtime, injection) = match deployed {
+            Ok(d) => d,
+            Err(e) => {
+                self.end_subscriptions(id, reborrow(&mut steam), on_event);
+                return Err(e);
+            }
+        };
         let game_files = journal
             .ops
             .iter()
@@ -296,7 +395,7 @@ impl Session {
             if let Some(exe) = injection.as_ref().and_then(|i| i.program()) {
                 notes.push(format!(
                     "Steam starts the game itself under Proton, so the mod loader loads only with \
-                     this in the game's launch options in Steam: \"{}\" %command%",
+                     this in the game's launch options on Steam: \"{}\" %command%",
                     wine_path(&exe.to_path(&journal.game_root))
                 ));
             }
@@ -313,14 +412,14 @@ impl Session {
             if let Some(dll) = injection.as_deref().and_then(proton_override) {
                 notes.push(format!(
                     "Under Proton the mod loader loads only with this in the game's launch \
-                     options in Steam: WINEDLLOVERRIDES=\"{dll}=n,b\" %command%"
+                     options on Steam: WINEDLLOVERRIDES=\"{dll}=n,b\" %command%"
                 ));
             } else if let Some(dll) = deployed_proxy(&journal) {
                 // A loader imported as a mod (UE4SS's dwmapi.dll), which Wine would pass over
                 // for its own copy of the DLL.
                 notes.push(format!(
                     "Under Proton the {dll}.dll a mod puts in the game folder (a mod loader's) \
-                     loads only with this in the game's launch options in Steam: \
+                     loads only with this in the game's launch options on Steam: \
                      WINEDLLOVERRIDES=\"{dll}=n,b\" %command%"
                 ));
             }
@@ -389,6 +488,7 @@ impl Session {
             Err(e) => {
                 // The game never started: put the folder back before reporting.
                 self.revert(id, false, &mut Faults::none())?;
+                self.end_subscriptions(id, reborrow(&mut steam), on_event);
                 return Err(e.into());
             }
         };
@@ -445,6 +545,15 @@ impl Session {
         if let Some(r) = &report {
             on_event(LaunchEvent::Reverted(r.clone()));
         }
+        self.end_subscriptions(id, reborrow(&mut steam), on_event);
+        // Items subscribed to in the game's own Workshop menu: kept, and added to the profile.
+        match self.end_session_subscriptions(id) {
+            Ok(items) if !items.is_empty() => on_event(LaunchEvent::SubscriptionsAdded {
+                profile: profile_name.to_string(),
+                items,
+            }),
+            _ => {}
+        }
         Ok(LaunchOutcome {
             exit_code: outcome.exit_code,
             game_appeared: outcome.appeared,
@@ -452,5 +561,13 @@ impl Session {
             played: outcome.duration,
             revert: report,
         })
+    }
+}
+
+/// The Steam client again, for one more call.
+fn reborrow<'a>(steam: &'a mut Option<&mut dyn SteamClient>) -> Option<&'a mut dyn SteamClient> {
+    match steam {
+        Some(c) => Some(&mut **c),
+        None => None,
     }
 }

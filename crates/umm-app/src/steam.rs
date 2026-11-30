@@ -266,6 +266,12 @@ pub async fn workshop_action<R: Runtime>(
     base: Option<bool>,
 ) -> Res<()> {
     let base = base.unwrap_or(false);
+    if SESSION_BUSY.load(Ordering::SeqCst) {
+        return Err(
+            "UMM is changing the game's Workshop subscriptions for a session; try again in a moment"
+                .into(),
+        );
+    }
     let kind = match action.as_str() {
         "subscribe" => "subscribe",
         "unsubscribe" => "unsubscribe",
@@ -316,6 +322,113 @@ pub async fn workshop_action<R: Runtime>(
     open_session(&app, &page)
 }
 
+/// A session's subscription change waiting for Steam's answer, which the session window's
+/// relay hands it.
+static WAITER: std::sync::Mutex<Option<std::sync::mpsc::Sender<Answer>>> =
+    std::sync::Mutex::new(None);
+
+/// Set while a session's changes are being made, one at a time: the Workshop tab's own
+/// requests wait until they are done.
+static SESSION_BUSY: AtomicBool = AtomicBool::new(false);
+
+/// How long one request may take, its page loading included.
+const ANSWER_WITHIN: Duration = Duration::from_secs(45);
+
+/// Steam's answer to one request, as the session window reports it.
+#[derive(Debug, Clone)]
+struct Answer {
+    action: String,
+    item: String,
+    result: String,
+    why: String,
+}
+
+/// What Steam's answer means for UMM: its result 84, or HTTP 429, is Steam asking it to slow
+/// down.
+fn outcome(result: &str, why: &str) -> umm_core::subscriptions::Outcome {
+    use umm_core::subscriptions::Outcome;
+    match result {
+        "ok" => Outcome::Done,
+        "login" => Outcome::SignIn,
+        _ if why == "Steam result 84" || why == "HTTP 429" => Outcome::RateLimited,
+        _ => Outcome::Failed(if why.is_empty() {
+            "Steam turned the request down".into()
+        } else {
+            why.to_string()
+        }),
+    }
+}
+
+/// Subscribes and unsubscribes as the user for a game session, through the hidden session
+/// window (signed in to Steam in UMM's Steam Workshop window, whose cookies it shares): each
+/// request on the item's own page, waiting for Steam's answer.
+pub struct WebClient<R: Runtime> {
+    app: AppHandle<R>,
+}
+
+impl<R: Runtime> WebClient<R> {
+    pub fn new(app: AppHandle<R>) -> Self {
+        WebClient { app }
+    }
+}
+
+/// Clears the busy flag and the waiter however a request ends.
+struct Busy;
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        if let Ok(mut w) = WAITER.lock() {
+            *w = None;
+        }
+        SESSION_BUSY.store(false, Ordering::SeqCst);
+    }
+}
+
+impl<R: Runtime> umm_core::subscriptions::SteamClient for WebClient<R> {
+    fn set(
+        &mut self,
+        app_id: u32,
+        item: &str,
+        subscribe: bool,
+    ) -> umm_core::subscriptions::Outcome {
+        use umm_core::subscriptions::Outcome;
+        let kind = if subscribe {
+            "subscribe"
+        } else {
+            "unsubscribe"
+        };
+        SESSION_BUSY.store(true, Ordering::SeqCst);
+        let _busy = Busy;
+        let (tx, rx) = std::sync::mpsc::channel();
+        if let Ok(mut w) = WAITER.lock() {
+            *w = Some(tx);
+        }
+        if let Ok(mut p) = PENDING.lock() {
+            *p = Some(Action {
+                // No game: the main window has nothing to show for it.
+                game: String::new(),
+                app_id,
+                kind,
+                item: Some(item.to_string()),
+            });
+        }
+        let page = format!("https://steamcommunity.com/sharedfiles/filedetails/?id={item}");
+        if let Err(e) = open_session(&self.app, &page) {
+            return Outcome::Failed(format!("opening Steam's page: {e}"));
+        }
+        let until = Instant::now() + ANSWER_WITHIN;
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            match rx.recv_timeout(left) {
+                // An answer to an earlier request that timed out: not this one's.
+                Ok(a) if a.item != item || a.action != kind => continue,
+                Ok(a) => return outcome(&a.result, &a.why),
+                Err(_) => return Outcome::Failed("Steam did not answer in time".into()),
+            }
+        }
+    }
+}
+
 fn open_session<R: Runtime>(app: &AppHandle<R>, url: &str) -> Res<()> {
     use tauri::webview::PageLoadEvent;
     use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
@@ -346,6 +459,15 @@ fn open_session<R: Runtime>(app: &AppHandle<R>, url: &str) -> Res<()> {
                         "why": get("why"),
                     }),
                 );
+                // A session's change waits for its answer here.
+                if let Some(w) = WAITER.lock().ok().and_then(|w| w.clone()) {
+                    let _ = w.send(Answer {
+                        action: get("action"),
+                        item: get("item"),
+                        result: get("r"),
+                        why: get("why"),
+                    });
+                }
                 return false;
             }
             u.scheme() == "https" && u.host_str().is_some_and(is_steam)

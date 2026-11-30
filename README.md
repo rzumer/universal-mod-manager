@@ -41,7 +41,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
   - **Thunderstore**: browse, install with dependencies, update, pin versions, and share profiles as r2modman-compatible codes and `.r2z` files.
   - **Nexus Mods**: browse and download, updates by file group, collections as a checklist, FOMOD installers, `nxm://` links.
   - **GameBanana**: browse, install (checked against GameBanana's checksums) and update.
-  - **Steam Workshop**: turn subscribed items on or off per profile for games that list them.
+  - **Steam Workshop**: browse and subscribe, and turn your subscriptions on or off per profile. Items you add to a profile in UMM are subscribed to only while you play it, and your subscriptions are as they were once the game closes.
   - **Files**: drop in a zip, 7z, rar or folder. UMM suggests where its files go from what the game folder holds, and you can change it.
 - **Mod loaders**: BepInEx 5 and 6 (Mono and IL2CPP), MelonLoader, Unity Mod Manager, Shimloader (UE4SS), Lovely, GDWeave, Godot Mod Loader, Return of Modding, Northstar, MIO Mod Loader, Rivet, BepisLoader, SMAPI and me3 (Mod Engine 3, for Elden Ring, Nightreign, Dark Souls III, Sekiro and Armored Core VI, which runs mods made for Mod Engine 2 too). Standalone UE4SS and Interpose work as mods for Unreal games. REFramework works as a mod for Capcom's RE Engine games (Resident Evil, Monster Hunter Rise and Wilds, Devil May Cry 5, Street Fighter 6, Dragon's Dogma 2), with Lua scripts and Fluffy Mod Manager-style `natives/` mods. Terraria runs with tModLoader or without it (resource packs only), switchable in the Actions tab, with both Workshops in reach.
 - **Games' own mod lists**, written while mods are deployed and put back afterwards: Bethesda plugin lists (Morrowind to Starfield), Paradox launchers, Baldur's Gate 3 and Divinity: Original Sin 2, Bannerlord, XCOM 2, Factorio, tModLoader, RimWorld, Oxygen Not Included and Kenshi.
@@ -105,6 +105,7 @@ These work in tests and with copies of game folders, but haven't been tried for 
 - me3 with the real FromSoftware games, on Windows and Linux.
 - Games added from the Epic Games Launcher (GOG was checked).
 - The mod lists of Baldur's Gate 3, Divinity: Original Sin 2, Oxygen Not Included, Kenshi, Bannerlord and XCOM 2.
+- Workshop subscriptions changed for a session and restored, against Steam itself.
 - Bethesda plugin lists in a real Bethesda game.
 - Standalone UE4SS and Interpose imported as mods (Escape the Backrooms).
 - Northstar started through Steam or the EA app.

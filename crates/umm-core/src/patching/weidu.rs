@@ -741,7 +741,7 @@ impl Session {
             .collect();
         if !touched.is_empty() {
             output.push_str(&format!(
-                "\n[UMM] The game folder itself changed during the install: {}. Verify the game's files in Steam to restore them.",
+                "\n[UMM] The game folder itself changed during the install: {}. Verify the game's files on Steam to restore them.",
                 touched.iter().take(20).map(|s| s.as_str()).collect::<Vec<_>>().join(", ")
             ));
         }

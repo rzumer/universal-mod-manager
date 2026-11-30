@@ -497,6 +497,40 @@ pub enum SessionEvent {
         game: String,
         report: ReportDto,
     },
+    /// Workshop subscriptions changed for the session: before it (`restored` false), or undone
+    /// after it.
+    Subscriptions {
+        game: String,
+        restored: bool,
+        subscribed: Vec<String>,
+        unsubscribed: Vec<String>,
+        /// `[item, why]`.
+        failed: Vec<(String, String)>,
+    },
+    /// Waiting for Steam to download the Workshop items subscribed to: `done` of `total` in.
+    Downloading {
+        game: String,
+        done: usize,
+        total: usize,
+    },
+    /// How waiting for those downloads ended: `done`, `stalled` (nothing changed for a while),
+    /// `skipped` (launched anyway) or `gameDownloads` (the game gets them itself).
+    Downloads {
+        game: String,
+        end: &'static str,
+    },
+    /// The session's Workshop subscription changes could not all be undone now: kept to undo
+    /// later, for this reason.
+    SubscriptionsPending {
+        game: String,
+        message: String,
+    },
+    /// Workshop items subscribed to while playing, added to the profile played, on.
+    SubscriptionsAdded {
+        game: String,
+        profile: String,
+        items: Vec<String>,
+    },
     Finished {
         game: String,
         abandoned: bool,
@@ -510,6 +544,16 @@ pub enum SessionEvent {
 }
 
 impl SessionEvent {
+    fn subscriptions(game: String, restored: bool, r: umm_core::subscriptions::SubReport) -> Self {
+        SessionEvent::Subscriptions {
+            game,
+            restored,
+            subscribed: r.subscribed,
+            unsubscribed: r.unsubscribed,
+            failed: r.failed,
+        }
+    }
+
     pub fn from_launch(game: &str, e: LaunchEvent) -> Self {
         let game = game.to_string();
         match e {
@@ -546,6 +590,30 @@ impl SessionEvent {
                 game,
                 report: r.into(),
             },
+            LaunchEvent::Subscriptions(r) => SessionEvent::subscriptions(game, false, r),
+            LaunchEvent::SubscriptionsRestored(r) => SessionEvent::subscriptions(game, true, r),
+            LaunchEvent::Downloading { done, total } => {
+                SessionEvent::Downloading { game, done, total }
+            }
+            LaunchEvent::Downloads(end) => SessionEvent::Downloads {
+                game,
+                end: match end {
+                    umm_core::subscriptions::DownloadEnd::Done => "done",
+                    umm_core::subscriptions::DownloadEnd::Stalled => "stalled",
+                    umm_core::subscriptions::DownloadEnd::Skipped => "skipped",
+                    umm_core::subscriptions::DownloadEnd::GameDownloads => "gameDownloads",
+                },
+            },
+            LaunchEvent::SubscriptionsPending(message) => {
+                SessionEvent::SubscriptionsPending { game, message }
+            }
+            LaunchEvent::SubscriptionsAdded { profile, items } => {
+                SessionEvent::SubscriptionsAdded {
+                    game,
+                    profile,
+                    items,
+                }
+            }
         }
     }
 }
@@ -566,6 +634,7 @@ pub enum FixDto {
     SetGameFolder,
     OpenFolder { path: String },
     ImportLoader { id: String },
+    RestoreSubscriptions,
 }
 
 impl From<Finding> for FindingDto {
@@ -585,6 +654,7 @@ impl From<Finding> for FindingDto {
                     path: p.display().to_string(),
                 },
                 Fix::ImportLoader(id) => FixDto::ImportLoader { id },
+                Fix::RestoreSubscriptions => FixDto::RestoreSubscriptions,
             }),
         }
     }
@@ -892,6 +962,8 @@ pub struct WorkshopListDto {
     pub stale: bool,
     /// The game downloads the items itself when it starts, not Steam.
     pub game_downloads: bool,
+    /// Items the user unsubscribed from were added to profiles: read the profile again.
+    pub profiles_changed: bool,
 }
 
 #[derive(Serialize)]
@@ -912,6 +984,10 @@ pub struct WorkshopItemDto {
     pub subscriptions: u64,
     pub favorited: u64,
     pub created_unix: u64,
+    /// Named by a profile without being subscribed to: subscribed to only for sessions.
+    pub added: bool,
+    /// Steam no longer shows it (removed, or private): never unsubscribed from for a session.
+    pub gone: bool,
 }
 
 impl From<umm_core::workshop::WorkshopList> for WorkshopListDto {
@@ -921,6 +997,7 @@ impl From<umm_core::workshop::WorkshopList> for WorkshopListDto {
             content_dir: w.content_dir.map(|d| d.display().to_string()),
             stale: w.stale,
             game_downloads: w.game_downloads,
+            profiles_changed: w.profiles_changed,
             items: w
                 .items
                 .into_iter()
@@ -928,6 +1005,8 @@ impl From<umm_core::workshop::WorkshopList> for WorkshopListDto {
                     let update_pending = i.update_pending();
                     let d = i.details;
                     WorkshopItemDto {
+                        added: i.added,
+                        gone: i.gone,
                         id: i.id,
                         subscribed: i.subscribed,
                         folder: i.folder.map(|f| f.display().to_string()),

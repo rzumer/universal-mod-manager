@@ -55,6 +55,13 @@ const tsPackages = [
   { fullName: "Old-Map_Pins", icon: mockIcon("#dc2626", "#fecaca"), owner: "Old", name: "Map_Pins", description: "Pins on the map. Replaced by the base game's own pins.", categories: ["Mods"], rating: 40, downloads: 88_000, latest: "1.0.3", size: 30_000, deps: [], deprecated: true },
 ];
 const linkOurs = { ror2mm: false, nxm: false };
+// Workshop items seen while browsing, by id: what the list of the game's items shows of one
+// added to a profile from there.
+const wsKnown = new Map();
+// "Launch anyway" while a launch waits for Workshop downloads (`?downloads`).
+let skipDownloads = false;
+// Games with Workshop subscriptions an earlier session left changed (`?subspending`).
+const subsPending = new Set(new URLSearchParams(location.search).has("subspending") ? ["example-unity-game"] : []);
 const linkOthers = {
   ror2mm: String.raw`"C:\Users\you\AppData\Local\Programs\r2modman\r2modman.exe" "%1"`,
   nxm: String.raw`"C:\Program Files\Black Tree Gaming Ltd\Vortex\Vortex.exe" -d "%1"`,
@@ -405,13 +412,29 @@ More text.` : "",
       appId: 123456,
       contentDir: dir,
       stale: false,
-      items: [
-        item("818773962", "Better Lanterns"),
-        item("2009463077", "Fog Tweaks", { updatePending: true }),
-        item("3011223344", "Map Pins Redux", { folder: null, size: 0, updatedUnix: 0 }),
-        item("1700000001", "Old Shaders", { subscribed: false }),
-        item("1600000002", null),
-      ],
+      items: (() => {
+        const items = [
+          item("818773962", "Better Lanterns"),
+          item("2009463077", "Fog Tweaks", { updatePending: true }),
+          item("3011223344", "Map Pins Redux", { folder: null, size: 0, updatedUnix: 0 }),
+          item("1700000001", "Old Shaders", { subscribed: false }),
+          // Steam no longer shows it: removed from the Workshop.
+          item("1600000002", null, { gone: true }),
+        ];
+        // Items subscribed to in the preview's Workshop, as Steam's record lists them.
+        for (const id of mockSteam.subscribed) {
+          const known = wsKnown.get(id);
+          items.push(item(id, known?.title || null, { folder: null, size: 0, updatedUnix: 0, description: known?.description || "", previewUrl: known?.previewUrl || null }));
+        }
+        // Items the game's profiles name without a subscription: added in UMM.
+        const named = new Set(Object.values(profiles[game] || {}).flatMap((p) => p.mods.map((e) => e.id).filter((id) => id.startsWith("workshop:")).map((id) => id.slice(9))));
+        for (const id of named) {
+          if (items.some((i) => i.id === id)) continue;
+          const known = wsKnown.get(id);
+          items.push(item(id, known?.title || null, { subscribed: false, folder: null, size: 0, updatedUnix: 0, description: known?.description || "", previewUrl: known?.previewUrl || null }));
+        }
+        return items.map((i) => ({ gone: false, ...i, added: !i.subscribed && named.has(i.id) }));
+      })(),
     };
   },
   open_workshop_page: () => null,
@@ -447,6 +470,7 @@ More text.` : "",
       tags: n % 2 ? ["Mod"] : ["Mod", "Visual"],
       subscribed: mockSteam.subscribed.has(String(3000000000 + n)),
     }));
+    for (const i of all) wsKnown.set(i.id, i);
     const found = all.filter((i) => (!text || i.title.toLowerCase().includes(text.toLowerCase())) && (!tag || i.tags.includes(tag)));
     if (sort === "recent") found.reverse();
     return { items: found.slice((page - 1) * 30, page * 30), page, totalPages: Math.max(1, Math.ceil(found.length / 30)), total: found.length, tags: ["Mod", "Visual"] };
@@ -459,6 +483,8 @@ More text.` : "",
       if (result === "ok" && action === "subscribe") mockSteam.subscribed.add(item);
       if (result === "ok" && action === "unsubscribe") mockSteam.subscribed.delete(item);
       emit("workshop-action", { game, action, item: item || "", result });
+      // Steam's record shows it a moment later.
+      if (result === "ok" && action !== "status") setTimeout(() => emit("workshop-changed", game), 800);
     }, 600);
     return null;
   },
@@ -667,7 +693,23 @@ More text.` : "",
     throw "The preview cannot pick folders.";
   },
   launch: ({ game }) => {
+    skipDownloads = false;
     (async () => {
+      // `?downloads` previews Workshop items subscribed to for the session, waited for until
+      // Steam has them (one every two seconds), or until "Launch anyway".
+      if (q.has("downloads")) {
+        const items = ["2001", "2002", "2003"];
+        await sleep(400);
+        emit("session", { kind: "subscriptions", game, restored: false, subscribed: items, unsubscribed: ["1005"], failed: [] });
+        let done = 0;
+        emit("session", { kind: "downloading", game, done, total: items.length });
+        while (done < items.length && !skipDownloads) {
+          await sleep(2000);
+          if (skipDownloads) break;
+          emit("session", { kind: "downloading", game, done: ++done, total: items.length });
+        }
+        emit("session", { kind: "downloads", game, end: skipDownloads ? "skipped" : "done" });
+      }
       await sleep(600);
       games[game].deployed = true;
       emit("session", { kind: "deployed", game, gameFiles: 3, runtime: { placed: 4, unchanged: 38, removed: 0, keptEdited: [] } });
@@ -679,10 +721,23 @@ More text.` : "",
       games[game].deployed = false;
       const report = { restored: 1, removed: 3, quarantined: [], keptGameVersions: [], dirsLeft: [], errors: [] };
       emit("session", { kind: "reverted", game, report });
+      if (q.has("downloads")) emit("session", { kind: "subscriptions", game, restored: true, subscribed: ["1005"], unsubscribed: ["2001", "2002", "2003"], failed: [] });
       emit("session", { kind: "finished", game, abandoned: false, appeared: true, seconds: 7 });
     })();
   },
+  skip_downloads: () => {
+    skipDownloads = true;
+  },
   stop_waiting: () => {},
+  // `?subspending` previews Workshop subscriptions an earlier session left changed: not
+  // restored at startup (signed out of Steam), then restored from the Health tab.
+  restore_subscriptions: async ({ game }) => {
+    if (!subsPending.has("example-unity-game")) return [];
+    await sleep(400);
+    if (!game) return [{ game: "example-unity-game", restored: false, message: "sign in to Steam in UMM's Workshop tab first" }];
+    subsPending.delete(game);
+    return [{ game, restored: true, message: null }];
+  },
   revert: ({ game }) => {
     if (!games[game].deployed) return null;
     games[game].deployed = false;
@@ -701,6 +756,7 @@ More text.` : "",
         : { level: "ok", message: "Nothing deployed" },
       { level: "info", message: `2 files quarantined (changed while deployed): ${data}\\quarantine`, fix: { kind: "openFolder", path: `${data}\\quarantine` } },
       { level: "ok", message: `${n}/${n} mods intact (${verify ? "contents" : "sizes"} checked)` },
+      ...(subsPending.has(game) ? [{ level: "warn", message: "Workshop subscriptions from a session not restored: 1 subscribed, 2 unsubscribed", fix: { kind: "restoreSubscriptions" } }] : []),
     ];
   },
   delete_game_data: ({ game }) => {

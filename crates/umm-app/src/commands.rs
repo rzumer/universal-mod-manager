@@ -275,9 +275,13 @@ pub async fn launch<R: Runtime>(
         *active = Some(game.clone());
     }
     state.stop.store(false, Ordering::SeqCst);
+    state.skip_downloads.store(false, Ordering::SeqCst);
     let session = Arc::clone(&state.session);
     let active = Arc::clone(&state.active);
     let stop = Arc::clone(&state.stop);
+    let skip = Arc::clone(&state.skip_downloads);
+    // Workshop subscriptions the session needs changed, as the user, through UMM's Steam window.
+    let mut steam = crate::steam::WebClient::new(app.clone());
     std::thread::spawn(move || {
         let emit = |e: SessionEvent| {
             crate::log::line(format_args!(
@@ -288,9 +292,15 @@ pub async fn launch<R: Runtime>(
         };
         crate::log::line(format_args!("launching {game} with profile {profile}"));
         let stop_fn = || stop.load(Ordering::SeqCst);
-        let result = session.launch(&game, &profile, &stop_fn, &mut |e| {
-            emit(SessionEvent::from_launch(&game, e))
-        });
+        let skip_fn = || skip.load(Ordering::SeqCst);
+        let result = session.launch_with(
+            &game,
+            &profile,
+            Some(&mut steam),
+            &skip_fn,
+            &stop_fn,
+            &mut |e| emit(SessionEvent::from_launch(&game, e)),
+        );
         if let Ok(mut a) = active.lock() {
             *a = None;
         }
@@ -308,6 +318,61 @@ pub async fn launch<R: Runtime>(
         }
     });
     Ok(())
+}
+
+/// A game whose Workshop subscriptions from a session are still to restore, and why they could
+/// not be (`message`), or that they now are (`restored`).
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubscriptionsDto {
+    pub game: String,
+    pub restored: bool,
+    pub message: Option<String>,
+}
+
+/// Restores the Workshop subscriptions sessions left changed (UMM closed during one, or Steam
+/// unreachable after it): the game's, or with none every game's. A game being played is left
+/// to its session.
+#[tauri::command]
+pub async fn restore_subscriptions<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    game: Option<String>,
+) -> Res<Vec<SubscriptionsDto>> {
+    let active = Arc::clone(&state.active);
+    blocking(&state, move |s| {
+        let mut steam = crate::steam::WebClient::new(app);
+        let games = match game {
+            Some(g) => vec![g],
+            None => s.games_with_pending_subscriptions(),
+        };
+        let playing = active.lock().ok().and_then(|a| a.clone());
+        Ok(games
+            .into_iter()
+            .filter(|g| s.subscriptions_pending(g) && playing.as_deref() != Some(g.as_str()))
+            .map(|g| {
+                let r = s.restore_subscriptions(&g, Some(&mut steam));
+                let message = match &r {
+                    Ok(Some(r)) => r.failed.first().map(|f| f.1.clone()),
+                    Ok(None) => None,
+                    Err(e) => Some(e.to_string()),
+                };
+                SubscriptionsDto {
+                    restored: !s.subscriptions_pending(&g),
+                    game: g,
+                    message,
+                }
+            })
+            .collect())
+    })
+    .await
+}
+
+/// Launches without waiting longer for Steam to download the Workshop items subscribed to for
+/// the session.
+#[tauri::command]
+pub fn skip_downloads(state: State<'_, AppState>) {
+    state.skip_downloads.store(true, Ordering::SeqCst);
 }
 
 /// Stops waiting for the game. Its mods stay deployed until it exits and recovery runs.

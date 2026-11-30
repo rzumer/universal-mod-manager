@@ -520,7 +520,7 @@ impl Session {
         if !not_restored.is_empty() {
             not_restored.sort();
             output.push_str(&format!(
-                "\n[UMM] It also changed the game folder itself, and UMM had no copy to put back: {}. Verify the game's files in Steam to restore them.",
+                "\n[UMM] It also changed the game folder itself, and UMM had no copy to put back: {}. Verify the game's files on Steam to restore them.",
                 not_restored.join(", ")
             ));
         }

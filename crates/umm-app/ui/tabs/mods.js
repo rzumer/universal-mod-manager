@@ -86,14 +86,20 @@ export function modsTab(d) {
   const entries = S.profile?.mods || [];
   const inProfile = new Set(entries.map((e) => e.id));
   const notIn = d.mods.filter((m) => !inProfile.has(m.id));
-  // Steam Workshop items: in the profile where UMM controls them, else shown as Steam has them.
+  // Steam Workshop items: in the profile's order where the game's own list loads them; for a
+  // game that loads every subscribed item, the user's subscriptions are listed apart (on
+  // unless the profile turns them off: unsubscribed from for its sessions).
   const control = d.game.workshop;
   const wsLoaded = S.workshop.game === S.gameId && Array.isArray(S.workshop.list?.items);
   const wsItems = wsLoaded ? S.workshop.list.items.filter((i) => i.subscribed) : [];
   const wsById = Object.fromEntries((wsLoaded ? S.workshop.list.items : []).map((i) => [i.id, i]));
   const wsNotIn = control === "profile" ? wsItems.filter((i) => !inProfile.has(`workshop:${i.id}`)) : [];
-  const wsLocked = control && control !== "profile" ? wsItems : [];
+  const wsSubs = control === "steam" ? wsItems : [];
   const wsName = (i) => i.title || `Workshop item ${i.id}`;
+  // A subscription listed apart, not in the profile's order.
+  const apart = (e) => control === "steam" && !!wsById[workshopId(e.id)]?.subscribed;
+  const visible = entries.filter((e) => !apart(e));
+  const kept = entries.filter(apart);
 
   // The filter: words that must all be in a mod's name, id or source.
   const words = () => (S.modFilter || "").toLowerCase().split(/\s+/).filter(Boolean);
@@ -101,15 +107,17 @@ export function modsTab(d) {
   // Each row, what it is found by, and whether it can be switched.
   const found = [];
 
+  // Positions among the rows shown in order; subscriptions listed apart keep their place last.
   const move = async (from, to) => {
-    if (to < 0 || to >= entries.length || from === to) return;
-    const [e] = entries.splice(from, 1);
-    entries.splice(to, 0, e);
+    if (to < 0 || to >= visible.length || from === to) return;
+    const [e] = visible.splice(from, 1);
+    visible.splice(to, 0, e);
+    entries.splice(0, entries.length, ...visible, ...kept);
     renderMain();
     await saveProfile();
   };
 
-  const rows = entries.map((e, i) => {
+  const rows = visible.map((e, i) => {
     const m = byId[e.id];
     // Reordering uses pointer events, not HTML drag and drop: the app's native file drop
     // (drop an archive on the window to import it) turns HTML drag and drop off in WebView2.
@@ -166,10 +174,9 @@ export function modsTab(d) {
     // chosen, its WeiDU install done, its patcher run. A mod switched off stays switchable.
     const wid = workshopId(e.id);
     const wi = wid ? wsById[wid] || { id: wid, title: null, folder: null, gone: wsLoaded } : null;
+    // A Workshop item in the order (the game's own list, or added in UMM) switches like a mod.
     const lock = wi
-      ? control === "profile"
-        ? null
-        : "Steam and the game decide whether it loads"
+      ? null
       : waiting
         ? "Off until its install options are chosen"
         : e.enabled
@@ -209,8 +216,10 @@ export function modsTab(d) {
           { class: "mod-meta" },
           wi
             ? wi.gone
-              ? `Steam Workshop · ${wi.id} · no longer subscribed in Steam — remove it from the profile`
-              : `Steam Workshop · ${wi.id}${wi.folder ? (wi.size ? ` · ${fmtBytes(wi.size)}` : "") : S.workshop.list?.gameDownloads ? " · the game downloads it when it starts" : " · not downloaded by Steam yet"}`
+              ? `Steam Workshop · ${wi.id} · removed from the Workshop: remove it from the profile`
+              : wi.added
+                ? `Steam Workshop · ${wi.id} · subscribed to while you play`
+                : `Steam Workshop · ${wi.id}${wi.folder ? (wi.size ? ` · ${fmtBytes(wi.size)}` : "") : S.workshop.list?.gameDownloads ? " · the game downloads it when it starts" : " · not downloaded by Steam yet"}`
             : m
               ? `${m.thunderstore ? "Thunderstore · " : m.nexusUrl ? "Nexus Mods · " : m.gamebananaUrl ? "GameBanana · " : ""}${e.id} · ${m.files} file${m.files === 1 ? "" : "s"} · ${fmtBytes(m.size)}`
               : "No longer installed — remove it from the profile or import it again",
@@ -261,13 +270,13 @@ export function modsTab(d) {
         h("button", { class: "icon-btn", title: "Move up", "aria-label": "Move up", disabled: playing || i === 0, onclick: () => move(i, i - 1) }, icon("up")),
         h(
           "button",
-          { class: "icon-btn", title: "Move down", "aria-label": "Move down", disabled: playing || i === entries.length - 1, onclick: () => move(i, i + 1) },
+          { class: "icon-btn", title: "Move down", "aria-label": "Move down", disabled: playing || i === visible.length - 1, onclick: () => move(i, i + 1) },
           icon("down"),
         ),
         h(
           "button",
           { class: "icon-btn", title: "Remove from this profile", "aria-label": "Remove from profile", disabled: playing, onclick: async () => {
-            entries.splice(i, 1);
+            entries.splice(entries.indexOf(e), 1);
             renderMain();
             await saveProfile();
           } },
@@ -275,11 +284,11 @@ export function modsTab(d) {
         ),
       ),
     );
-    found.push({ row, text, entry: e, switchable: !lock && !playing });
+    found.push({ row, text, on: e.enabled, set: (v) => (e.enabled = v), switchable: !lock && !playing });
     return row;
   });
 
-  const filterBar = entries.length > 5 && (() => {
+  const filterBar = visible.length + wsSubs.length > 5 && (() => {
     const count = h("span", { class: "muted small" });
     const apply = () => {
       let n = 0;
@@ -293,8 +302,8 @@ export function modsTab(d) {
     const setAll = async (enabled) => {
       let changed = false;
       for (const f of found) {
-        if (f.switchable && shows(f.text) && f.entry.enabled !== enabled) {
-          f.entry.enabled = enabled;
+        if (f.switchable && shows(f.text) && f.on !== enabled) {
+          f.set(enabled);
           changed = true;
         }
       }
@@ -325,24 +334,41 @@ export function modsTab(d) {
     );
   })();
 
-  // Workshop items UMM does not control, after the profile's mods: always as Steam has them,
-  // so locked, with no place in the order.
-  const lockedWhy = "Subscribed in Steam: the game loads it through Steam, whatever the profile. Unsubscribe in Steam to remove it.";
-  const lockedRows = wsLocked.map((i) => {
+  // The user's subscriptions, for a game that loads every one: after the profile's mods, with
+  // no place in the order. On unless the profile turns one off, which unsubscribes from it for
+  // the session; one Steam no longer shows stays on, as it could not be subscribed to again.
+  const subRows = wsSubs.map((i) => {
     const text = `${wsName(i)} workshop:${i.id} steam workshop`.toLowerCase();
+    const entry = entries.find((e) => e.id === `workshop:${i.id}`);
+    const on = i.gone || !entry || entry.enabled;
+    const set = (v) => {
+      if (entry) entry.enabled = v;
+      else entries.push({ id: `workshop:${i.id}`, enabled: v });
+    };
+    const why = i.gone
+      ? "Steam no longer shows it: it stays subscribed and on, as it could not be subscribed to again."
+      : "Subscribed on Steam. Turned off, UMM unsubscribes from it while you play and subscribes again afterwards.";
     const row = h(
       "li",
-      { class: "mod-row locked", title: lockedWhy, hidden: !shows(text) },
+      { class: `mod-row locked ${on ? "" : "disabled"}`, title: why, hidden: !shows(text) },
       h("span", { class: "grip off" }),
       h("span", { class: "order" }, ""),
-      control === "steam"
-        ? h(
-            "label",
-            { class: "toggle" },
-            h("input", { type: "checkbox", checked: true, disabled: true, "aria-label": `${wsName(i)} is loaded through Steam` }),
-            h("span", { class: "track" }),
-          )
-        : h("span", { class: "toggle" }),
+      h(
+        "label",
+        { class: "toggle", title: i.gone ? why : on ? "Enabled" : "Disabled" },
+        h("input", {
+          type: "checkbox",
+          checked: on,
+          disabled: playing || i.gone,
+          "aria-label": `Enable ${wsName(i)}`,
+          onchange: async (ev) => {
+            set(ev.target.checked);
+            renderMain();
+            await saveProfile();
+          },
+        }),
+        h("span", { class: "track" }),
+      ),
       workshopIcon(i, wsName(i)),
       h(
         "div",
@@ -352,7 +378,7 @@ export function modsTab(d) {
           "div",
           { class: "mod-meta" },
           `Steam Workshop · ${i.id}${i.folder ? (i.size ? ` · ${fmtBytes(i.size)}` : "") : " · not downloaded by Steam yet"}`,
-          h("span", { class: "chip" }, "Loaded through Steam"),
+          h("span", { class: i.gone ? "chip warn" : "chip" }, i.gone ? "Removed from the Workshop" : "Subscribed on Steam"),
         ),
       ),
       h(
@@ -361,7 +387,7 @@ export function modsTab(d) {
         h("button", { class: "icon-btn", title: "Open its Workshop page", "aria-label": "Open its Workshop page", onclick: () => attempt(() => api.openWorkshopWindow(S.gameId, i.id)) }, "↗"),
       ),
     );
-    found.push({ row, text, entry: null, switchable: false });
+    found.push({ row, text, on, set, switchable: !i.gone && !playing });
     return row;
   });
 
@@ -387,8 +413,8 @@ export function modsTab(d) {
     ),
     weiduPanel(entries, byId, playing),
     filterBar,
-    entries.length || lockedRows.length
-      ? h("ol", { class: "mod-list" }, rows, lockedRows)
+    visible.length || subRows.length
+      ? h("ol", { class: "mod-list" }, rows, subRows)
       : h(
           "div",
           { class: "empty drop-hint" },
@@ -399,7 +425,7 @@ export function modsTab(d) {
       h(
         "div",
         { class: "store-section" },
-        h("h3", {}, "Subscribed in Steam, not in this profile"),
+        h("h3", {}, "Subscribed on Steam, not in this profile"),
         h("p", { class: "muted small" }, "The game keeps these as they are in its own mod list. Add one to turn it on or off with this profile."),
         h(
           "ul",

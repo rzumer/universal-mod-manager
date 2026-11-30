@@ -73,6 +73,7 @@ fn setup(exe: &str) -> Fx {
         session: Arc::new(session),
         active: Arc::new(Mutex::new(None)),
         stop: Arc::new(AtomicBool::new(false)),
+        skip_downloads: Arc::new(AtomicBool::new(false)),
         pending_link: Arc::new(Mutex::new(None)),
         nexus_download: Arc::new(Mutex::new(None)),
         update: Arc::new(Mutex::new(None)),

@@ -38,6 +38,8 @@ macro_rules! umm_handlers {
             commands::set_install_path,
             commands::launch,
             commands::stop_waiting,
+            commands::skip_downloads,
+            commands::restore_subscriptions,
             commands::revert,
             commands::recover_all,
             commands::doctor,
@@ -149,6 +151,8 @@ pub struct AppState {
     pub active: Arc<Mutex<Option<String>>>,
     /// Set by "stop waiting"; read by the launch thread.
     pub stop: Arc<AtomicBool>,
+    /// Set by "launch anyway" while a launch waits for Steam's Workshop downloads.
+    pub skip_downloads: Arc<AtomicBool>,
     /// A `ror2mm://` or `nxm://` link UMM was started with, until the window asks for it.
     pub pending_link: Arc<Mutex<Option<String>>>,
     /// A Nexus Mods download the user is making on the website.
@@ -205,6 +209,7 @@ fn main() {
         session: Arc::new(session),
         active: Arc::new(Mutex::new(None)),
         stop: Arc::new(AtomicBool::new(false)),
+        skip_downloads: Arc::new(AtomicBool::new(false)),
         pending_link: Arc::new(Mutex::new(link_in(std::env::args()))),
         nexus_download: Arc::new(Mutex::new(None)),
         update: Arc::new(Mutex::new(None)),

@@ -39,9 +39,13 @@ export function sessionView() {
           "div",
           {},
           h("h2", {}, phaseLabel(s.phase)),
-          h("p", {}, "UMM restores the game folder as soon as the game and every process it started have exited."),
+          s.phase === "downloading"
+            ? h("p", {}, `Steam is downloading the Workshop items this profile needs: ${s.downloads?.done ?? 0} of ${s.downloads?.total ?? "?"} in. The game starts once they are, or if Steam stops downloading.`)
+            : h("p", {}, "UMM restores the game folder as soon as the game and every process it started have exited."),
         ),
-        h("button", { class: "ghost", onclick: stopWaiting }, "Stop waiting"),
+        s.phase === "downloading"
+          ? h("button", { class: "ghost", onclick: () => attempt(api.skipDownloads) }, "Launch anyway")
+          : h("button", { class: "ghost", onclick: stopWaiting }, "Stop waiting"),
       ),
     !active && S.lastReport[S.gameId] && h("div", { class: "done-card" }, h("h2", {}, "Last session"), reportView(S.lastReport[S.gameId])),
   ];
@@ -79,6 +83,15 @@ async function copyDiagnostics() {
   }
 }
 
+/// Undoes the Workshop subscription changes a session left for this game, then checks again.
+async function restoreSubscriptions() {
+  const game = S.gameId;
+  const [r] = (await attempt(() => api.restoreSubscriptions(game))) || [];
+  if (r?.restored) toast("Workshop subscriptions restored", "ok");
+  else if (r?.message) toast(r.message, "error");
+  if (S.gameId === game) loadHealth();
+}
+
 // The button that fixes a finding, when one does.
 function fixButton(fix) {
   const playing = S.session.phase !== "idle" && S.session.game === S.gameId;
@@ -91,9 +104,20 @@ function fixButton(fix) {
       return h("button", { class: "small ghost", onclick: () => attempt(() => api.openFolder(fix.path)) }, "Open folder");
     case "importLoader":
       return h("button", { class: "small", onclick: () => importLoader(fix.id) }, "Import...");
+    case "restoreSubscriptions":
+      return h("button", { class: "small", onclick: restoreSubscriptions, disabled: playing }, "Restore now");
     default:
       return null;
   }
+}
+
+/// A finding as shown: subscriptions left changed are this session's while it runs (before the
+/// game starts too, waiting for downloads), restored when it ends.
+function shown(f) {
+  const playing = S.session.phase !== "idle" && S.session.game === S.gameId;
+  const left = "Workshop subscriptions from a session not restored: ";
+  if (!playing || f.fix?.kind !== "restoreSubscriptions" || !f.message.startsWith(left)) return f;
+  return { level: "info", message: `Workshop subscriptions changed for this session (${f.message.slice(left.length)}): restored when the game exits`, fix: null };
 }
 
 export function healthTab() {
@@ -103,7 +127,7 @@ export function healthTab() {
       : h(
           "ul",
           { class: "findings" },
-          S.health.map((f) => h("li", { class: f.level }, h("span", { class: "badge" }, f.level), h("span", { class: "finding-text" }, f.message), fixButton(f.fix))),
+          S.health.map(shown).map((f) => h("li", { class: f.level }, h("span", { class: "badge" }, f.level), h("span", { class: "finding-text" }, f.message), fixButton(f.fix))),
         );
   const busy = S.health === "loading";
   return h(

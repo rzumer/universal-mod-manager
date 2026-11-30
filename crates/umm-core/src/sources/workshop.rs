@@ -42,6 +42,11 @@ pub struct WorkshopItem {
     pub latest_unix: u64,
     /// Its details from Steam, when known.
     pub details: Option<WorkshopDetails>,
+    /// Named by one of the game's profiles without being subscribed to: added in UMM, and
+    /// subscribed to only while a session needs it.
+    pub added: bool,
+    /// Steam no longer shows it (removed from the Workshop, or made private), as UMM last heard.
+    pub gone: bool,
 }
 
 impl WorkshopItem {
@@ -68,6 +73,9 @@ pub struct WorkshopList {
     /// The game downloads its items itself when it starts, into its own folder, not Steam
     /// (Steam's older Workshop: Crusader Kings II).
     pub game_downloads: bool,
+    /// Items the user unsubscribed from were added to the profiles that had them on (see
+    /// [`Session::keep_unsubscribed`]): profiles shown should be read again.
+    pub profiles_changed: bool,
 }
 
 /// Details kept between runs, by item id.
@@ -111,6 +119,35 @@ impl Session {
         Ok((app_id, content_dir, record))
     }
 
+    /// What Steam shows of downloading the game's Workshop items, from disk: whether its record
+    /// has a download queued, and the files it is downloading into (its `downloads` and `temp`
+    /// folders for the game).
+    pub(crate) fn workshop_activity(&self, def: &GameDef) -> DownloadActivity {
+        let Ok(app_id) = workshop_app(def, false) else {
+            return DownloadActivity::default();
+        };
+        let root = self.install_path(def).ok().flatten().map(|(r, _)| r);
+        let Some(steamapps) = steamapps_of(app_id, root.as_deref()) else {
+            return DownloadActivity::default();
+        };
+        let queued =
+            fs::read_to_string(record_file(&steamapps, app_id)).is_ok_and(|t| needs_download(&t));
+        let mut activity = DownloadActivity {
+            queued,
+            ..Default::default()
+        };
+        for stage in ["downloads", "temp"] {
+            staged(
+                &steamapps
+                    .join("workshop")
+                    .join(stage)
+                    .join(app_id.to_string()),
+                &mut activity,
+            );
+        }
+        activity
+    }
+
     /// The folder of each downloaded Workshop item of the game, by item id: from disk only,
     /// for deploys. Empty for a game not on Steam.
     pub(crate) fn workshop_folders(&self, def: &GameDef) -> BTreeMap<String, PathBuf> {
@@ -140,7 +177,7 @@ impl Session {
             .collect())
     }
 
-    /// The Workshop page in Steam's community site: an item's, or the game's Workshop.
+    /// The Workshop page on Steam's community site: an item's, or the game's Workshop.
     pub fn workshop_web_page(&self, id: &str, item: Option<&str>, base: bool) -> Result<String> {
         let def = self.def(id)?.def;
         let app_id = workshop_app(&def, base)?;
@@ -188,8 +225,22 @@ impl Session {
     pub fn workshop_items(&self, id: &str, refresh: bool, base: bool) -> Result<WorkshopList> {
         let compiled = self.def(id)?;
         let def = &compiled.def;
-        let (app_id, content_dir, record) = self.workshop_record(def, base)?;
+        // Subscriptions the user dropped stay on in the profiles that had them on. Not worth
+        // failing the list over.
+        let profiles_changed = !base && self.keep_unsubscribed(id).unwrap_or(false);
+        let (app_id, content_dir, mut record) = self.workshop_record(def, base)?;
         let legacy = self.legacy_mod_folder(&compiled).filter(|_| !base);
+        // The items the game's profiles name, Steam's or not: those added in UMM are listed too.
+        let named = if base {
+            std::collections::BTreeSet::new()
+        } else {
+            self.profile_workshop_items(id)
+        };
+        for item in &named {
+            if !record.iter().any(|(i, _)| i == item) {
+                record.push((item.clone(), Recorded::default()));
+            }
+        }
 
         // Details: the cached copy, completed from Steam when needed.
         let cache_file = self.workshop_cache(app_id);
@@ -238,6 +289,8 @@ impl Session {
                     .or_else(|| legacy.clone().filter(|_| descriptors.contains_key(&item)));
                 WorkshopItem {
                     details: cache.items.get(&item).cloned(),
+                    added: !r.subscribed && named.contains(&item),
+                    gone: cache.gone.contains(&item),
                     id: item,
                     subscribed: r.subscribed,
                     folder,
@@ -263,6 +316,7 @@ impl Session {
             content_dir: content_dir.filter(|c| c.is_dir()),
             stale,
             game_downloads: legacy.is_some(),
+            profiles_changed,
         })
     }
 
@@ -285,6 +339,77 @@ impl Session {
             &mods,
             &read_cache(&self.workshop_cache(app_id)).items,
         )
+    }
+
+    /// The Workshop items any of the game's profiles names, on or off.
+    pub(crate) fn profile_workshop_items(&self, id: &str) -> std::collections::BTreeSet<String> {
+        let game = self.data.game(id);
+        umm_store::list_profiles(&game)
+            .into_iter()
+            .filter_map(|p| umm_store::load_profile(&game, &p).ok())
+            .flat_map(|p| p.mods)
+            .filter_map(|e| e.workshop_item().map(str::to_string))
+            .collect()
+    }
+
+    /// The titles of the app's Workshop items, as UMM last heard them from Steam: from disk only.
+    pub(crate) fn workshop_titles(&self, app_id: u32) -> BTreeMap<String, String> {
+        read_cache(&self.workshop_cache(app_id))
+            .items
+            .into_iter()
+            .filter(|(_, d)| !d.title.is_empty())
+            .map(|(id, d)| (id, d.title))
+            .collect()
+    }
+
+    /// The items of the app's Workshop that Steam no longer shows (removed, or made private), as
+    /// UMM last heard: never unsubscribed from for a session, since they could not be
+    /// subscribed to again.
+    pub(crate) fn workshop_gone(&self, app_id: u32) -> std::collections::BTreeSet<String> {
+        read_cache(&self.workshop_cache(app_id)).gone
+    }
+}
+
+/// See [`Session::workshop_activity`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct DownloadActivity {
+    /// Steam's record says items are to be downloaded.
+    pub queued: bool,
+    /// The files being downloaded: their size, and the last time one changed.
+    pub bytes: u64,
+    pub newest: Option<std::time::SystemTime>,
+}
+
+impl DownloadActivity {
+    /// Steam is at work on the game's items.
+    pub fn working(&self) -> bool {
+        self.queued || self.bytes > 0
+    }
+}
+
+/// Whether `appworkshop_<app>.acf` has `"NeedsDownload" "1"` at its top level.
+fn needs_download(text: &str) -> bool {
+    text.lines().any(|l| {
+        let q: Vec<&str> = l.split('"').skip(1).step_by(2).collect();
+        matches!(q[..], [k, v] if k.eq_ignore_ascii_case("NeedsDownload") && v.trim() == "1")
+    })
+}
+
+/// Adds the files under `dir` to `a`.
+fn staged(dir: &Path, a: &mut DownloadActivity) {
+    let Ok(rd) = fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let Ok(m) = e.metadata() else { continue };
+        if m.is_dir() {
+            staged(&e.path(), a);
+        } else {
+            a.bytes += m.len();
+        }
+        if let Ok(t) = m.modified() {
+            a.newest = a.newest.max(Some(t));
+        }
     }
 }
 

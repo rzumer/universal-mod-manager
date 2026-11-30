@@ -138,6 +138,44 @@ fn workshop_items_come_from_steams_record_with_their_details() {
     assert!(s.workshop_items("other", false, false).is_err());
 }
 
+#[test]
+fn items_a_profile_names_are_listed_unsubscribed_and_removed_ones_are_marked() {
+    let tmp = tempfile::tempdir().unwrap();
+    let steamapps = tmp.path().join("lib/steamapps");
+    let root = steamapps.join("common/Game");
+    write(&root.join("Game.exe"), "exe");
+    write(&steamapps.join("workshop/appworkshop_4242.acf"), RECORD);
+    let details = r#"{"response":{"result":1,"resultcount":4,"publishedfiledetails":[
+      {"publishedfileid":"111","result":1,"title":"Zebra Mod","description":"","file_size":1,"time_updated":1,"tags":[]},
+      {"publishedfileid":"222","result":1,"title":"Apple Mod","description":"","file_size":1,"time_updated":1,"tags":[]},
+      {"publishedfileid":"333","result":9},
+      {"publishedfileid":"555","result":1,"title":"Added Mod","description":"","file_size":1,"time_updated":1,"tags":[]}]}}"#;
+    let http = Arc::new(FakeHttp::default().with_post(DETAILS_URL, "itemcount=4", details));
+    let s = Session::open_with(Some(tmp.path().join("data")), http).unwrap();
+    write(
+        &s.data().game("g").def_path(),
+        "schema = 1\nname = \"G\"\n[detect]\nsteam_app_id = 4242\nmarker = \"Game.exe\"\n\
+         [[install]]\nmatch = \"**\"\ntarget = \"\"\n",
+    );
+    s.set_install_path("g", &root).unwrap();
+    // 555 is in a profile, added in UMM: not subscribed to.
+    let mut p = umm_core::Profile::new("Other");
+    p.mods = vec![umm_core::ProfileEntry::new("workshop:555", true)];
+    s.save_profile("g", &p).unwrap();
+
+    let w = s.workshop_items("g", false, false).unwrap();
+    let get = |id: &str| w.items.iter().find(|i| i.id == id).unwrap();
+    let added = get("555");
+    assert!(added.added && !added.subscribed && !added.gone);
+    assert_eq!(
+        added.details.as_ref().map(|d| d.title.as_str()),
+        Some("Added Mod")
+    );
+    assert!(!get("111").added && !get("111").gone);
+    // Removed from the Workshop.
+    assert!(get("333").gone);
+}
+
 /// A Steam library with the game, and Workshop items 1, 2 and 3 downloaded and subscribed,
 /// each with `files` in its folder.
 fn library(
@@ -330,13 +368,20 @@ fn a_profile_turns_crusader_kings_ii_workshop_items_on_and_off() {
     );
 }
 
-/// Health: a profile's Workshop items are Steam's, not installed in UMM; only one Steam does
-/// not record as subscribed to is worth a word.
+/// Health: a profile's Workshop items are Steam's, not installed in UMM. One not subscribed to
+/// is subscribed to while the profile is played; only one Steam no longer shows is worth a
+/// word, by its title when UMM has it.
 #[test]
 fn health_checks_a_profiles_workshop_items_against_steam() {
     let tmp = tempfile::tempdir().unwrap();
     let root = library(tmp.path(), 1158310, &|_| Vec::new());
-    let s = Session::open(Some(tmp.path().join("data"))).unwrap();
+    // Steam's details: 9 by its title (from before it went), 8 gone, 7 there.
+    let details = r#"{"response":{"result":1,"resultcount":3,"publishedfiledetails":[
+      {"publishedfileid":"7","result":1,"title":"Still Here","description":"","file_size":1,"time_updated":1,"tags":[]},
+      {"publishedfileid":"8","result":9},
+      {"publishedfileid":"9","result":9}]}}"#;
+    let http = Arc::new(FakeHttp::default().with_post(DETAILS_URL, "itemcount=", details));
+    let s = Session::open_with(Some(tmp.path().join("data")), http).unwrap();
     write(
         &s.data().game("ck3").def_path(),
         "schema = 1\nname = \"CK3\"\n[detect]\nsteam_app_id = 1158310\nmarker = \"Game.exe\"\n",
@@ -348,9 +393,18 @@ fn health_checks_a_profiles_workshop_items_against_steam() {
         &[
             ("workshop:1", true),
             ("workshop:2", false),
+            ("workshop:7", true),
+            ("workshop:8", true),
             ("workshop:9", true),
         ],
     );
+    // What UMM heard from Steam, and a title it had kept from before.
+    s.workshop_items("ck3", true, false).unwrap();
+    let cache = tmp.path().join("data/steam/workshop/1158310.json");
+    let mut c: serde_json::Value = serde_json::from_slice(&fs::read(&cache).unwrap()).unwrap();
+    c["items"]["9"] = c["items"]["7"].clone();
+    c["items"]["9"]["title"] = "Old Map".into();
+    fs::write(&cache, serde_json::to_vec(&c).unwrap()).unwrap();
     let warnings: Vec<String> = s
         .doctor("ck3", umm_core::Verify::Sizes)
         .unwrap()
@@ -358,9 +412,15 @@ fn health_checks_a_profiles_workshop_items_against_steam() {
         .filter(|f| f.level == umm_core::Level::Warn)
         .map(|f| f.message)
         .collect();
+    let gone = |what: &str| {
+        format!(
+            "Profile `Default`: {what} is no longer on the Workshop, so it cannot be subscribed \
+             to while you play: remove it from the profile"
+        )
+    };
     assert_eq!(
         warnings,
-        ["Profile `Default`: Workshop item 9 not subscribed in Steam"]
+        [gone("Workshop item 8"), gone("`Old Map` (Workshop item 9)")]
     );
 }
 

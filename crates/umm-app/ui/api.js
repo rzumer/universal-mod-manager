@@ -61,6 +61,9 @@ export const api = {
   setInstallPath: (game, path) => backend.invoke("set_install_path", { game, path }),
   launch: (game, profile) => backend.invoke("launch", { game, profile }),
   stopWaiting: () => backend.invoke("stop_waiting"),
+  skipDownloads: () => backend.invoke("skip_downloads"),
+  // Workshop subscriptions a session left changed: the game's, or with none every game's.
+  restoreSubscriptions: (game) => backend.invoke("restore_subscriptions", { game: game || null }),
   revert: (game, discardIfMissing = false) =>
     backend.invoke("revert", { game, discardIfMissing }),
   doctor: (game, verify = false) => backend.invoke("doctor", { game, verify }),

@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { workshopShown } from "../data.js";
+import { saveProfile, workshopShown } from "../data.js";
 import { $, fmtBytes, h, plural, action } from "../dom.js";
 import { header } from "../panel.js";
 import { S, attempt, toast } from "../state.js";
@@ -27,6 +27,9 @@ export async function loadWorkshop(refresh, quiet = false) {
   renderMain();
   const list = await attempt(() => api.workshopItems(game, refresh, base));
   if (S.gameId !== game || S.workshop.base !== base) return;
+  // Subscriptions the user dropped were added to the profiles that had them on: the profile
+  // shown is read again, so saving it does not drop them.
+  if (list?.profilesChanged) S.profile = (await attempt(() => api.getProfile(game, S.profileName))) || S.profile;
   S.workshop.list = workshopMerge(game, list || { error: true, items: [] });
   renderMain();
 }
@@ -209,6 +212,21 @@ export async function workshopSubscribe(g, item, on) {
   renderMain();
 }
 
+/// Adds a Workshop item to the profile shown (`on`), or removes it: not subscribed to, it is
+/// subscribed to only while the profile is played. Read again from Steam's record after, so the
+/// item shows in the Mods tab with its title and picture.
+async function setInProfile(item, on) {
+  const entries = S.profile?.mods;
+  if (!entries) return;
+  const id = `workshop:${item.id}`;
+  const at = entries.findIndex((e) => e.id === id);
+  if (on && at < 0) entries.push({ id, enabled: true });
+  if (!on && at >= 0) entries.splice(at, 1);
+  await saveProfile();
+  toast(on ? `Added ${item.title || `item ${item.id}`} to ${S.profileName}: subscribed to while you play` : `Removed ${item.title || `item ${item.id}`} from ${S.profileName}`, "ok");
+  await loadWorkshop(false, true);
+}
+
 /// The Steam Workshop tab: the game's Workshop to browse and subscribe from, and the items
 /// subscribed to on this machine.
 export function workshopTab(d) {
@@ -221,6 +239,7 @@ export function workshopTab(d) {
   if (!mine && W.foundKey !== workshopBrowseKey(g.id, q) && W.found !== "loading" && workshopShown(g)) setTimeout(() => loadWorkshopBrowse(false));
   checkSteamSignIn();
   const pend = W.pending[g.id] || {};
+  const playingHere = S.session.phase !== "idle" && S.session.game === g.id;
   const open = (item) => attempt(() => api.openWorkshopWindow(g.id, item, W.base));
   // Subscribed: the items Steam has on this machine, filtered here; otherwise the Workshop.
   const search = () => (W.subscribedOnly ? renderMain() : loadWorkshopBrowse(false));
@@ -233,24 +252,41 @@ export function workshopTab(d) {
   const p = W.found;
   const banners = [];
   if (mine && list?.stale) banners.push(storeBanner("Steam could not be reached: some titles and pictures may be missing or out of date.", null, true));
+  // Items of the game's own Workshop can be added to the profile instead of subscribed to:
+  // subscribed to only while it is played.
+  const inProfile = (i) => (S.profile?.mods || []).some((e) => e.id === `workshop:${i.id}`);
+  const canAdd = !W.base && !!S.profile;
   const subscribeButton = (i, subscribed) => {
     const busy = W.busy?.[i.id];
     const it = { ...i, title: i.title || `Item ${i.id}` };
-    return busy
+    const addable = canAdd && !subscribed;
+    const profileButton =
+      addable &&
+      (inProfile(i)
+        ? h("button", { class: "ghost small", disabled: playingHere, onclick: () => setInProfile(it, false) }, "Remove from profile")
+        : h("button", { class: "primary small", disabled: playingHere, title: "Subscribed to only while playing with this profile", onclick: () => setInProfile(it, true) }, "Add to profile"));
+    const steamButton = busy
       ? h("button", { class: "small", disabled: true }, h("span", { class: "spinner" }), busy)
       : subscribed
         ? h("button", { class: "ghost small", onclick: () => workshopSubscribe(g, it, false) }, "Unsubscribe")
-        : h("button", { class: "primary small", onclick: () => workshopSubscribe(g, it, true) }, "Subscribe");
+        : h("button", { class: addable ? "ghost small" : "primary small", title: "Subscribed on Steam", onclick: () => workshopSubscribe(g, it, true) }, "Subscribe");
+    return profileButton ? h("div", { class: "row" }, profileButton, steamButton) : steamButton;
   };
+  // Subscribed: as just changed here, else as Steam's record says now (it lists every item
+  // subscribed to), else as when the page was fetched.
+  const recorded = list && list !== "loading" && Array.isArray(list.items) ? new Set(list.items.filter((i) => i.subscribed).map((i) => i.id)) : null;
   const found = (i) => {
-    const subscribed = pend[i.id] !== undefined ? !!pend[i.id] : i.subscribed;
+    const subscribed = pend[i.id] !== undefined ? !!pend[i.id] : recorded ? recorded.has(i.id) : i.subscribed;
     return storeRow({
       image: i.previewUrl,
       name: i.title || `Item ${i.id}`,
       site: "Steam",
       onOpen: () => open(i.id),
       by: i.author,
-      chips: subscribed && h("span", { class: "chip ok" }, "Subscribed"),
+      chips: [
+        subscribed && h("span", { class: "chip ok" }, "Subscribed"),
+        !subscribed && canAdd && inProfile(i) && h("span", { class: "chip ok", title: "Subscribed to only while playing with this profile" }, "In profile"),
+      ],
       text: bbcode(i.description, { inline: true, max: 200 }),
       meta: [`${fmtCount(i.subscriptions)} subscribers`, i.fileSize ? fmtBytes(i.fileSize) : null, i.timeUpdated ? `updated ${new Date(i.timeUpdated * 1000).toLocaleDateString()}` : null, i.tags.slice(0, 4).join(", ")],
       action: subscribeButton(i, subscribed),
@@ -263,7 +299,7 @@ export function workshopTab(d) {
       site: "Steam",
       onOpen: () => open(i.id),
       chips: [
-        !i.subscribed && h("span", { class: "chip" }, "Not subscribed"),
+        !i.subscribed && (i.added ? h("span", { class: "chip ok", title: "Added in UMM: subscribed to only while playing with a profile that has it" }, "Added in UMM") : h("span", { class: "chip" }, "Not subscribed")),
         // The game downloads its own (Steam's older Workshop): nothing to warn of here.
         i.subscribed && list.gameDownloads && h("span", { class: "chip ok" }, "Subscribed"),
         i.subscribed && !i.folder && !list.gameDownloads && h("span", { class: "chip warn", title: "Steam has not downloaded it yet; it does while it runs" }, "Not downloaded"),
@@ -272,7 +308,7 @@ export function workshopTab(d) {
       ],
       text: bbcode(i.description, { inline: true, max: 200 }),
       meta: [i.subscriptions ? `${fmtCount(i.subscriptions)} subscribers` : null, i.size ? fmtBytes(i.size) : null, i.updatedUnix ? `updated ${new Date(i.updatedUnix * 1000).toLocaleDateString()}` : null, i.tags.slice(0, 4).join(", ")],
-      dim: !i.subscribed,
+      dim: !i.subscribed && !i.added,
       action: h(
         "div",
         { class: "row" },

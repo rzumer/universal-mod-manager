@@ -15,6 +15,7 @@ mod settings;
 mod setup;
 mod sources;
 mod steam;
+pub mod subscriptions;
 pub mod update;
 
 // Used by path from outside: `umm_core::workshop::...`, `umm_core::vcdiff::...`.
@@ -180,6 +181,10 @@ pub struct Session {
     godotml_runner: Mutex<Option<godotml::SetupRunner>>,
     /// How long a launch waits for a game that exited soon after starting to start again.
     relaunch: umm_launch::Relaunch,
+    /// How Workshop subscription requests are spaced (see [`subscriptions`]).
+    pacing: subscriptions::Pacing,
+    /// How long a launch waits for Steam to download Workshop items it subscribed to.
+    download_wait: subscriptions::DownloadWait,
 }
 
 impl Session {
@@ -203,6 +208,8 @@ impl Session {
             delta_fits: Mutex::new(Default::default()),
             godotml_runner: Mutex::new(None),
             relaunch: umm_launch::Relaunch::default(),
+            pacing: subscriptions::Pacing::default(),
+            download_wait: subscriptions::DownloadWait::default(),
         })
     }
 
@@ -210,6 +217,18 @@ impl Session {
     /// shorten it: their stand-in game exits at once).
     pub fn with_relaunch(mut self, relaunch: umm_launch::Relaunch) -> Self {
         self.relaunch = relaunch;
+        self
+    }
+
+    /// With other spacing for Workshop subscription requests (tests send theirs at once).
+    pub fn with_pacing(mut self, pacing: subscriptions::Pacing) -> Self {
+        self.pacing = pacing;
+        self
+    }
+
+    /// With another wait for Steam's Workshop downloads (tests shorten it).
+    pub fn with_download_wait(mut self, wait: subscriptions::DownloadWait) -> Self {
+        self.download_wait = wait;
         self
     }
 
@@ -351,7 +370,7 @@ impl Session {
             let found = self.install_path(&def)?.filter(|(p, _)| p.is_dir());
             out.push(GameStatus {
                 deployed: game.journal_path().exists(),
-                // Its mods, and the Workshop items subscribed to in Steam.
+                // Its mods, and the Workshop items subscribed to on Steam.
                 mod_count: umm_store::list_mods(&game)?.len() + self.workshop_subscribed(&def),
                 install: found.as_ref().map(|(p, _)| p.clone()),
                 found_via: found.map(|(_, v)| v),
@@ -722,7 +741,7 @@ pub(crate) fn not_through_proton(name: &str) -> CoreError {
     CoreError::Invalid(format!(
         "{name} is not run through Proton: on this system UMM supports only Windows games \
          that Steam runs through Proton for now. To use it, pick a Proton version in the \
-         game's Compatibility settings in Steam, start it once, then try again."
+         game's Compatibility settings on Steam, start it once, then try again."
     ))
 }
 
