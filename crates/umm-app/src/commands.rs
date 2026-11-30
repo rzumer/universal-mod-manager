@@ -700,6 +700,13 @@ pub async fn game_icon(state: State<'_, AppState>, game: String) -> Res<Option<S
     blocking(&state, move |s| s.game_icon(&game)).await
 }
 
+/// A game's artwork from Steam's library, for behind its title, as a `data:` URL; `None` when
+/// it has none.
+#[tauri::command]
+pub async fn game_art(state: State<'_, AppState>, game: String) -> Res<Option<String>> {
+    blocking(&state, move |s| s.game_art(&game)).await
+}
+
 /// A mod's icon (its Thunderstore package's, or its Nexus Mods picture), as a `data:` URL;
 /// `None` when it has none.
 #[tauri::command]

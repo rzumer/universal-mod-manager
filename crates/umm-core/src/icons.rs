@@ -1,5 +1,6 @@
-//! Pictures for the interface: a game's icon (Steam's, else its exe's), and a mod's (the
-//! icon its Thunderstore package came with, or its Nexus Mods picture, fetched once).
+//! Pictures for the interface: a game's icon (Steam's, else its exe's) and artwork (Steam's),
+//! and a mod's icon (the one its Thunderstore package came with, or its Nexus Mods picture,
+//! fetched once).
 //!
 //! Each is returned as a `data:` URL, and kept in UMM's data folder once found.
 
@@ -26,6 +27,10 @@ const KINDS: &[(&str, &str)] = &[
 ];
 /// Icons larger than this are not shown.
 const MAX_ICON: u64 = 2 << 20;
+/// Where a game's artwork is kept once found, as `art-<Steam app>.<kind>`.
+const GAME_ART: &str = "art";
+/// Artwork larger than this is not shown (Steam's is well under 1 MB).
+const MAX_ART: u64 = 8 << 20;
 
 fn data_url(bytes: &[u8], mime: &str) -> String {
     format!("data:{mime};base64,{}", umm_sources::base64::encode(bytes))
@@ -33,10 +38,15 @@ fn data_url(bytes: &[u8], mime: &str) -> String {
 
 /// The first `<stem>.<kind>` file in `dir`, as a `data:` URL.
 fn read_icon(dir: &Path, stem: &str) -> Option<String> {
+    read_image(dir, stem, MAX_ICON)
+}
+
+/// The first `<stem>.<kind>` file in `dir` no larger than `max`, as a `data:` URL.
+fn read_image(dir: &Path, stem: &str, max: u64) -> Option<String> {
     KINDS.iter().find_map(|(ext, mime)| {
         let p = dir.join(format!("{stem}.{ext}"));
         let meta = fs::metadata(&p).ok()?;
-        if meta.len() > MAX_ICON {
+        if meta.len() > max {
             return None;
         }
         Some(data_url(&fs::read(&p).ok()?, mime))
@@ -74,6 +84,34 @@ fn steam_icon(roots: &[PathBuf], app: u32) -> Option<PathBuf> {
             }
         }
         let old = cache.join(format!("{app}_icon.jpg"));
+        if old.is_file() {
+            return Some(old);
+        }
+    }
+    None
+}
+
+/// Steam's wide artwork for an app, shown behind its title in Steam's library:
+/// `library_hero.jpg` in `appcache/librarycache/<app>/` (or in a folder inside it, in newer
+/// Steam), or `<app>_library_hero.jpg` beside them in older Steam.
+fn steam_hero(roots: &[PathBuf], app: u32) -> Option<PathBuf> {
+    const NAME: &str = "library_hero.jpg";
+    for root in roots {
+        let cache = root.join("appcache").join("librarycache");
+        let dir = cache.join(app.to_string());
+        if dir.join(NAME).is_file() {
+            return Some(dir.join(NAME));
+        }
+        if let Ok(rd) = fs::read_dir(&dir) {
+            if let Some(p) = rd
+                .flatten()
+                .map(|e| e.path().join(NAME))
+                .find(|p| p.is_file())
+            {
+                return Some(p);
+            }
+        }
+        let old = cache.join(format!("{app}_{NAME}"));
         if old.is_file() {
             return Some(old);
         }
@@ -250,6 +288,38 @@ impl Session {
         Ok(Some(data_url(&bytes, mime)))
     }
 
+    /// The game's artwork from Steam's library, shown behind its title, as a `data:` URL:
+    /// kept once found, by app (so a game set up as another app gets that one's), and so it
+    /// stays if Steam clears its cache. `None` for a game Steam does not know, or whose
+    /// artwork Steam has not downloaded.
+    pub fn game_art(&self, game_id: &str) -> Result<Option<String>> {
+        let dir = self.data.game(game_id).generated_dir();
+        let Some(app) = self.def(game_id)?.def.detect.steam_app_id else {
+            return Ok(None);
+        };
+        let stem = format!("{GAME_ART}-{app}");
+        if let Some(url) = read_image(&dir, &stem, MAX_ART) {
+            return Ok(Some(url));
+        }
+        let Some(bytes) = steam_hero(&umm_gamedef::detect::steam_roots(), app)
+            .and_then(|p| fs::read(p).ok())
+            .filter(|b| b.len() as u64 <= MAX_ART)
+        else {
+            return Ok(None);
+        };
+        let Some(kind) = sniff(&bytes) else {
+            return Ok(None);
+        };
+        if fs::create_dir_all(&dir).is_ok() {
+            let _ = umm_store::fsutil::write_atomic(&dir.join(format!("{stem}.{kind}")), &bytes);
+        }
+        let mime = KINDS
+            .iter()
+            .find(|(e, _)| *e == kind)
+            .map_or("image/jpeg", |k| k.1);
+        Ok(Some(data_url(&bytes, mime)))
+    }
+
     /// The mod's icon as a `data:` URL: the one its Thunderstore package came with (or the one
     /// Thunderstore lists, for a package installed before UMM kept them), or its picture on
     /// Nexus Mods or GameBanana, fetched the first time and kept. `None` for a mod without
@@ -334,6 +404,36 @@ mod tests {
         fs::write(&icon, "i").unwrap();
         assert_eq!(steam_icon(&[tmp.path().to_path_buf()], 77), Some(icon));
         assert_eq!(steam_icon(&[tmp.path().to_path_buf()], 78), None);
+    }
+
+    #[test]
+    fn steam_artwork_is_found_in_each_cache_layout() {
+        let tmp = tempfile::tempdir().unwrap();
+        let roots = [tmp.path().to_path_buf()];
+        let cache = tmp.path().join("appcache/librarycache");
+        // Beside the app's other pictures.
+        fs::create_dir_all(cache.join("10")).unwrap();
+        fs::write(cache.join("10/library_hero_blur.jpg"), "b").unwrap();
+        fs::write(cache.join("10/library_hero.jpg"), "h").unwrap();
+        assert_eq!(
+            steam_hero(&roots, 10),
+            Some(cache.join("10/library_hero.jpg"))
+        );
+        // In a folder inside the app's.
+        let deeper = cache.join("20/0b7e0e2b2a3f7c9d");
+        fs::create_dir_all(&deeper).unwrap();
+        fs::write(deeper.join("library_hero.jpg"), "h").unwrap();
+        assert_eq!(
+            steam_hero(&roots, 20),
+            Some(deeper.join("library_hero.jpg"))
+        );
+        // Older Steam: named by the app, in the cache itself.
+        fs::write(cache.join("30_library_hero.jpg"), "h").unwrap();
+        assert_eq!(
+            steam_hero(&roots, 30),
+            Some(cache.join("30_library_hero.jpg"))
+        );
+        assert_eq!(steam_hero(&roots, 40), None);
     }
 
     #[test]

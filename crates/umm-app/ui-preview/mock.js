@@ -619,6 +619,18 @@ More text.` : "",
   // A drawn icon for the example game and the mods from Thunderstore or Nexus Mods; none for
   // the rest, which show a letter.
   game_icon: async ({ game }) => (game === "example-unity-game" ? mockIcon("#2563eb", "#93c5fd") : null),
+  // A drawn landscape standing in for Steam's artwork, for the example game only.
+  game_art: async ({ game }) =>
+    game === "example-unity-game"
+      ? "data:image/svg+xml;base64," +
+        btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="620" viewBox="0 0 1920 620">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e3a8a"/><stop offset=".6" stop-color="#6d5bd0"/><stop offset="1" stop-color="#f59e72"/></linearGradient></defs>
+<rect width="1920" height="620" fill="url(#sky)"/>
+<path d="M0 330 L220 210 L380 290 L560 160 L760 280 L940 190 L1140 300 L1320 180 L1520 270 L1720 170 L1920 250 V620 H0Z" fill="#4c3d99"/>
+<path d="M0 400 L180 320 L400 380 L620 290 L860 370 L1080 310 L1300 380 L1540 300 L1760 370 L1920 330 V620 H0Z" fill="#2c2363"/>
+<path d="M0 470 Q480 410 960 460 T1920 450 V620 H0Z" fill="#17113a"/>
+</svg>`)
+      : null,
   mod_icon: async ({ id }) => {
     await sleep(150);
     return { bepinex: mockIcon("#7c3aed", "#ddd6fe"), "lantern-light": mockIcon("#d97706", "#fde68a"), "rock-textures": mockIcon("#57534e", "#d6d3d1") }[id] || null;

@@ -19,6 +19,10 @@
   --live: #2aa79c;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
   --radius: 10px;
+  /* A game's look: its accent's lightness, its glow's strength, its artwork's. */
+  --game-l: 45%;
+  --game-glow-a: 0.16;
+  --game-art-o: 0.5;
   color-scheme: light;
 }
 
@@ -44,6 +48,9 @@
     --danger-soft: #3d1b1d;
     --live: #3cc3b6;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --game-l: 68%;
+    --game-glow-a: 0.2;
+    --game-art-o: 0.55;
     color-scheme: dark;
   }
 }
@@ -67,6 +74,9 @@
   --danger-soft: #3d1b1d;
   --live: #3cc3b6;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --game-l: 68%;
+  --game-glow-a: 0.2;
+  --game-art-o: 0.55;
   color-scheme: dark;
 }
 
@@ -187,8 +197,28 @@ select, input[type="text"], input[type="search"], input[type="number"] {
 /* ---------- main ---------- */
 /* The scrollbar's room kept when there is nothing to scroll, so a shorter list (a filter on)
    does not shift what is aligned right. */
-#main { overflow-y: auto; scrollbar-gutter: stable; padding: 24px 32px 40px; }
-.game-header { margin-bottom: 18px; }
+#main { --pad-top: 24px; --pad-x: 32px; overflow-y: auto; scrollbar-gutter: stable; padding: var(--pad-top) var(--pad-x) 40px; }
+/* Across the panel's whole width, so the game's artwork (from Steam) reaches its edges, faded
+   into the page under the title, with a glow of the colour from the game's icon. */
+.game-header { position: relative; isolation: isolate; margin: calc(-1 * var(--pad-top)) calc(-1 * var(--pad-x)) 10px; padding: var(--pad-top) var(--pad-x) 8px; }
+.game-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--game-art, none) center 30% / cover no-repeat;
+  opacity: var(--game-art-o);
+  mask-image: linear-gradient(to bottom, #000 50%, transparent);
+}
+.game-header::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 60% 140% at 0% 0%, var(--game-glow, transparent), transparent 70%),
+    linear-gradient(90deg, var(--bg) 15%, color-mix(in srgb, var(--bg) 60%, transparent) 55%, color-mix(in srgb, var(--bg) 40%, transparent));
+}
 .title-row { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
 .install { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; color: var(--muted); }
 .install .path { color: var(--muted); font-size: 13px; max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
@@ -206,7 +236,7 @@ button.launch { justify-content: center; font-size: 16px; padding: 11px 18px; bo
 
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 18px; overflow-x: auto; scrollbar-width: thin; }
 .tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 9px 10px; white-space: nowrap; flex: none; color: var(--muted); font-weight: 550; }
-.tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+.tabs button.active { color: var(--text); border-bottom-color: var(--game-accent, var(--accent)); }
 .tabs button:hover:not(:disabled) { color: var(--text); }
 .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 .dot.live { background: var(--live); }
@@ -349,7 +379,7 @@ details.all-files summary { cursor: pointer; font-weight: 600; margin-bottom: 8p
   .tabs button { padding: 9px 7px; }
 }
 @media (max-width: 900px) {
-  #main { padding: 18px 18px 32px; }
+  #main { --pad-top: 18px; --pad-x: 18px; padding-bottom: 32px; }
   .stats { grid-template-columns: repeat(3, 1fr); }
 }
 
@@ -515,7 +545,7 @@ label.check.setting-check { margin: 0; }
 .settings-link:hover:not(:disabled), .settings-link.selected { color: var(--text); background: var(--surface); border-color: var(--border); }
 
 /* ---------- density: compact (Settings) ---------- */
-:root[data-density="compact"] #main { padding: 16px 24px 32px; }
+:root[data-density="compact"] #main { --pad-top: 16px; --pad-x: 24px; padding-bottom: 32px; }
 :root[data-density="compact"] .game-item { padding: 5px 10px; }
 :root[data-density="compact"] .game-icon { width: 22px; height: 22px; }
 :root[data-density="compact"] .mod-row,

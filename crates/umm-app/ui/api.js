@@ -47,6 +47,7 @@ export const api = {
   fomodApply: (game, id, choices, target) => backend.invoke("fomod_apply", { game, id, choices, target }),
   modImage: (game, id, path) => backend.invoke("mod_image", { game, id, path }),
   gameIcon: (game) => backend.invoke("game_icon", { game }),
+  gameArt: (game) => backend.invoke("game_art", { game }),
   tsVersions: (game, name, profile) => backend.invoke("ts_versions", { game, name, profile }),
   tsInstallVersion: (game, name, version, profile, choice) => backend.invoke("ts_install_version", { game, name, version, profile, choice }),
   tsFollowLatest: (game, name, profile, choice) => backend.invoke("ts_follow_latest", { game, name, profile, choice }),

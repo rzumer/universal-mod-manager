@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { launch } from "./session.js";
 import { $, h } from "./dom.js";
-import { forgetMissingIcons } from "./icons.js";
+import { forgetMissingIcons, forgetMissingLooks } from "./icons.js";
 import { renderSidebar } from "./sidebar.js";
 import { modal } from "./modals.js";
 import { tabs } from "./panel.js";
@@ -129,6 +129,7 @@ export async function refreshAll() {
   // last state meanwhile.
   S.patchersGen++;
   forgetMissingIcons();
+  forgetMissingLooks();
   await loadGames();
   await loadGame();
 }

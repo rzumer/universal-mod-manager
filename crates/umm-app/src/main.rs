@@ -54,6 +54,7 @@ macro_rules! umm_handlers {
             commands::add_manual_game,
             commands::ts_search,
             commands::game_icon,
+            commands::game_art,
             commands::ts_versions,
             commands::ts_install_version,
             commands::ts_follow_latest,
