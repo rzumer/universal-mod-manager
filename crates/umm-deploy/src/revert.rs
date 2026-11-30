@@ -103,6 +103,7 @@ fn revert_op(
     match op {
         Op::IniSet {
             path,
+            format,
             section,
             key,
             value,
@@ -115,13 +116,17 @@ fn revert_op(
                 return Ok(()); // the file is gone: nothing to put back
             }
             let text = crate::apply::read_text(path)?;
-            let now = crate::ini::get(&text, section, key);
+            let now = crate::setting::get(*format, &text, section, key);
             if now.as_deref() == Some(value.as_str()) {
-                let mut back = crate::ini::set(&text, section, key, orig.as_deref());
+                let Some(mut back) =
+                    crate::setting::set(*format, &text, section, key, orig.as_deref())
+                else {
+                    return Ok(()); // no longer the file it was: left as it is
+                };
                 if *section_added {
-                    back = crate::ini::remove_empty_section(&back, section);
+                    back = crate::setting::remove_empty_section(*format, &back, section);
                 }
-                if *created && !crate::ini::has_keys(&back) {
+                if *created && !crate::setting::has_keys(*format, &back) {
                     // UMM made the file and nothing else was put in it.
                     faults.tick()?;
                     remove_file_force(path).ctx(|| format!("removing {}", path.display()))?;

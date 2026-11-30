@@ -245,15 +245,17 @@ pub fn prepare(
         };
         let orig = text
             .as_deref()
-            .and_then(|t| crate::ini::get(t, &s.section, &s.key));
+            .and_then(|t| crate::setting::get(s.format, t, &s.section, &s.key));
+        // Already so (the user turned it on): nothing to set, nor to undo.
         if orig.as_deref() == Some(s.value.as_str()) {
             continue;
         }
         ops.push(Op::IniSet {
             section_added: !text
                 .as_deref()
-                .is_some_and(|t| crate::ini::has_section(t, &s.section)),
+                .is_some_and(|t| crate::setting::has_section(s.format, t, &s.section)),
             path: s.path.clone(),
+            format: s.format,
             section: s.section.clone(),
             key: s.key.clone(),
             value: s.value.clone(),
@@ -443,6 +445,7 @@ fn apply_op(j: &Journal, op: &Op, faults: &mut Faults) -> Result<(), DeployError
         }
         Op::IniSet {
             path,
+            format,
             section,
             key,
             value,
@@ -458,14 +461,13 @@ fn apply_op(j: &Journal, op: &Op, faults: &mut Faults) -> Result<(), DeployError
                 fs::create_dir_all(parent).ctx(|| format!("creating {}", parent.display()))?;
             }
             debug_assert!(orig.is_none());
-            write_text(
-                path,
-                &crate::ini::set("", section, key, Some(value)),
-                faults,
-            )
+            let text = crate::setting::set(*format, "", section, key, Some(value))
+                .ok_or_else(|| DeployError::Changed(op_label(path, section, key)))?;
+            write_text(path, &text, faults)
         }
         Op::IniSet {
             path,
+            format,
             section,
             key,
             value,
@@ -474,10 +476,11 @@ fn apply_op(j: &Journal, op: &Op, faults: &mut Faults) -> Result<(), DeployError
             ..
         } => {
             let text = read_text(path)?;
-            if crate::ini::get(&text, section, key) != *orig {
+            if crate::setting::get(*format, &text, section, key) != *orig {
                 return Err(DeployError::Changed(op_label(path, section, key)));
             }
-            let new = crate::ini::set(&text, section, key, Some(value));
+            let new = crate::setting::set(*format, &text, section, key, Some(value))
+                .ok_or_else(|| DeployError::Changed(op_label(path, section, key)))?;
             write_text(path, &new, faults)
         }
         Op::ListAdd {
@@ -516,8 +519,13 @@ fn apply_op(j: &Journal, op: &Op, faults: &mut Faults) -> Result<(), DeployError
     }
 }
 
+/// A setting, for messages: its file, its section (a JSON file's key has none) and its key.
 pub(crate) fn op_label(path: &Path, section: &str, key: &str) -> String {
-    format!("{} [{section}] {key}", path.display())
+    if section.is_empty() {
+        format!("{} {key}", path.display())
+    } else {
+        format!("{} [{section}] {key}", path.display())
+    }
 }
 
 pub(crate) fn read_text(path: &Path) -> Result<String, DeployError> {

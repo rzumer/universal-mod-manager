@@ -24,6 +24,7 @@ pub mod terraria;
 pub mod tmodloader;
 pub mod unreal;
 pub mod xcom2;
+pub mod yomi;
 
 use crate::workshop::{WorkshopControl, WorkshopDetails};
 use crate::{Result, Session};
@@ -138,6 +139,7 @@ games![
     redengine::Witcher3,
     reengine::ReEngine,
     fromsoft::FromSoft,
+    yomi::Yomi,
 ];
 
 /// Makes these the games `umm-gamedef` knows when it recognises and drafts games.

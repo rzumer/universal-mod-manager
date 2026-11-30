@@ -376,7 +376,7 @@ export function filesTab() {
         ["File", "Setting", "Now"],
         p.settings.map((s) => [
           h("code", {}, s.path),
-          h("code", {}, `[${s.section}] ${s.key}=${s.value}`),
+          h("code", {}, `${s.section ? `[${s.section}] ` : ""}${s.key}=${s.value}`),
           !s.exists
             ? h("span", { class: "muted" }, s.create ? "file created while deployed" : "the game has not written this file yet; left alone")
             : s.current === s.value

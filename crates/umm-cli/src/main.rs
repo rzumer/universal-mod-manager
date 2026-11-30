@@ -1209,10 +1209,15 @@ fn run(cli: Cli) -> Result<()> {
                     (Some(v), _) => format!("now {v}"),
                     (None, _) => "not set now".to_string(),
                 };
+                // A JSON file's key has no section.
+                let section = if i.section.is_empty() {
+                    String::new()
+                } else {
+                    format!("[{}] ", i.section)
+                };
                 println!(
-                    "ini {} [{}] {}={} while deployed ({now})",
+                    "setting {} {section}{}={} while deployed ({now})",
                     i.path.display(),
-                    i.section,
                     i.key,
                     i.value
                 );

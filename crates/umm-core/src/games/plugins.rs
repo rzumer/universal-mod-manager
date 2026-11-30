@@ -410,6 +410,7 @@ impl Session {
                 })?;
                 Ok(umm_deploy::PlannedIni {
                     path,
+                    format: s.format,
                     section: s.section.clone(),
                     key: s.key.clone(),
                     value: s.value.clone(),
@@ -431,7 +432,10 @@ impl Session {
                     .ok()
                     .map(|b| String::from_utf8_lossy(&b).into_owned());
                 IniPreview {
-                    current: text.as_deref().and_then(|t| ini_get(t, &s.section, &s.key)),
+                    current: text.as_deref().and_then(|t| match s.format {
+                        umm_gamedef::SettingFormat::Ini => ini_get(t, &s.section, &s.key),
+                        umm_gamedef::SettingFormat::Json => umm_deploy::json::get_value(t, &s.key),
+                    }),
                     exists: text.is_some(),
                     create: s.create,
                     path: s.path,

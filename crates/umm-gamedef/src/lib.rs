@@ -465,20 +465,44 @@ impl Plugins {
     }
 }
 
-/// One setting in an ini file outside the game folder.
+/// One setting in an ini file (or JSON file) outside the game folder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct IniSetting {
     /// The file: an absolute path with variables, as for [`Plugins::list`].
     pub file: String,
+    /// What the file is: an ini file, or a JSON file whose top-level object has the key.
+    #[serde(default, skip_serializing_if = "SettingFormat::is_ini")]
+    pub format: SettingFormat,
+    /// The ini section; none for a JSON file.
+    #[serde(default)]
     pub section: String,
     pub key: String,
+    /// The value: for a JSON file, as JSON (`true`, `"text"`).
     pub value: String,
     /// Create the file when it does not exist (a `Custom.ini` of overrides), and delete it
     /// again afterwards if nothing else was added to it. Otherwise a missing file is left for
     /// the game to write.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub create: bool,
+}
+
+/// The kind of file an [`IniSetting`] is in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SettingFormat {
+    /// `key=value` lines under `[section]` headers.
+    #[default]
+    Ini,
+    /// A JSON object, with the key at its top level (Your Only Move Is HUSTLE's
+    /// `modded.json`).
+    Json,
+}
+
+impl SettingFormat {
+    pub fn is_ini(&self) -> bool {
+        *self == SettingFormat::Ini
+    }
 }
 
 /// What a game's path variables stand for: the system's own, or, for a Windows game run
@@ -866,14 +890,34 @@ impl GameDef {
             if s.file.trim().is_empty() {
                 return Err(bad("file is empty"));
             }
-            if s.section.trim().is_empty() || s.section.contains([']', '\n', '\r']) {
-                return Err(bad("section must be a plain name"));
-            }
-            if s.key.trim().is_empty() || s.key.contains(['=', '\n', '\r']) {
-                return Err(bad("key must be a plain name"));
-            }
-            if s.value.contains(['\n', '\r']) {
-                return Err(bad("value must be on one line"));
+            match s.format {
+                SettingFormat::Ini => {
+                    if s.section.trim().is_empty() || s.section.contains([']', '\n', '\r']) {
+                        return Err(bad("section must be a plain name"));
+                    }
+                    if s.key.trim().is_empty() || s.key.contains(['=', '\n', '\r']) {
+                        return Err(bad("key must be a plain name"));
+                    }
+                    if s.value.contains(['\n', '\r']) {
+                        return Err(bad("value must be on one line"));
+                    }
+                }
+                SettingFormat::Json => {
+                    if !s.section.is_empty() {
+                        return Err(bad(
+                            "with format = \"json\", has no section: its key is at the file's top level",
+                        ));
+                    }
+                    if s.key.is_empty() {
+                        return Err(bad("key is empty"));
+                    }
+                    if serde_json::from_str::<serde_json::Value>(&s.value).is_err() {
+                        return Err(bad(&format!(
+                            "value `{}` must be JSON (`true`, `1`, `\"text\"`)",
+                            s.value
+                        )));
+                    }
+                }
             }
         }
         if let Some(loader) = &self.loader {

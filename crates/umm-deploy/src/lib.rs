@@ -17,6 +17,7 @@ mod lock;
 pub mod lsx;
 mod plan;
 mod revert;
+mod setting;
 
 pub use apply::{apply, prepare};
 pub use faults::Faults;

@@ -36,6 +36,7 @@ pub struct Plan {
 pub struct PlannedIni {
     /// Absolute.
     pub path: PathBuf,
+    pub format: umm_gamedef::SettingFormat,
     pub section: String,
     pub key: String,
     pub value: String,

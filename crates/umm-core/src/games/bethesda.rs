@@ -275,6 +275,7 @@ impl ListGame {
         let set = |file: String, section: &str, key: &str, value: &str, create: bool| {
             umm_gamedef::IniSetting {
                 file,
+                format: Default::default(),
                 section: section.into(),
                 key: key.into(),
                 value: value.into(),

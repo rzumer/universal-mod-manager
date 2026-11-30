@@ -793,6 +793,13 @@ fn every_game_drafts_into_a_definition_that_is_still_that_game() {
         ),
         ("kenshi", game("kenshi", &["kenshi_x64.exe"])),
         (
+            "yomi",
+            game(
+                "yomi",
+                &["YourOnlyMoveIsHUSTLE.exe", "YourOnlyMoveIsHUSTLE.pck"],
+            ),
+        ),
+        (
             "l4d",
             game("l4d", &["left4dead.exe", "left4dead/pak01_dir.vpk"]),
         ),

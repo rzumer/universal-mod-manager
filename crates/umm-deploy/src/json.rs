@@ -205,9 +205,100 @@ pub fn set(text: &str, key: &str, entries: Option<&[String]>) -> Option<String> 
     }
 }
 
+/// The value of `key` in the top-level object, as compact JSON; `None` when it is not there
+/// (or the file is not a JSON object).
+pub fn get_value(text: &str, key: &str) -> Option<String> {
+    let (Some(v), _) = find(text, key)? else {
+        return None;
+    };
+    serde_json::from_str::<Value>(&text[v])
+        .ok()
+        .map(|v| v.to_string())
+}
+
+/// Whether the top-level object has any member.
+pub fn has_members(text: &str) -> bool {
+    members(text).is_some_and(|m| !m.is_empty())
+}
+
+/// The text with `key` in the top-level object set to `value` (JSON text), or taken out with
+/// `None`; the rest keeps its bytes. A new file is a two-space indented object, as Godot
+/// writes. `None` when the file is not a JSON object.
+pub fn set_value(text: &str, key: &str, value: Option<&str>) -> Option<String> {
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let name = Value::String(key.into());
+    if text.trim().is_empty() {
+        return Some(match value {
+            Some(v) => format!("{{{nl}  {name}: {v}{nl}}}"),
+            None => String::new(),
+        });
+    }
+    let (found, members) = find(text, key)?;
+    match (found, value) {
+        (Some(v), Some(new)) => Some(format!("{}{new}{}", &text[..v.start], &text[v.end..])),
+        (Some(v), None) => {
+            let at = members.iter().position(|(_, val)| *val == v)?;
+            // With the comma that separated it from the member before it, or else after it.
+            let (start, end) = if at > 0 {
+                (members[at - 1].1.end, v.end)
+            } else if let Some((next, _)) = members.get(1) {
+                (members[0].0.start, next.start)
+            } else {
+                // The only member: the object is left empty.
+                let open = text[..members[0].0.start].trim_end().len();
+                let close = v.end + (text[v.end..].len() - text[v.end..].trim_start().len());
+                (open, close)
+            };
+            Some(format!("{}{}", &text[..start], &text[end..]))
+        }
+        (None, None) => Some(text.to_string()),
+        (None, Some(new)) => {
+            let close = text.rfind('}')?;
+            let before = text[..close].trim_end();
+            let comma = if members.is_empty() { "" } else { "," };
+            Some(format!(
+                "{before}{comma}{nl}  {name}: {new}{nl}{}",
+                &text[close..]
+            ))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// As Your Only Move Is HUSTLE writes it.
+    const MODDED: &str = "{\n  \"modsEnabled\": false\n}";
+
+    #[test]
+    fn sets_one_key_keeping_the_rest_of_the_file() {
+        assert_eq!(get_value(MODDED, "modsEnabled").as_deref(), Some("false"));
+        let on = set_value(MODDED, "modsEnabled", Some("true")).unwrap();
+        assert_eq!(on, "{\n  \"modsEnabled\": true\n}");
+        assert_eq!(
+            set_value(&on, "modsEnabled", Some("false")).unwrap(),
+            MODDED
+        );
+        // Other members, in their order and format, are kept.
+        let more = "{\r\n  \"b\": [1, 2],\r\n  \"modsEnabled\": false,\r\n  \"a\": {\"x\": \"}\"}\r\n}\r\n";
+        let on = set_value(more, "modsEnabled", Some("true")).unwrap();
+        assert_eq!(on, more.replace("false", "true"));
+        // Added where missing, and taken out again.
+        let none = "{\n  \"other\": 1\n}";
+        let added = set_value(none, "modsEnabled", Some("true")).unwrap();
+        assert_eq!(added, "{\n  \"other\": 1,\n  \"modsEnabled\": true\n}");
+        assert_eq!(set_value(&added, "modsEnabled", None).unwrap(), none);
+        let first = "{\n  \"modsEnabled\": true,\n  \"other\": 1\n}";
+        assert_eq!(set_value(first, "modsEnabled", None).unwrap(), none);
+        // A new file, and the only member taken out.
+        let made = set_value("", "modsEnabled", Some("true")).unwrap();
+        assert_eq!(made, "{\n  \"modsEnabled\": true\n}");
+        let emptied = set_value(&made, "modsEnabled", None).unwrap();
+        assert!(!has_members(&emptied) && serde_json::from_str::<Value>(&emptied).is_ok());
+        assert!(set_value("not json", "modsEnabled", Some("true")).is_none());
+        assert_eq!(get_value("not json", "modsEnabled"), None);
+    }
 
     const CONFIG: &str = "{\r\n  \"SmartCursorToggle\": true,\r\n  \"ResourcePacks\": [\r\n    {\r\n      \"FileName\": \"Theirs\",\r\n      \"Enabled\": true,\r\n      \"SortingOrder\": 0\r\n    }\r\n  ],\r\n  \"Language\": \"en-US\"\r\n}";
 

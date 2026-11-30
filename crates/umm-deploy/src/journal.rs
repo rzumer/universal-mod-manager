@@ -69,10 +69,13 @@ pub enum Op {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         tolerated: Vec<String>,
     },
-    /// One key of an ini file outside the game folder, set while mods are deployed. Only the
-    /// key is undone, so other changes to the file (the game's own settings) are kept.
+    /// One key of an ini file (or JSON file) outside the game folder, set while mods are
+    /// deployed. Only the key is undone, so other changes to the file (the game's own
+    /// settings) are kept.
     IniSet {
         path: PathBuf,
+        #[serde(default, skip_serializing_if = "umm_gamedef::SettingFormat::is_ini")]
+        format: umm_gamedef::SettingFormat,
         section: String,
         key: String,
         value: String,
@@ -115,7 +118,7 @@ impl Op {
             Op::ListAdd { path, key, .. } => format!("{} {key}", path.display()),
             Op::IniSet {
                 path, section, key, ..
-            } => format!("{} [{section}] {key}", path.display()),
+            } => crate::apply::op_label(path, section, key),
         }
     }
 }

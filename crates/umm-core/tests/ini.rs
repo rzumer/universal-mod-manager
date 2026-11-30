@@ -221,6 +221,73 @@ fn a_value_the_user_changed_while_deployed_is_kept() {
     assert_eq!(r.kept_game_versions.len(), 1);
 }
 
+/// A key of a JSON file (Your Only Move Is HUSTLE's `modsEnabled` in `modded.json`, which it
+/// reads at start): turned on while deployed and back off afterwards; left on when it already
+/// was; a change made while playing is kept; created when missing, and removed again.
+#[test]
+fn a_json_key_is_set_while_deployed_and_put_back() {
+    const OFF: &str = "{\n  \"modsEnabled\": false\n}";
+    let json = |modded: Option<&str>| {
+        let fx = setup(None);
+        let file = fx.prefs.with_file_name("modded.json");
+        if let Some(m) = modded {
+            write(&file, m);
+        }
+        write(
+            &fx.s.data().game(GAME).def_path(),
+            format!(
+                "schema = 1\nname = \"Fallout 4\"\n[detect]\nmarker = \"Fallout4.exe\"\n\
+                 [[ini]]\nfile = '{}'\nformat = \"json\"\nkey = \"modsEnabled\"\nvalue = \"true\"\ncreate = true\n\
+                 [[install]]\nmatch = \"**\"\ntarget = \"\"\n",
+                file.display()
+            ),
+        );
+        fx.s.set_install_path(GAME, &fx._tmp.path().join("game"))
+            .unwrap();
+        Fx { prefs: file, ..fx }
+    };
+    // Off: on while deployed, off again after.
+    let fx = json(Some(OFF));
+    let p = fx.s.ini_preview(GAME).unwrap();
+    assert_eq!(p[0].current.as_deref(), Some("false"));
+    deploy(&fx);
+    assert_eq!(read(&fx.prefs), OFF.replace("false", "true"));
+    revert(&fx);
+    assert_eq!(read(&fx.prefs), OFF);
+
+    // On already: left on.
+    let on = OFF.replace("false", "true");
+    let fx = json(Some(&on));
+    deploy(&fx);
+    revert(&fx);
+    assert_eq!(read(&fx.prefs), on);
+
+    // Turned off in the game while playing, with another setting it added: both kept.
+    let fx = json(Some(OFF));
+    deploy(&fx);
+    let played = "{\n  \"modsEnabled\": false,\n  \"other\": 1\n}";
+    write(&fx.prefs, played);
+    let r = revert(&fx);
+    assert_eq!(read(&fx.prefs), played);
+    assert!(r.quarantined.is_empty());
+    // Another setting added while playing, the key still on: only the key goes back.
+    let fx = json(Some(OFF));
+    deploy(&fx);
+    write(&fx.prefs, "{\n  \"modsEnabled\": true,\n  \"other\": 1\n}");
+    revert(&fx);
+    assert_eq!(
+        read(&fx.prefs),
+        "{\n  \"modsEnabled\": false,\n  \"other\": 1\n}"
+    );
+
+    // Not written by the game yet: made, and removed again.
+    let fx = json(None);
+    deploy(&fx);
+    assert_eq!(read(&fx.prefs), on);
+    revert(&fx);
+    assert!(!fx.prefs.exists());
+}
+
 #[test]
 fn crashes_at_every_step_leave_the_users_prefs() {
     let fx = setup(Some(PREFS));
