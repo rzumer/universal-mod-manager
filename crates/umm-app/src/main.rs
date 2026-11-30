@@ -15,6 +15,7 @@ mod steam;
 #[cfg(test)]
 mod tests;
 mod update;
+mod window;
 
 /// Every command the webview may call. A macro so tests can build the same handler.
 macro_rules! umm_handlers {
@@ -208,8 +209,10 @@ fn main() {
         nexus_download: Arc::new(Mutex::new(None)),
         update: Arc::new(Mutex::new(None)),
     };
+    let data = state.session.data().root().to_path_buf();
+    let kept = data.clone();
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         // A second start (say, from a link on a mod site) hands its link to the window
         // already open instead of opening another.
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
@@ -223,7 +226,20 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
+        .manage(window::Tracked::default())
+        // The main window where it was last, then shown (it starts hidden for this).
+        .setup(move |app| {
+            if let Some(w) = app.get_webview_window("main") {
+                window::restore(&w, &data);
+            }
+            Ok(())
+        })
         .on_window_event(|window, event| {
+            if window.label() == "main"
+                && matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_))
+            {
+                window::track(window);
+            }
             // UMM's other windows (Steam's, the hidden one included) end with the main one;
             // otherwise the hidden one would keep UMM running with no window to show.
             if let WindowEvent::Destroyed = event {
@@ -250,6 +266,17 @@ fn main() {
             }
         })
         .invoke_handler(umm_handlers!())
-        .run(tauri::generate_context!())
-        .expect("error while running the UMM app");
+        .build(tauri::generate_context!())
+        .expect("error while building the UMM app");
+    // However UMM ends (its window closed, or exiting for an update), the window's place is kept.
+    app.run(move |app, event| {
+        if let tauri::RunEvent::Exit = event {
+            let place = app
+                .try_state::<window::Tracked>()
+                .and_then(|t| t.0.lock().ok().and_then(|p| *p));
+            if let Some(place) = place {
+                window::save(&kept, &place);
+            }
+        }
+    });
 }
