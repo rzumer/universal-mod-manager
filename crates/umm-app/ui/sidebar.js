@@ -13,7 +13,10 @@ export function gameStatus(g) {
   if (g.running) return ["live", "Running"];
   if (g.deployed) return ["warn", "Mods deployed"];
   if (!g.install) return ["muted", "Not found"];
-  return ["ok", `${g.modCount} mod${g.modCount === 1 ? "" : "s"}`];
+  // The mods on in the profile the game shows: the one chosen for the game shown, else its
+  // `Default`, which it opens with.
+  const n = g.profileModCounts?.[g.id === S.gameId ? S.profileName : "Default"] ?? g.modCount;
+  return ["ok", `${n} mod${n === 1 ? "" : "s"}`];
 }
 
 export function renderSidebar() {

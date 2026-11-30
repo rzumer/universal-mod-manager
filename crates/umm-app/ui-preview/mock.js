@@ -339,9 +339,22 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 // `?baseworkshop` previews the sample game as one run by a mod loader app (as Terraria by
 // tModLoader), with the Workshop of the game it runs beside its own. A game added from the
 // launcher list says its own (`steamStatus`).
+// The mods each profile has on: its enabled mods and Workshop items, and the subscriptions it
+// does not name (the sample game loads every subscribed item).
+const profileModCounts = (game) => {
+  const subs = game === "example-unity-game" && (q.get("workshop") || "steam") === "steam" ? ["818773962", "2009463077", "3011223344", "1600000002", ...mockSteam.subscribed] : [];
+  return Object.fromEntries(
+    Object.values(profiles[game] || {}).map((p) => [
+      p.name,
+      p.mods.filter((e) => e.enabled && (e.id.startsWith("workshop:") || mods[game].some((m) => m.id === e.id))).length +
+        subs.filter((i) => !p.mods.some((e) => e.id === `workshop:${i}`)).length,
+    ]),
+  );
+};
 const status = (g) => ({
   ...g,
-  modCount: mods[g.id].length + (g.id === "example-unity-game" ? 4 : 0),
+  modCount: profileModCounts(g.id).Default ?? 0,
+  profileModCounts: profileModCounts(g.id),
   steam: g.id === "example-unity-game",
   workshop: g.id === "example-unity-game" ? q.get("workshop") || "steam" : null,
   workshopAvailable: g.id === "example-unity-game" ? (q.get("workshop") === "ask" ? null : q.get("workshop") !== "none") : null,

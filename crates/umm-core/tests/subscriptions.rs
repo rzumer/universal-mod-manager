@@ -365,6 +365,39 @@ fn subscriptions_made_while_playing_are_kept_and_added_to_the_profile() {
     assert!(s.end_session_subscriptions("g").unwrap().is_empty());
 }
 
+/// The sidebar's count: the mods a profile has on. Subscriptions count where the profile has
+/// them on: in a game that loads every subscribed item, those it does not turn off; in one
+/// whose own list it writes, only those it names.
+#[test]
+fn a_profile_counts_the_mods_it_has_on() {
+    let counts = |extra: &str| {
+        let tmp = tempfile::tempdir().unwrap();
+        // 111 off, 333 on (not subscribed), and a mod not installed.
+        let s = setup(tmp.path(), extra, &[("111", false), ("333", true)]);
+        let mut p = s.profile("g", DEFAULT_PROFILE).unwrap();
+        p.mods.push(ProfileEntry::new("not-installed", true));
+        s.save_profile("g", &p).unwrap();
+        s.save_profile("g", &Profile::new("Other")).unwrap();
+        let g = s
+            .status()
+            .unwrap()
+            .into_iter()
+            .find(|g| g.def.id == "g")
+            .unwrap();
+        (g.mod_count, g.profile_mod_counts)
+    };
+    // Loads every subscribed item (111, 222, 444): 333, and 222 and 444 not named.
+    let (default, by) = counts("");
+    assert_eq!(default, 3);
+    assert_eq!(by.get("Other"), Some(&3));
+    // Kenshi's list: only what a profile names.
+    let (default, by) = counts(
+        "[mod_list]\nlist = \"data/mods.cfg\"\nformat = \"kenshi_cfg\"\nfolder = \"mods\"\n",
+    );
+    assert_eq!(default, 1);
+    assert_eq!(by.get("Other"), Some(&0));
+}
+
 fn quick(s: Session) -> Session {
     s.with_download_wait(DownloadWait {
         poll: Duration::from_millis(20),

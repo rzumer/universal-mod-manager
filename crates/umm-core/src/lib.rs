@@ -165,7 +165,12 @@ pub struct GameStatus {
     /// "manual", "steam" or "registry".
     pub found_via: Option<&'static str>,
     pub deployed: bool,
+    /// The mods its `Default` profile has on (see [`Self::profile_mod_counts`]).
     pub mod_count: usize,
+    /// The mods each of its profiles has on, by profile: its enabled mods, and the Workshop
+    /// items it has on (for a game that loads every subscribed item, the user's subscriptions
+    /// it does not turn off).
+    pub profile_mod_counts: std::collections::BTreeMap<String, usize>,
 }
 
 pub struct Session {
@@ -368,14 +373,54 @@ impl Session {
         for def in defs {
             let game = self.data.game(&def.id);
             let found = self.install_path(&def)?.filter(|(p, _)| p.is_dir());
+            let profile_mod_counts = self.profile_mod_counts(&def)?;
             out.push(GameStatus {
                 deployed: game.journal_path().exists(),
-                // Its mods, and the Workshop items subscribed to on Steam.
-                mod_count: umm_store::list_mods(&game)?.len() + self.workshop_subscribed(&def),
+                mod_count: profile_mod_counts
+                    .get(DEFAULT_PROFILE)
+                    .copied()
+                    .unwrap_or(0),
+                profile_mod_counts,
                 install: found.as_ref().map(|(p, _)| p.clone()),
                 found_via: found.map(|(_, v)| v),
                 def,
             });
+        }
+        Ok(out)
+    }
+
+    /// How many mods each of the game's profiles has on, by profile: its enabled mods that are
+    /// installed, its Workshop items it has on, and, for a game that loads every subscribed
+    /// item, the user's subscriptions it does not name (on in every profile).
+    fn profile_mod_counts(
+        &self,
+        def: &GameDef,
+    ) -> Result<std::collections::BTreeMap<String, usize>> {
+        let game = self.data.game(&def.id);
+        let installed: std::collections::HashSet<String> = umm_store::list_mods(&game)?
+            .into_iter()
+            .map(|m| m.id)
+            .collect();
+        let subscribed = if workshop::workshop_control(def) == workshop::WorkshopControl::Steam {
+            self.workshop_subscribed_ids(def).unwrap_or_default()
+        } else {
+            Default::default()
+        };
+        let mut out = std::collections::BTreeMap::new();
+        for name in umm_store::list_profiles(&game) {
+            let Ok(p) = umm_store::load_profile(&game, &name) else {
+                continue;
+            };
+            let on = p
+                .mods
+                .iter()
+                .filter(|e| e.enabled && (e.workshop_item().is_some() || installed.contains(&e.id)))
+                .count();
+            let unnamed = subscribed
+                .iter()
+                .filter(|i| !p.mods.iter().any(|e| e.workshop_item() == Some(i.as_str())))
+                .count();
+            out.insert(name, on + unnamed);
         }
         Ok(out)
     }

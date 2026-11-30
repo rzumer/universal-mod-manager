@@ -16,7 +16,10 @@ pub struct GameDto {
     pub found_via: Option<&'static str>,
     pub deployed: bool,
     pub running: bool,
+    /// The mods its `Default` profile has on.
     pub mod_count: usize,
+    /// The mods each profile has on, by profile.
+    pub profile_mod_counts: std::collections::BTreeMap<String, usize>,
     pub can_launch: bool,
     pub loader: Option<String>,
     pub inject: Option<String>,
@@ -68,6 +71,7 @@ impl GameDto {
             deployed: s.deployed,
             running,
             mod_count: s.mod_count,
+            profile_mod_counts: s.profile_mod_counts.clone(),
             can_launch: s.def.launch.is_some(),
             loader: loader.map(|l| l.kind.clone()),
             inject: loader.map(|l| format!("{:?}", l.inject).to_lowercase()),

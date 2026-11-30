@@ -58,6 +58,18 @@ export async function refreshStatus() {
   if (was && now && (was.install !== now.install || was.deployed !== now.deployed || was.running !== now.running)) await loadGame();
 }
 
+/// Reads again how many mods each profile has on, for the sidebar: after a profile changes, or
+/// another is shown.
+export async function refreshModCounts() {
+  const games = await api.listGames().catch(() => null);
+  if (!games) return;
+  for (const g of S.games || []) {
+    const now = games.find((x) => x.id === g.id);
+    if (now) Object.assign(g, { modCount: now.modCount, profileModCounts: now.profileModCounts });
+  }
+  renderSidebar();
+}
+
 export async function loadGame() {
   if (!S.gameId) {
     S.details = null;
@@ -70,6 +82,8 @@ export async function loadGame() {
   if (S.tab === "workshop" && !workshopShown(d.game)) S.tab = "mods";
   if (!d.profiles.includes(S.profileName)) S.profileName = "Default";
   S.profile = await attempt(() => api.getProfile(S.gameId, S.profileName));
+  // The sidebar counts the mods on in the profile shown.
+  refreshModCounts();
   await loadDepIssues();
   S.plan = null;
   S.health = null;
@@ -193,6 +207,7 @@ export async function depIssuesDialog(m, issues) {
 
 export async function saveProfile() {
   await attempt(() => api.saveProfile(S.gameId, S.profile));
+  refreshModCounts();
   await loadDepIssues();
   renderMain();
   S.plan = null;
