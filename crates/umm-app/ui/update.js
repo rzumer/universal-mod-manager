@@ -116,7 +116,7 @@ async function install(u) {
   const mb = u.size ? ` (${(u.size / 1048576).toFixed(1)} MB)` : "";
   const ok = await modal({
     title: `Install UMM ${u.version}?`,
-    body: h("p", {}, `UMM downloads the installer${mb}, checks it against the release's checksum, and closes while it installs. Start UMM again once the installer is done.`),
+    body: h("p", {}, `UMM downloads the installer${mb}, checks it against the release's checksum, installs the new version, and restarts.`),
     actions: [
       { label: "Cancel", value: false, class: "ghost" },
       { label: "Install", value: true, class: "primary", focus: true },

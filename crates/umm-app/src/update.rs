@@ -116,7 +116,8 @@ fn remembered(state: &State<'_, AppState>) -> Res<Release> {
 }
 
 /// Downloads the newer release's installer, checks it, starts it and closes UMM so that it
-/// can replace UMM's files. Refused while a game is running with its mods deployed.
+/// can replace UMM's files; the installer starts UMM again when it is done. Refused while a
+/// game is running with its mods deployed.
 #[tauri::command]
 pub async fn install_update<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> Res<()> {
     let release = remembered(&state)?;
@@ -146,8 +147,11 @@ pub async fn install_update<R: Runtime>(app: AppHandle<R>, state: State<'_, AppS
             .arg("/passive")
             .spawn()
     } else {
-        // NSIS: passive, with its progress shown.
-        std::process::Command::new(&path).arg("/P").spawn()
+        // NSIS: passive (its progress shown, nothing to click), as an update (shortcuts the
+        // user removed stay removed), and starting UMM again once installed.
+        std::process::Command::new(&path)
+            .args(["/P", "/UPDATE", "/R"])
+            .spawn()
     };
     started.map_err(|e| format!("starting the installer: {e}"))?;
     app.exit(0);
