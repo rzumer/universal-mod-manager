@@ -1,4 +1,4 @@
-//! The three ways UMM can set a game up for mods, and turning a definition into one of them.
+//! The ways UMM can set a game up for mods, and turning a definition into one of them.
 //!
 //! A game's own definition file is never rewritten; a setup chosen later in UMM is applied on
 //! top of it each time the definition is loaded.
@@ -7,8 +7,8 @@ use crate::kind::{kind_of, rule};
 use crate::loaders::bepinex::{bepinex_rules, BEPINEX_CONFIG};
 use crate::loaders::{loader_kind, LOADERS};
 use crate::{
-    loader_name, GameDef, GameDefError, Inject, InstallRule, Loader, Thunderstore, BEPINEX_KIND,
-    THUNDERSTORE_SOURCE,
+    loader_name, GameDef, GameDefError, Inject, InstallRule, Loader, LoaderApp, Thunderstore,
+    BEPINEX_KIND, THUNDERSTORE_SOURCE,
 };
 use serde::{Deserialize, Serialize};
 
@@ -24,6 +24,10 @@ pub enum LoaderSetup {
     /// (or the mod loader it comes with, as tModLoader), else mod files copied into the game
     /// folder as they are.
     Generic,
+    /// A mod loader that is a Steam app of its own, run in place of the game (tModLoader, for
+    /// Terraria; see [`crate::LoaderApp`]). Switching to or from it drafts the game again,
+    /// from the other app's folder.
+    LoaderApp,
 }
 
 /// Mod id of the BepInEx pack in the "BepInEx with your own pack" setup.
@@ -36,8 +40,14 @@ pub const BUILT_IN_MODS: &str = "Built-in mod support";
 impl LoaderSetup {
     /// The setup's name. `ts_loader` is the Thunderstore loader kind it uses or would use;
     /// the Thunderstore setup is named after it ("Shimloader from Thunderstore"). `own` is the
-    /// game's own mod support (see [`GameDef::own_mods`]), which names the generic setup.
-    pub fn label(self, ts_loader: Option<&str>, own: Option<&str>) -> String {
+    /// game's own mod support (see [`GameDef::own_mods`]), which names the generic setup;
+    /// `loader_app` the mod loader app, which names its setup.
+    pub fn label(
+        self,
+        ts_loader: Option<&str>,
+        own: Option<&str>,
+        loader_app: Option<&str>,
+    ) -> String {
         match self {
             LoaderSetup::Thunderstore => format!(
                 "{} from Thunderstore",
@@ -45,6 +55,7 @@ impl LoaderSetup {
             ),
             LoaderSetup::Bepinex => "BepInEx with your own pack".into(),
             LoaderSetup::Generic => own.unwrap_or("Generic (no mod loader)").into(),
+            LoaderSetup::LoaderApp => loader_app.unwrap_or("Its mod loader app").into(),
         }
     }
 }
@@ -106,6 +117,9 @@ impl GameDef {
     /// The setup this definition describes. `None`: a loader none of the setups covers (an
     /// ASI loader, say), kept exactly as the definition says.
     pub fn setup(&self) -> Option<LoaderSetup> {
+        if self.loader_app().is_some() {
+            return Some(LoaderSetup::LoaderApp);
+        }
         match &self.loader {
             None => Some(LoaderSetup::Generic),
             Some(l) if l.from_thunderstore() => Some(LoaderSetup::Thunderstore),
@@ -145,12 +159,20 @@ impl GameDef {
         kind_of(self).and_then(|k| k.own_mods())
     }
 
+    /// The mod loader app this definition runs, when it is one (its Steam app is the app's).
+    pub fn loader_app(&self) -> Option<LoaderApp> {
+        kind_of(self)
+            .and_then(|k| k.loader_app())
+            .filter(|l| self.detect.steam_app_id == Some(l.app))
+    }
+
     /// The name of the setup in effect, or of the loader when no setup describes it.
     pub fn setup_label(&self) -> String {
+        let app = self.loader_app().map(|l| l.name);
         match (self.setup(), &self.loader) {
-            (Some(s), _) => s.label(self.ts_loader(), self.own_mods()),
+            (Some(s), _) => s.label(self.ts_loader(), self.own_mods(), app),
             (None, Some(l)) => loader_name(&l.kind).to_string(),
-            (None, None) => LoaderSetup::Generic.label(None, self.own_mods()),
+            (None, None) => LoaderSetup::Generic.label(None, self.own_mods(), app),
         }
     }
 
@@ -167,6 +189,13 @@ impl GameDef {
         });
         if self.setup() == Some(setup) && same_community {
             return Ok(self.clone());
+        }
+        // A mod loader app is another folder and exe: drafted again, not changed here.
+        if setup == LoaderSetup::LoaderApp || self.setup() == Some(LoaderSetup::LoaderApp) {
+            return Err(GameDefError::Unsupported(format!(
+                "{} runs as another Steam app with that setup: it is drafted again from that app",
+                self.name
+            )));
         }
         let mut d = self.clone();
         d.writable
@@ -187,6 +216,7 @@ impl GameDef {
                 bepinex_rules(),
                 Some(BEPINEX_CONFIG),
             ),
+            LoaderSetup::LoaderApp => unreachable!("refused above"),
             LoaderSetup::Thunderstore => {
                 let current = self.community().zip(self.ts_loader());
                 let (label, kind) = community

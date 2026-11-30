@@ -43,9 +43,10 @@ export async function loadActions() {
 }
 
 export const SETUP_HELP = {
-  thunderstore: "Mods and the mod loader come from Thunderstore, laid out the way r2modman does.",
+  thunderstore: "Mods and the mod loader come from Thunderstore.",
   bepinex: 'BepInEx 5 or 6 through Doorstop, with a pack you import yourself as the mod "bepinex".',
   generic: "No mod loader: mod files are copied into the game folder as they are.",
+  loader_app: "A separate Steam application acts as the mod loader.",
 };
 
 export function loaderAction(g, playing) {
@@ -64,9 +65,13 @@ export function loaderAction(g, playing) {
   const apply = async () => {
     const value = select.value;
     if (!value || value === c.current) return;
+    // To or from a mod loader app, the game runs as another Steam app: drafted again.
+    const app = value === "loader_app" || c.current === "loader_app";
     const ok = await confirmModal(
       "Change the mod loader?",
-      "UMM rewrites the loader and install rule sections of this game's game.toml. Install rules you wrote there by hand are replaced; the rest of the file is kept.",
+      app
+        ? "UMM will overwrite the game definition (game.toml). Any changes made to it manually will be lost. Existing mods and profiles will be kept."
+        : "UMM will rewrite the loader and install rule sections of the game definition (game.toml). Any install rules configured manually will be lost. Everything else will be kept.",
       "Change",
     );
     if (!ok) return;

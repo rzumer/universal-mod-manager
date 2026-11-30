@@ -33,6 +33,13 @@ pub struct GameDto {
     pub workshop: Option<&'static str>,
     /// Whether it has a Steam Workshop, as far as this machine says (`null`: ask Steam).
     pub workshop_available: Option<bool>,
+    /// Run by a mod loader app (tModLoader): the Workshop of the game it runs (Terraria's) can
+    /// be shown too.
+    pub base_workshop: bool,
+    /// Its Steam app, and the one its pictures come from (the game a mod loader app runs):
+    /// what was fetched for it is kept by these, as switching its mod loader can change them.
+    pub steam_app: Option<u32>,
+    pub picture_app: Option<u32>,
 }
 
 impl GameDto {
@@ -53,6 +60,9 @@ impl GameDto {
                 },
             ),
             workshop_available,
+            base_workshop: s.def.detect.base_app_id.is_some(),
+            steam_app: s.def.detect.steam_app_id,
+            picture_app: s.def.detect.base_app_id.or(s.def.detect.steam_app_id),
             install: s.install.map(|p| p.display().to_string()),
             found_via: s.found_via,
             deployed: s.deployed,
@@ -617,13 +627,19 @@ pub struct SetupOption {
 }
 
 /// `ts_loader`: the Thunderstore loader kind the Thunderstore setup would use; `own`: the
-/// game's own mod support, which names the generic setup.
-fn options(setups: &[LoaderSetup], ts_loader: Option<&str>, own: Option<&str>) -> Vec<SetupOption> {
+/// game's own mod support, which names the generic setup; `app`: the mod loader app, which
+/// names its setup.
+fn options(
+    setups: &[LoaderSetup],
+    ts_loader: Option<&str>,
+    own: Option<&str>,
+    app: Option<&str>,
+) -> Vec<SetupOption> {
     setups
         .iter()
         .map(|&value| SetupOption {
             value,
-            label: value.label(ts_loader, own),
+            label: value.label(ts_loader, own, app),
         })
         .collect()
 }
@@ -652,7 +668,7 @@ impl From<umm_core::SteamCandidate> for SteamGameDto {
             defined_as: c.defined_as,
             community: c.community,
             other_loader: c.other_loader,
-            setups: options(&c.setups, c.ts_loader.as_deref(), c.own_mods),
+            setups: options(&c.setups, c.ts_loader.as_deref(), c.own_mods, c.loader_app),
         }
     }
 }
@@ -696,7 +712,7 @@ impl From<umm_core::FolderInfo> for FolderInfoDto {
             exes: f.exes,
             community: f.community,
             other_loader: f.other_loader,
-            setups: options(&f.setups, f.ts_loader.as_deref(), f.own_mods),
+            setups: options(&f.setups, f.ts_loader.as_deref(), f.own_mods, None),
             steam_app_id: f.steam_app.as_ref().map(|s| s.0),
             steam_name: f.steam_app.map(|s| s.1),
         }
@@ -720,9 +736,14 @@ impl From<LoaderChoice> for LoaderChoiceDto {
             current: c.current,
             current_label: c
                 .current
-                .map(|s| s.label(c.ts_loader.as_deref(), c.own_mods))
+                .map(|s| s.label(c.ts_loader.as_deref(), c.own_mods, c.loader_app))
                 .unwrap_or_else(|| "Set by hand in game.toml".into()),
-            available: options(&c.available, c.ts_loader.as_deref(), c.own_mods),
+            available: options(
+                &c.available,
+                c.ts_loader.as_deref(),
+                c.own_mods,
+                c.loader_app,
+            ),
             community: c.community,
             other_loader: c.other_loader,
         }

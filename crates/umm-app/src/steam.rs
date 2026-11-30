@@ -65,13 +65,15 @@ pub async fn open_workshop_window<R: Runtime>(
     state: State<'_, AppState>,
     game: String,
     item: Option<String>,
+    base: Option<bool>,
 ) -> Res<()> {
+    let base = base.unwrap_or(false);
     let (url, record) = {
         let game = game.clone();
         blocking(&state, move |s| {
             Ok((
-                s.workshop_web_page(&game, item.as_deref())?,
-                s.workshop_record_files(&game)?,
+                s.workshop_web_page(&game, item.as_deref(), base)?,
+                s.workshop_record_files(&game, base)?,
             ))
         })
         .await?
@@ -96,7 +98,7 @@ pub async fn open_steam_sign_in<R: Runtime>(
             let app_id = def.detect.steam_app_id.ok_or_else(|| {
                 umm_core::CoreError::Invalid(format!("{} is not a Steam game", def.name))
             })?;
-            Ok((app_id, s.workshop_record_files(&game)?))
+            Ok((app_id, s.workshop_record_files(&game, false)?))
         })
         .await?
     };
@@ -261,7 +263,9 @@ pub async fn workshop_action<R: Runtime>(
     game: String,
     action: String,
     item: Option<String>,
+    base: Option<bool>,
 ) -> Res<()> {
+    let base = base.unwrap_or(false);
     let kind = match action.as_str() {
         "subscribe" => "subscribe",
         "unsubscribe" => "unsubscribe",
@@ -279,13 +283,11 @@ pub async fn workshop_action<R: Runtime>(
         let game = game.clone();
         blocking(&state, move |s| {
             let def = s.def(&game)?.def;
-            let app_id = def.detect.steam_app_id.ok_or_else(|| {
-                umm_core::CoreError::Invalid(format!("{} is not a Steam game", def.name))
-            })?;
+            let app_id = umm_core::workshop::workshop_app(&def, base)?;
             Ok((
                 app_id,
                 umm_core::workshop::browse_url(app_id, &Default::default()),
-                s.workshop_record_files(&game)?,
+                s.workshop_record_files(&game, base)?,
             ))
         })
         .await?

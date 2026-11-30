@@ -573,6 +573,8 @@ enum SetupArg {
     Bepinex,
     /// No mod loader: files are copied as they are
     Generic,
+    /// The game's mod loader app on Steam (tModLoader, for Terraria)
+    LoaderApp,
     /// Whatever the game definition file says
     Default,
 }
@@ -583,13 +585,19 @@ impl SetupArg {
             SetupArg::Thunderstore => Some(LoaderSetup::Thunderstore),
             SetupArg::Bepinex => Some(LoaderSetup::Bepinex),
             SetupArg::Generic => Some(LoaderSetup::Generic),
+            SetupArg::LoaderApp => Some(LoaderSetup::LoaderApp),
             SetupArg::Default => None,
         }
     }
 }
 
-fn setup_label(s: Option<LoaderSetup>, ts_loader: Option<&str>, own: Option<&str>) -> String {
-    s.map(|s| s.label(ts_loader, own))
+fn setup_label(
+    s: Option<LoaderSetup>,
+    ts_loader: Option<&str>,
+    own: Option<&str>,
+    app: Option<&str>,
+) -> String {
+    s.map(|s| s.label(ts_loader, own, app))
         .unwrap_or_else(|| "loader from the definition".into())
 }
 
@@ -827,7 +835,7 @@ fn run(cli: Cli) -> Result<()> {
                 page,
                 ..Default::default()
             };
-            let p = s.workshop_browse(&game, &q)?;
+            let p = s.workshop_browse(&game, &q, false)?;
             for i in &p.items {
                 println!(
                     "{:<12} {}{}  [{} subscribers{}]",
@@ -850,7 +858,7 @@ fn run(cli: Cli) -> Result<()> {
             );
         }
         Cmd::Workshop { game, refresh, .. } => {
-            let w = s.workshop_items(&game, refresh)?;
+            let w = s.workshop_items(&game, refresh, false)?;
             if w.stale {
                 eprintln!("note: Steam could not be reached; details may be missing or old");
             }
@@ -905,12 +913,15 @@ fn run(cli: Cli) -> Result<()> {
             let c = match setup {
                 Some(arg) => match arg.setup() {
                     Some(st) => s.set_loader(&game, st)?,
-                    None => bail!("pick thunderstore, bepinex or generic"),
+                    None => bail!("pick thunderstore, bepinex, generic or loader-app"),
                 },
                 None => s.loader_choice(&game)?,
             };
             let ts = c.ts_loader.as_deref();
-            println!("{game}: {}", setup_label(c.current, ts, c.own_mods));
+            println!(
+                "{game}: {}",
+                setup_label(c.current, ts, c.own_mods, c.loader_app)
+            );
             if let Some(cm) = &c.community {
                 println!("  Thunderstore community: {cm}");
             }
@@ -920,7 +931,7 @@ fn run(cli: Cli) -> Result<()> {
             let others: Vec<String> = c
                 .available
                 .iter()
-                .map(|a| a.label(ts, c.own_mods))
+                .map(|a| a.label(ts, c.own_mods, c.loader_app))
                 .collect();
             println!("  available: {}", others.join(", "));
         }
@@ -1236,7 +1247,8 @@ fn run(cli: Cli) -> Result<()> {
                     Some(id) => format!("added as `{id}`"),
                     None => format!(
                         "would be: {}",
-                        g.default_setup.label(g.ts_loader.as_deref(), g.own_mods)
+                        g.default_setup
+                            .label(g.ts_loader.as_deref(), g.own_mods, g.loader_app)
                     ),
                 };
                 println!(

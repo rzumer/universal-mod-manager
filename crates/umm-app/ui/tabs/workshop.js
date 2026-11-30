@@ -9,14 +9,23 @@ import { fmtCount } from "./thunderstore.js";
 
 // ----- Workshop tab -----
 
+/// Whether the Workshop items shown are not the game's: another game's, or its own from before
+/// its mod loader changed the Steam app it runs as.
+export const workshopStale = () => S.workshop.game !== S.gameId || S.workshop.app !== (S.details?.game.steamApp ?? null);
+
 /// Loads the game's Workshop items (`refresh` asks Steam for their details again; `quiet`
 /// keeps the list shown until the new one is there).
 export async function loadWorkshop(refresh, quiet = false) {
   const game = S.gameId;
-  S.workshop = { ...S.workshop, game, list: quiet && S.workshop.game === game ? S.workshop.list : "loading" };
+  // The same game on the same Steam app: switching its mod loader can change the app.
+  const app = S.details?.game.steamApp ?? null;
+  const same = S.workshop.game === game && S.workshop.app === app;
+  // Another game starts on its own Workshop, as does one no longer run by a mod loader app.
+  const base = same && S.workshop.base && !!S.details?.game.baseWorkshop;
+  S.workshop = { ...S.workshop, game, app, base, list: quiet && same ? S.workshop.list : "loading" };
   renderMain();
-  const list = await attempt(() => api.workshopItems(game, refresh));
-  if (S.gameId !== game) return;
+  const list = await attempt(() => api.workshopItems(game, refresh, base));
+  if (S.gameId !== game || S.workshop.base !== base) return;
   S.workshop.list = workshopMerge(game, list || { error: true, items: [] });
   renderMain();
 }
@@ -45,7 +54,7 @@ export function workshopMerge(game, list) {
 
 /// Searches the game's Workshop (`append`: the next page, after the ones shown).
 export function workshopBrowseKey(game, q) {
-  return JSON.stringify([game, q.text.trim(), q.sort, q.tag]);
+  return JSON.stringify([game, S.workshop.app, S.workshop.base, q.text.trim(), q.sort, q.tag]);
 }
 
 export async function loadWorkshopBrowse(append = false) {
@@ -57,8 +66,9 @@ export async function loadWorkshopBrowse(append = false) {
   if (!append) W.found = "loading";
   else W.more = true;
   renderMain();
-  const page = await attempt(() => api.workshopBrowse(game, q));
-  if (S.gameId !== game) return;
+  const base = W.base;
+  const page = await attempt(() => api.workshopBrowse(game, q, base));
+  if (S.gameId !== game || W.base !== base) return;
   W.more = false;
   if (!page) W.found = append && W.found?.items ? W.found : { error: true, items: [] };
   else if (append && W.found?.items) W.found = { ...page, items: [...W.found.items, ...page.items] };
@@ -96,7 +106,8 @@ export async function workshopActNow(game, action, item) {
     }, 30000);
   });
   try {
-    await api.workshopAction(game, action, item || null);
+    // The sign-in holds for every Workshop: only an item's own is the one shown.
+    await api.workshopAction(game, action, item || null, action !== "status" && S.workshop.base);
   } catch (e) {
     workshopWaiting.delete(key);
     toast(String(e), "error");
@@ -136,7 +147,9 @@ export async function steamSignIn(g, item = null) {
 export async function steamWindowPage() {
   const W = S.workshop;
   const wait = W.afterSignIn;
-  if (!wait && W.signedIn !== false) return;
+  // Asked again unless known to be signed in: also when the first check said nothing (Steam
+  // did not answer), so the prompt it left goes once the window shows a signed-in page.
+  if (!wait && W.signedIn === true) return;
   const r = await workshopAct(wait ? wait.game : S.gameId, "status");
   if (r !== "ok") return;
   W.signedIn = true;
@@ -189,7 +202,7 @@ export async function workshopSubscribe(g, item, on) {
         ? `Steam did not answer. Try again, or ${what} on the item's Workshop page.`
         : `Steam turned down the request${workshopLastWhy ? ` (${workshopLastWhy})` : ""}. You can ${what} on the item's Workshop page instead.`,
       "error",
-      { label: "Open page", run: () => attempt(() => api.openWorkshopWindow(g.id, item.id)) },
+      { label: "Open page", run: () => attempt(() => api.openWorkshopWindow(g.id, item.id, W.base)) },
     );
   }
   renderMain();
@@ -207,7 +220,7 @@ export function workshopTab(d) {
   if (!mine && W.foundKey !== workshopBrowseKey(g.id, q) && W.found !== "loading" && workshopShown(g)) setTimeout(() => loadWorkshopBrowse(false));
   checkSteamSignIn();
   const pend = W.pending[g.id] || {};
-  const open = (item) => attempt(() => api.openWorkshopWindow(g.id, item));
+  const open = (item) => attempt(() => api.openWorkshopWindow(g.id, item, W.base));
   // Subscribed: the items Steam has on this machine, filtered here; otherwise the Workshop.
   const search = () => (W.subscribedOnly ? renderMain() : loadWorkshopBrowse(false));
   const set = (key) => (v) => {
@@ -274,16 +287,46 @@ export function workshopTab(d) {
     .sort((a, b) => (b[by] || 0) - (a[by] || 0) || (a.title || a.id).localeCompare(b.title || b.id));
   const tags = mine ? [...new Set([...local.flatMap((i) => i.tags), ...(q.tag ? [q.tag] : [])])].sort() : p?.tags || [];
   const subscribedCount = local.filter((i) => i.subscribed).length;
-  const control =
-    g.workshop === "profile"
+  // Run by a mod loader app: its Workshop (`g.setup` names it) or the game's (`g.name`).
+  const base = g.baseWorkshop && W.base;
+  const control = base
+    ? `Steam keeps them; ${g.setup} can load them too.`
+    : g.workshop === "profile"
       ? "Add them to a profile in the Mods tab to turn them on or off with it."
       : "The game loads them through Steam; they show in the Mods tab too.";
+  const which =
+    g.baseWorkshop &&
+    h(
+      "div",
+      { class: "seg", role: "group", "aria-label": "Workshop" },
+      [
+        [false, g.setup],
+        [true, g.name],
+      ].map(([b, label]) =>
+        h(
+          "button",
+          {
+            class: W.base === b ? "on" : "",
+            "aria-pressed": String(W.base === b),
+            onclick: () => {
+              if (W.base === b) return;
+              W.base = b;
+              W.found = null;
+              W.foundKey = null;
+              loadWorkshop(false);
+            },
+          },
+          `${label}'s Workshop`,
+        ),
+      ),
+    );
   return storeTab({
     header: [
+      which,
       h("span", { class: "muted small" }, `${W.signedIn === true ? "Signed in to Steam. " : ""}${list?.gameDownloads ? "The game downloads what you subscribe to when it starts." : "Steam downloads what you subscribe to while it runs."}`),
       // Browsing needs no sign-in; subscribing does, and asks for it then too.
       W.signedIn !== true && h("button", { class: "link", onclick: () => steamSignIn(g) }, "Sign in to Steam"),
-      h("button", { class: "link", onclick: () => attempt(() => api.openWorkshopPage(g.id, null)) }, "Open in the Steam client"),
+      h("button", { class: "link", onclick: () => attempt(() => api.openWorkshopPage(g.id, null, W.base)) }, "Open in the Steam client"),
     ],
     toolbar: [
       storeSearch("Search mods", q, search, mine ? 150 : 400),

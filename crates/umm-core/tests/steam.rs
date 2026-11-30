@@ -304,31 +304,52 @@ fn manifest(lib: &Path, app_id: u32, name: &str, dir: &str) -> PathBuf {
 }
 
 #[test]
-fn terraria_is_set_up_as_tmodloader_when_it_is_installed() {
+fn terraria_is_set_up_with_or_without_tmodloader() {
     let tmp = tempfile::tempdir().unwrap();
     let lib = tmp.path().join("lib");
     let terraria = manifest(&lib, 105600, "Terraria", "Terraria");
     touch(&terraria.join("Terraria.exe"));
     let s = session(&tmp.path().join("data"), false);
 
-    // Without tModLoader: Terraria as it is, saying what it needs.
+    // Without tModLoader: Terraria with its own resource packs.
     let apps = installed_games_in(std::slice::from_ref(&lib));
+    let list = s.steam_list(apps.clone());
+    assert_eq!(list.games[0].setups, [LoaderSetup::Generic]);
     let d = s
         .add_steam_app_among(app(&apps, 105600), &apps, None)
         .unwrap();
     assert!(d.notes.iter().any(|n| n.key == "terraria"));
     assert!(d.def.plugins.is_none());
+    assert_eq!(d.def.setup_label(), "Built-in mod support");
+    assert_eq!(d.engine.label(), "XNA / FNA");
+    assert_eq!(
+        d.def.folders.get("user").map(String::as_str),
+        Some("%DOCUMENTS%/My Games/Terraria")
+    );
+    let mapped = d
+        .def
+        .compile()
+        .unwrap()
+        .map_mod_file("m", &umm_gamedef::RelPath::parse("Pack/pack.json").unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(mapped.as_str(), "@user/ResourcePacks/m/Pack/pack.json");
     fs::remove_dir_all(s.data().game("terraria").root()).unwrap();
 
-    // With it: tModLoader's setup, under Terraria's name.
+    // With it: tModLoader first, Terraria's own resource packs second; tModLoader's own row
+    // is set up only with it.
     let tml = manifest(&lib, 1281930, "tModLoader", "tModLoader");
     touch(&tml.join("start-tModLoader.bat"));
     touch(&tml.join("tModLoader.dll"));
     let apps = installed_games_in(std::slice::from_ref(&lib));
     let list = s.steam_list(apps.clone());
     let row = |id: u32| list.games.iter().find(|g| g.app.app_id == id).unwrap();
-    assert_eq!(row(105600).engine.label(), "tModLoader (Terraria, XNA/FNA)");
-    assert_eq!(row(105600).app.name, "Terraria");
+    assert_eq!(
+        row(105600).setups,
+        [LoaderSetup::LoaderApp, LoaderSetup::Generic]
+    );
+    assert_eq!(row(105600).loader_app, Some("tModLoader"));
+    assert_eq!(row(1281930).setups, [LoaderSetup::LoaderApp]);
 
     let d = s
         .add_steam_app_among(app(&apps, 105600), &apps, None)
@@ -337,8 +358,11 @@ fn terraria_is_set_up_as_tmodloader_when_it_is_installed() {
         (d.def.id.as_str(), d.def.name.as_str()),
         ("terraria", "Terraria")
     );
-    assert_eq!(d.engine.label(), "tModLoader (Terraria, XNA/FNA)");
+    assert_eq!(d.def.setup(), Some(LoaderSetup::LoaderApp));
+    assert_eq!(d.def.setup_label(), "tModLoader");
+    assert_eq!(d.engine.label(), "XNA / FNA");
     assert_eq!(d.def.detect.steam_app_id, Some(1281930));
+    assert_eq!(d.def.detect.base_app_id, Some(105600));
     assert_eq!(d.def.detect.steam_dir.as_deref(), Some("tModLoader"));
     assert_eq!(d.def.launch.as_ref().unwrap().exe, "start-tModLoader.bat");
     assert!(d.notes.iter().any(|n| n.key == "tmodloader"));
@@ -357,4 +381,36 @@ fn terraria_is_set_up_as_tmodloader_when_it_is_installed() {
             "{err}"
         );
     }
+
+    // Switched to Terraria's own resource packs: drafted again from Terraria's folder, under
+    // the same id; and back.
+    let c = s.loader_choice_among("terraria", &apps).unwrap();
+    assert_eq!(c.available, [LoaderSetup::LoaderApp, LoaderSetup::Generic]);
+    assert_eq!(c.own_mods, Some("Built-in mod support"));
+    let c = s
+        .set_loader_among("terraria", LoaderSetup::Generic, &apps)
+        .unwrap();
+    assert_eq!(c.current, Some(LoaderSetup::Generic));
+    assert_eq!(c.available.last(), Some(&LoaderSetup::LoaderApp));
+    let def = s.def("terraria").unwrap().def;
+    assert_eq!(def.name, "Terraria");
+    assert_eq!(def.detect.steam_app_id, Some(105600));
+    assert_eq!(def.detect.base_app_id, None);
+    assert_eq!(def.launch.as_ref().unwrap().exe, "Terraria.exe");
+    s.set_loader_among("terraria", LoaderSetup::LoaderApp, &apps)
+        .unwrap();
+    let def = s.def("terraria").unwrap().def;
+    assert_eq!(def.detect.steam_app_id, Some(1281930));
+    assert_eq!(def.detect.base_app_id, Some(105600));
+    fs::remove_dir_all(s.data().game("terraria").root()).unwrap();
+
+    // Adding tModLoader's own row sets Terraria up with it.
+    let d = s
+        .add_steam_app_among(app(&apps, 1281930), &apps, None)
+        .unwrap();
+    assert_eq!(
+        (d.def.id.as_str(), d.def.name.as_str()),
+        ("terraria", "Terraria")
+    );
+    assert_eq!(d.def.detect.base_app_id, Some(105600));
 }

@@ -427,15 +427,17 @@ pub fn open_folder(path: String) -> Res<()> {
 }
 
 /// A Steam game's subscribed and downloaded Workshop items (`refresh` asks Steam for their
-/// details again).
+/// details again; `base`: those of the game its mod loader app runs).
 #[tauri::command]
 pub async fn workshop_items(
     state: State<'_, AppState>,
     game: String,
     refresh: bool,
+    base: Option<bool>,
 ) -> Res<WorkshopListDto> {
     blocking(&state, move |s| {
-        Ok(s.workshop_items(&game, refresh)?.into())
+        Ok(s.workshop_items(&game, refresh, base.unwrap_or(false))?
+            .into())
     })
     .await
 }
@@ -447,7 +449,7 @@ pub async fn workshop_available(state: State<'_, AppState>, game: String) -> Res
 }
 
 /// A page of the game's Steam Workshop: `sort` is `trend`, `subscribers`, `rating`, `recent`
-/// or `updated`; `text` searches.
+/// or `updated`; `text` searches; `base`: the Workshop of the game its mod loader app runs.
 #[tauri::command]
 pub async fn workshop_browse(
     state: State<'_, AppState>,
@@ -456,6 +458,7 @@ pub async fn workshop_browse(
     sort: String,
     tag: Option<String>,
     page: u32,
+    base: Option<bool>,
 ) -> Res<WorkshopPageDto> {
     use umm_core::workshop::{WorkshopQuery, WorkshopSort};
     let sort = match sort.as_str() {
@@ -471,22 +474,24 @@ pub async fn workshop_browse(
         tag: tag.filter(|t| !t.is_empty()),
         page: page.max(1),
     };
-    blocking(&state, move |s| Ok(s.workshop_browse(&game, &q)?.into())).await
+    blocking(&state, move |s| {
+        Ok(s.workshop_browse(&game, &q, base.unwrap_or(false))?.into())
+    })
+    .await
 }
 
-/// Opens a Workshop item's page (`item`), or the game's Workshop, in the Steam client. The
-/// address is built here from numbers only.
+/// Opens a Workshop item's page (`item`), or the game's Workshop (`base`: that of the game
+/// its mod loader app runs), in the Steam client. The address is built here from numbers only.
 #[tauri::command]
 pub async fn open_workshop_page(
     state: State<'_, AppState>,
     game: String,
     item: Option<String>,
+    base: Option<bool>,
 ) -> Res<()> {
     let url = blocking(&state, move |s| {
         let def = s.def(&game)?.def;
-        let app = def.detect.steam_app_id.ok_or_else(|| {
-            umm_core::CoreError::Invalid(format!("{} is not a Steam game", def.name))
-        })?;
+        let app = umm_core::workshop::workshop_app(&def, base.unwrap_or(false))?;
         match item {
             Some(i) if !i.is_empty() && i.chars().all(|c| c.is_ascii_digit()) => {
                 Ok(umm_core::workshop::item_page(&i))

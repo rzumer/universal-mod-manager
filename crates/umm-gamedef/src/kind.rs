@@ -88,6 +88,40 @@ pub trait GameKind: Sync {
     fn own_loader(&self) -> Option<Loader> {
         None
     }
+
+    /// When this game is a mod loader that is a Steam app of its own, run in place of another
+    /// game (tModLoader, for Terraria): the two apps. That game's definition can then be set
+    /// up with it ([`LoaderSetup::LoaderApp`]) or without it.
+    fn loader_app(&self) -> Option<LoaderApp> {
+        None
+    }
+}
+
+/// A mod loader that is a Steam app of its own, which runs another game in its place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoaderApp {
+    /// Its own Steam app.
+    pub app: u32,
+    /// The Steam app of the game it runs.
+    pub base: u32,
+    /// Its name, which its setup goes by.
+    pub name: &'static str,
+}
+
+/// The mod loader app that runs the game with this Steam app, if one does.
+pub fn loader_app_for(base: u32) -> Option<LoaderApp> {
+    kinds()
+        .iter()
+        .filter_map(|k| k.loader_app())
+        .find(|l| l.base == base)
+}
+
+/// The mod loader app with this Steam app, if it is one.
+pub fn loader_app_of(app: u32) -> Option<LoaderApp> {
+    kinds()
+        .iter()
+        .filter_map(|k| k.loader_app())
+        .find(|l| l.app == app)
 }
 
 static KINDS: OnceLock<&'static [&'static dyn GameKind]> = OnceLock::new();

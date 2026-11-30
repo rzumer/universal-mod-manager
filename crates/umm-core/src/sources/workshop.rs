@@ -93,14 +93,9 @@ impl Session {
     }
 
     /// Steam's record of the game's items, and its folder of downloaded ones: read from disk
-    /// only.
-    fn workshop_record(&self, def: &GameDef) -> Result<GameRecord> {
-        let app_id = def.detect.steam_app_id.ok_or_else(|| {
-            CoreError::Invalid(format!(
-                "{} is not a Steam game (no steam_app_id)",
-                def.name
-            ))
-        })?;
+    /// only. `base`: those of the game a mod loader app runs (Terraria's, for tModLoader).
+    fn workshop_record(&self, def: &GameDef, base: bool) -> Result<GameRecord> {
+        let app_id = workshop_app(def, base)?;
         let root = self.install_path(def)?.map(|(r, _)| r);
         let steamapps = steamapps_of(app_id, root.as_deref());
         let record = steamapps
@@ -119,7 +114,7 @@ impl Session {
     /// The folder of each downloaded Workshop item of the game, by item id: from disk only,
     /// for deploys. Empty for a game not on Steam.
     pub(crate) fn workshop_folders(&self, def: &GameDef) -> BTreeMap<String, PathBuf> {
-        let Ok((_, Some(content), record)) = self.workshop_record(def) else {
+        let Ok((_, Some(content), record)) = self.workshop_record(def, false) else {
             return BTreeMap::new();
         };
         record
@@ -134,12 +129,9 @@ impl Session {
     /// Steam's files that change when one of the game's items is subscribed to, downloaded
     /// or removed: its Workshop record (`appworkshop_<app>.acf`, once Steam has one) and its
     /// user's list of subscriptions (which may not be there yet).
-    pub fn workshop_record_files(&self, id: &str) -> Result<Vec<PathBuf>> {
+    pub fn workshop_record_files(&self, id: &str, base: bool) -> Result<Vec<PathBuf>> {
         let def = self.def(id)?.def;
-        let app_id = def
-            .detect
-            .steam_app_id
-            .ok_or_else(|| CoreError::Invalid(format!("{} is not a Steam game", def.name)))?;
+        let app_id = workshop_app(&def, base)?;
         let root = self.install_path(&def)?.map(|(r, _)| r);
         Ok(steamapps_of(app_id, root.as_deref())
             .map(|s| record_file(&s, app_id))
@@ -149,12 +141,9 @@ impl Session {
     }
 
     /// The Workshop page in Steam's community site: an item's, or the game's Workshop.
-    pub fn workshop_web_page(&self, id: &str, item: Option<&str>) -> Result<String> {
+    pub fn workshop_web_page(&self, id: &str, item: Option<&str>, base: bool) -> Result<String> {
         let def = self.def(id)?.def;
-        let app_id = def
-            .detect
-            .steam_app_id
-            .ok_or_else(|| CoreError::Invalid(format!("{} is not a Steam game", def.name)))?;
+        let app_id = workshop_app(&def, base)?;
         match item {
             Some(i) if !i.is_empty() && i.chars().all(|c| c.is_ascii_digit()) => {
                 Ok(umm_sources::workshop::item_web_page(i))
@@ -172,7 +161,7 @@ impl Session {
         &self,
         def: &GameDef,
     ) -> Option<std::collections::BTreeSet<String>> {
-        let (_, _, record) = self.workshop_record(def).ok()?;
+        let (_, _, record) = self.workshop_record(def, false).ok()?;
         if record.is_empty() {
             return None;
         }
@@ -188,19 +177,19 @@ impl Session {
     /// How many of the game's Workshop items are subscribed to: from disk only. 0 for a game
     /// not on Steam.
     pub fn workshop_subscribed(&self, def: &GameDef) -> usize {
-        self.workshop_record(def)
+        self.workshop_record(def, false)
             .map(|(_, _, record)| record.iter().filter(|(_, r)| r.subscribed).count())
             .unwrap_or(0)
     }
 
     /// The game's subscribed and downloaded Workshop items, with their details (asked of
     /// Steam when missing, older than a few hours, or with `refresh`). Refused for a game
-    /// not on Steam.
-    pub fn workshop_items(&self, id: &str, refresh: bool) -> Result<WorkshopList> {
+    /// not on Steam. `base`: the items of the game a mod loader app runs, which Steam keeps.
+    pub fn workshop_items(&self, id: &str, refresh: bool, base: bool) -> Result<WorkshopList> {
         let compiled = self.def(id)?;
         let def = &compiled.def;
-        let (app_id, content_dir, record) = self.workshop_record(def)?;
-        let legacy = self.legacy_mod_folder(&compiled);
+        let (app_id, content_dir, record) = self.workshop_record(def, base)?;
+        let legacy = self.legacy_mod_folder(&compiled).filter(|_| !base);
 
         // Details: the cached copy, completed from Steam when needed.
         let cache_file = self.workshop_cache(app_id);
@@ -317,6 +306,23 @@ fn legacy_descriptors(
         .unwrap_or_default()
 }
 
+/// The Steam app whose Workshop is shown: the game's own, or with `base` the game a mod
+/// loader app runs (Terraria's Workshop, for its resource packs, beside tModLoader's).
+pub fn workshop_app(def: &GameDef, base: bool) -> Result<u32> {
+    let app = if base {
+        def.detect.base_app_id
+    } else {
+        def.detect.steam_app_id
+    };
+    app.ok_or_else(|| {
+        CoreError::Invalid(if base {
+            format!("{} runs no other game's Workshop", def.name)
+        } else {
+            format!("{} is not a Steam game (no steam_app_id)", def.name)
+        })
+    })
+}
+
 /// How far UMM controls whether the game loads a Workshop item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkshopControl {
@@ -336,9 +342,9 @@ pub fn workshop_control(def: &GameDef) -> WorkshopControl {
 impl Session {
     /// A page of the game's Workshop, as Steam's browse page lists it (no sign-in needed),
     /// with which items are subscribed to on this machine.
-    pub fn workshop_browse(&self, id: &str, q: &WorkshopQuery) -> Result<WorkshopPage> {
+    pub fn workshop_browse(&self, id: &str, q: &WorkshopQuery, base: bool) -> Result<WorkshopPage> {
         let def = self.def(id)?.def;
-        let (app_id, _, record) = self.workshop_record(&def)?;
+        let (app_id, _, record) = self.workshop_record(&def, base)?;
         let mut page = umm_sources::workshop::browse(self.http(), app_id, q)?;
         for item in &mut page.items {
             item.subscribed = record.iter().any(|(i, r)| i == &item.id && r.subscribed);
@@ -353,7 +359,10 @@ impl Session {
         if workshop_control(def) != WorkshopControl::Steam {
             return Some(true);
         }
-        if self.workshop_record(def).is_ok_and(|r| !r.2.is_empty()) {
+        if self
+            .workshop_record(def, false)
+            .is_ok_and(|r| !r.2.is_empty())
+        {
             return Some(true);
         }
         if let Some(has) = umm_gamedef::appinfo::workshop_visible(app_id) {

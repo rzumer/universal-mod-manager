@@ -40,20 +40,6 @@ fn is_tool(app_id: u32, name: &str) -> bool {
         || name.starts_with("Steamworks ")
 }
 
-/// Terraria's and tModLoader's Steam apps.
-pub const TERRARIA_APP: u32 = 105600;
-pub const TMODLOADER_APP: u32 = 1281930;
-
-/// The installed app UMM sets `app` up as instead, when the game's mods need another app of
-/// its own on Steam: tModLoader for Terraria. The game keeps its name, so its mod sites know
-/// it.
-pub fn stand_in<'a>(app: &SteamApp, installed: &'a [SteamApp]) -> Option<&'a SteamApp> {
-    if app.app_id != TERRARIA_APP {
-        return None;
-    }
-    installed.iter().find(|a| a.app_id == TMODLOADER_APP)
-}
-
 /// Every installed game in every Steam library on this machine, sorted by name.
 pub fn installed_games() -> Vec<SteamApp> {
     installed_games_in(&steam_libraries())
@@ -239,6 +225,11 @@ impl Inspection {
     /// The game's own mod support, as [`GameDef::own_mods`] will say for its draft.
     pub fn own_mods(&self) -> Option<&'static str> {
         self.game.as_ref().and_then(|g| g.own_mods)
+    }
+
+    /// The mod loader app this folder holds, when it is one (tModLoader's).
+    pub fn loader_app(&self) -> Option<crate::LoaderApp> {
+        crate::kind::kind(self.game.as_ref()?.key)?.loader_app()
     }
 }
 
@@ -520,7 +511,7 @@ fn build(
             "unity-il2cpp",
             "IL2CPP Unity game, no mod loader: for BepInEx 6 mods, pick one in the Actions tab",
         )),
-        (LoaderSetup::Generic, _) => {}
+        (LoaderSetup::Generic | LoaderSetup::LoaderApp, _) => {}
     }
 
     let launch = if exe.is_empty() {

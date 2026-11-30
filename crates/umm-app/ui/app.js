@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { importPaths } from "./actions.js";
 import { onSession } from "./session.js";
-import { loadGames, refreshAll } from "./data.js";
+import { loadGames, refreshAll, refreshStatus } from "./data.js";
 import { $, h, action } from "./dom.js";
 import { renderSidebar } from "./sidebar.js";
 import { handleInstallLink } from "./links.js";
@@ -65,6 +65,8 @@ async function main() {
   api.listen("gb-progress", (e) => storeProgress(S.gb, e));
   api.listen("workshop-action", (e) => workshopAnswer(e));
   api.listen("steam-window-page", () => steamWindowPage());
+  // Back in UMM after installing or removing a game in Steam: the sidebar shows it.
+  window.addEventListener("focus", () => refreshStatus());
   // Steam's record of a game's Workshop items changed (an item subscribed to, downloaded or
   // removed, from UMM's Steam Workshop window or Steam itself).
   api.listen("workshop-changed", async (game) => {

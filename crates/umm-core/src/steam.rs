@@ -1,9 +1,11 @@
 //! Adding games from the local Steam libraries.
 
 use crate::{CoreError, Result, Session};
-use umm_gamedef::steam::{draft_from, inspect, installed_games, stand_in, to_toml, Inspection};
+use umm_gamedef::steam::{draft_from, inspect, installed_games, to_toml, Inspection};
 pub use umm_gamedef::steam::{Draft, Engine, Note, SteamApp};
-use umm_gamedef::{Community, LoaderSetup, BEPINEX_KIND};
+use umm_gamedef::{
+    loader_app_for, loader_app_of, Community, GameDef, LoaderApp, LoaderSetup, BEPINEX_KIND,
+};
 use umm_sources::thunderstore::ecosystem::SteamMatch;
 use umm_sources::thunderstore::Ecosystem;
 
@@ -60,6 +62,9 @@ pub struct SteamCandidate {
     pub setups: Vec<LoaderSetup>,
     /// The game's own mod support, which names the generic setup (`None`: files copied in).
     pub own_mods: Option<&'static str>,
+    /// The mod loader app it can be set up with (tModLoader, for Terraria), which names that
+    /// setup.
+    pub loader_app: Option<&'static str>,
 }
 
 /// Installed Steam games, plus why Thunderstore's list could not be used, if it could not.
@@ -88,14 +93,24 @@ pub(crate) fn setups_for(engine: Engine, ts_loader: Option<&str>) -> Vec<LoaderS
     setups
 }
 
+/// `loader`: the mod loader app that can run this game, when it is installed (tModLoader,
+/// for Terraria), offered first.
 fn candidate(
     app: SteamApp,
     found: &Inspection,
     eco: Option<&Ecosystem>,
     defined_as: Option<String>,
+    loader: Option<LoaderApp>,
 ) -> SteamCandidate {
     let fit = TsFit::of(eco.and_then(|e| e.by_steam_app(app.app_id)));
-    let setups = setups_for(found.engine, fit.loader.as_deref());
+    let mut setups = setups_for(found.engine, fit.loader.as_deref());
+    // The loader app itself is set up only as what it is.
+    let own_app = found.loader_app().filter(|l| l.app == app.app_id);
+    if own_app.is_some() {
+        setups = vec![LoaderSetup::LoaderApp];
+    } else if loader.is_some() {
+        setups.insert(0, LoaderSetup::LoaderApp);
+    }
     let default_setup = setups[0];
     SteamCandidate {
         engine: found.engine,
@@ -107,7 +122,43 @@ fn candidate(
         default_setup,
         setups,
         own_mods: found.own_mods(),
+        loader_app: own_app.or(loader).map(|l| l.name),
     }
+}
+
+/// The Steam apps a game covers: its own, and with a mod loader app, the other one of the pair
+/// (Terraria and tModLoader are one game in UMM).
+fn covered_apps(app: u32) -> Vec<u32> {
+    let mut ids = vec![app];
+    ids.extend(loader_app_for(app).map(|l| l.app));
+    ids.extend(loader_app_of(app).map(|l| l.base));
+    ids
+}
+
+/// The definition among `defs` that covers one of these Steam apps.
+fn covering<'a>(defs: &'a [GameDef], ids: &[u32]) -> Option<&'a GameDef> {
+    defs.iter().find(|d| {
+        [d.detect.steam_app_id, d.detect.base_app_id]
+            .into_iter()
+            .flatten()
+            .any(|a| ids.contains(&a))
+    })
+}
+
+/// A draft of the game set up with its mod loader app: from the loader's folder (`loader`, an
+/// installed app), under the game's name (`name`), knowing the game's own app.
+pub(crate) fn draft_with_loader_app(
+    name: &str,
+    la: LoaderApp,
+    loader: &SteamApp,
+) -> std::result::Result<Draft, umm_gamedef::GameDefError> {
+    let as_game = SteamApp {
+        name: name.to_string(),
+        ..loader.clone()
+    };
+    let mut draft = draft_from(&as_game, &inspect(loader), LoaderSetup::LoaderApp, None)?;
+    draft.def.detect.base_app_id = Some(la.base);
+    Ok(draft)
 }
 
 impl Session {
@@ -126,18 +177,13 @@ impl Session {
         let games = apps
             .iter()
             .map(|app| {
-                // Terraria is set up as tModLoader when it is installed, and either one's
-                // definition covers both.
-                let stand = stand_in(app, &apps);
-                let ids = [Some(app.app_id), stand.map(|s| s.app_id)];
-                let defined_as = defs
-                    .iter()
-                    .find(|d| {
-                        d.detect.steam_app_id.is_some() && ids.contains(&d.detect.steam_app_id)
-                    })
-                    .map(|d| d.id.clone());
-                let found = inspect(stand.unwrap_or(app));
-                candidate(app.clone(), &found, eco.as_deref(), defined_as)
+                // A game and its mod loader app (Terraria and tModLoader) are one game: either
+                // one's definition covers both.
+                let defined_as = covering(&defs, &covered_apps(app.app_id)).map(|d| d.id.clone());
+                let found = inspect(app);
+                let loader =
+                    loader_app_for(app.app_id).filter(|l| apps.iter().any(|a| a.app_id == l.app));
+                candidate(app.clone(), &found, eco.as_deref(), defined_as, loader)
             })
             .collect();
         SteamList {
@@ -158,66 +204,72 @@ impl Session {
     /// Writes a drafted game definition to `games/<id>/game.toml`. Never overwrites a file, and
     /// refuses an app that a definition already covers.
     pub fn add_steam_app(&self, app: &SteamApp, setup: Option<LoaderSetup>) -> Result<Draft> {
-        let installed = match app.app_id {
-            umm_gamedef::steam::TERRARIA_APP => installed_games(),
-            _ => Vec::new(),
-        };
+        let pair = loader_app_for(app.app_id).is_some() || loader_app_of(app.app_id).is_some();
+        let installed = if pair { installed_games() } else { Vec::new() };
         self.add_steam_app_among(app, &installed, setup)
     }
 
-    /// [`Self::add_steam_app`], with the other installed apps (`installed`): Terraria is set up
-    /// as tModLoader when it is one of them, under Terraria's name.
+    /// [`Self::add_steam_app`], with the other installed apps (`installed`). A game with a mod
+    /// loader app among them (Terraria, with tModLoader) can be set up with it, by default:
+    /// drafted from its folder, under the game's name. Adding the loader app itself sets up
+    /// the game it runs that way.
     pub fn add_steam_app_among(
         &self,
         app: &SteamApp,
         installed: &[SteamApp],
         setup: Option<LoaderSetup>,
     ) -> Result<Draft> {
-        let stand = stand_in(app, installed);
-        let ids = [Some(app.app_id), stand.map(|s| s.app_id)];
-        // Drafted from the stand-in's folder, under the game's name.
-        let as_app = stand.map(|s| SteamApp {
-            name: app.name.clone(),
-            ..s.clone()
-        });
-        let app = as_app.as_ref().unwrap_or(app);
         let (defs, _) = self.defs();
-        if let Some(d) = defs
-            .iter()
-            .find(|d| d.detect.steam_app_id.is_some() && ids.contains(&d.detect.steam_app_id))
-        {
+        if let Some(d) = covering(&defs, &covered_apps(app.app_id)) {
             return Err(CoreError::Invalid(format!(
                 "{} is already set up as `{}`",
                 app.name, d.id
             )));
         }
-        if !cfg!(windows) && umm_gamedef::proton_user(app.app_id, Some(&app.path)).is_none() {
-            return Err(crate::not_through_proton(&app.name));
-        }
         let eco = self.ecosystem(false).ok();
         let found = inspect(app);
-        let c = candidate(app.clone(), &found, eco.as_deref(), None);
+        let installed_app = |id: u32| installed.iter().find(|a| a.app_id == id);
+        let loader = loader_app_for(app.app_id).filter(|l| installed_app(l.app).is_some());
+        let c = candidate(app.clone(), &found, eco.as_deref(), None, loader);
         let setup = setup.unwrap_or(c.default_setup);
         if !c.setups.contains(&setup) {
             return Err(CoreError::Invalid(format!(
                 "{} cannot be set up as {}",
                 app.name,
-                setup.label(c.ts_loader.as_deref(), c.own_mods)
+                setup.label(c.ts_loader.as_deref(), c.own_mods, c.loader_app)
             )));
         }
-        let fit = TsFit {
-            community: c.community.clone(),
-            loader: c.ts_loader.clone(),
-            other_loader: None,
+        // The app the game runs as: the loader app's, set up with it.
+        let runs = match (setup, loader, loader_app_of(app.app_id)) {
+            (LoaderSetup::LoaderApp, Some(l), _) => installed_app(l.app).unwrap_or(app),
+            _ => app,
         };
-        let mut draft = draft_from(app, &found, setup, fit.as_community())?;
+        if !cfg!(windows) && umm_gamedef::proton_user(runs.app_id, Some(&runs.path)).is_none() {
+            return Err(crate::not_through_proton(&app.name));
+        }
+        let mut draft = match (setup, loader, loader_app_of(app.app_id)) {
+            (LoaderSetup::LoaderApp, Some(l), _) => draft_with_loader_app(&app.name, l, runs)?,
+            // The loader app itself: under the name of the game it runs, when that is here.
+            (LoaderSetup::LoaderApp, None, Some(l)) => {
+                let name = installed_app(l.base).map_or(app.name.as_str(), |b| b.name.as_str());
+                draft_with_loader_app(name, l, app)?
+            }
+            _ => {
+                let fit = TsFit {
+                    community: c.community.clone(),
+                    loader: c.ts_loader.clone(),
+                    other_loader: None,
+                };
+                draft_from(app, &found, setup, fit.as_community())?
+            }
+        };
         if let Some(l) = &c.other_loader {
             draft.notes.push(Note::new(
                 "thunderstore-other-loader",
                 format!("Uses {l} on Thunderstore, which UMM doesn't support yet"),
             ));
         }
-        draft.def.id = self.free_game_id(&draft.def.id, &app.app_id.to_string())?;
+        draft.def.id = self.free_game_id(&draft.def.id, &runs.app_id.to_string())?;
         // Steam already knows where it is, so no install path is written.
         self.create_game_file(&draft.def.id, &to_toml(&draft))?;
         Ok(draft)

@@ -10,7 +10,7 @@ import { renderMain } from "./main.js";
 import { loadActions } from "./tabs/actions.js";
 import { loadNexus, refreshCollections } from "./tabs/nexus.js";
 import { loadTs } from "./tabs/thunderstore.js";
-import { loadWorkshop } from "./tabs/workshop.js";
+import { loadWorkshop, workshopStale } from "./tabs/workshop.js";
 
 // ---------- main panel ----------
 
@@ -142,7 +142,7 @@ export function tabs() {
             if (id === "thunderstore" && (!S.ts.page || S.ts.game !== S.gameId || S.ts.stale)) loadTs(true);
             if (id === "nexus" && (!S.nexus.page || S.nexus.game?.game !== S.gameId || S.nexus.stale)) loadNexus(true);
             if (id === "gamebanana" && (!S.gb.page || S.gb.game?.game !== S.gameId || S.gb.stale)) loadGb(true);
-            if (id === "workshop" && S.workshop.game !== S.gameId) loadWorkshop(false);
+            if (id === "workshop" && workshopStale()) loadWorkshop(false);
             // What is installed may have changed in another tab.
             else if (id === "nexus" && S.nexus.view === "collections") refreshCollections();
           },

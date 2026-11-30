@@ -12,7 +12,7 @@ import { renderMain } from "./main.js";
 import { loadActions } from "./tabs/actions.js";
 import { loadNexus } from "./tabs/nexus.js";
 import { loadTs, tsInstall } from "./tabs/thunderstore.js";
-import { loadWorkshop } from "./tabs/workshop.js";
+import { loadWorkshop, workshopStale } from "./tabs/workshop.js";
 
 // ---------- data loading ----------
 
@@ -42,6 +42,22 @@ export async function loadGames() {
   renderSidebar();
 }
 
+/// Reads the games' status again (found, deployed, running), as Steam or the user may have
+/// installed or removed one outside UMM: the sidebar shows it, and the game shown is read
+/// again when its own changed. Not during a session, which keeps it up to date itself.
+let statusAt = 0;
+export async function refreshStatus() {
+  if (S.session.phase !== "idle" || Date.now() - statusAt < 2000) return;
+  statusAt = Date.now();
+  const games = await api.listGames().catch(() => null);
+  if (!games || S.session.phase !== "idle") return;
+  const was = S.games.find((g) => g.id === S.gameId);
+  S.games = games;
+  renderSidebar();
+  const now = games.find((g) => g.id === S.gameId);
+  if (was && now && (was.install !== now.install || was.deployed !== now.deployed || was.running !== now.running)) await loadGame();
+}
+
 export async function loadGame() {
   if (!S.gameId) {
     S.details = null;
@@ -66,11 +82,11 @@ export async function loadGame() {
   if (S.tab === "nexus" && S.nexus.game?.game !== S.gameId) loadNexus(true);
   if (S.tab === "gamebanana" && S.gb.game?.game !== S.gameId) loadGb(true);
   // Workshop items show in the Mods tab too.
-  if (d.game.steam && S.workshop.game !== S.gameId) loadWorkshop(false);
+  if (d.game.steam && workshopStale()) loadWorkshop(false);
   if (d.game.steam && d.game.workshopAvailable == null && S.workshopAvailable[S.gameId] == null && !workshopChecking.has(S.gameId)) checkWorkshopAvailable(S.gameId);
   if (S.tab === "workshop") {
     if (workshopShown(d.game)) {
-      if (S.workshop.game !== S.gameId) loadWorkshop(false);
+      if (workshopStale()) loadWorkshop(false);
     } else {
       S.tab = "mods";
       renderMain();
@@ -117,6 +133,8 @@ export async function loadHealth(verify = false) {
   S.health = (await attempt(() => api.doctor(S.gameId, verify))) || null;
   S.healthVerifying = false;
   renderMain();
+  // What it found (the game no longer installed, say) shows in the sidebar too.
+  refreshStatus();
 }
 
 export async function refreshAll() {

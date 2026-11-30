@@ -77,7 +77,7 @@ fn workshop_items_come_from_steams_record_with_their_details() {
     );
     s.set_install_path("g", &root).unwrap();
 
-    let w = s.workshop_items("g", false).unwrap();
+    let w = s.workshop_items("g", false, false).unwrap();
     assert!(!w.stale);
     let summary: Vec<(&str, Option<&str>, bool, bool, bool)> = w
         .items
@@ -120,10 +120,10 @@ fn workshop_items_come_from_steams_record_with_their_details() {
     );
 
     // Kept: not asked again until refreshed, and an old copy serves when Steam is down.
-    s.workshop_items("g", false).unwrap();
+    s.workshop_items("g", false, false).unwrap();
     assert_eq!(http.posts.lock().unwrap().len(), 1, "cached");
     http.post_rules.lock().unwrap().clear();
-    let w = s.workshop_items("g", true).unwrap();
+    let w = s.workshop_items("g", true, false).unwrap();
     assert!(w.stale);
     assert_eq!(
         w.items[0].details.as_ref().map(|d| d.title.as_str()),
@@ -135,7 +135,7 @@ fn workshop_items_come_from_steams_record_with_their_details() {
         &s.data().game("other").def_path(),
         "schema = 1\nname = \"Other\"\n[[install]]\nmatch = \"**\"\ntarget = \"\"\n",
     );
-    assert!(s.workshop_items("other", false).is_err());
+    assert!(s.workshop_items("other", false, false).is_err());
 }
 
 /// A Steam library with the game, and Workshop items 1, 2 and 3 downloaded and subscribed,

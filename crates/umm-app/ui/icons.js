@@ -39,7 +39,10 @@ function fetchIcon(key, load) {
 }
 
 const loadGameIcon = (g) => () => api.gameIcon(g.id);
-export const gameIcon = (g) => iconImage(`game/${g.id}`, loadGameIcon(g), g.name, "game-icon");
+/// What a game's pictures are kept by: its id, and the Steam app they come from, which a game
+/// keeps its id through (switching its mod loader, removed and added again) but not its app.
+export const lookKey = (g) => `${g.id}/${g.pictureApp ?? ""}`;
+export const gameIcon = (g) => iconImage(`game/${lookKey(g)}`, loadGameIcon(g), g.name, "game-icon");
 
 // ----- A game's look: its artwork behind its title, and a colour from its icon -----
 
@@ -48,16 +51,17 @@ const looks = new Map();
 /// The game's artwork (a `data:` URL) and accent (`{ h, s }`, a hue and saturation from its
 /// icon), each `null` when there is none. Asked for once.
 export function gameLook(g) {
-  if (!looks.has(g.id)) {
+  const key = lookKey(g);
+  if (!looks.has(key)) {
     looks.set(
-      g.id,
-      Promise.all([api.gameArt(g.id).catch(() => null), fetchIcon(`game/${g.id}`, loadGameIcon(g)).then((url) => url && accentOf(url))]).then(([art, accent]) => ({
+      key,
+      Promise.all([api.gameArt(g.id).catch(() => null), fetchIcon(`game/${key}`, loadGameIcon(g)).then((url) => url && accentOf(url))]).then(([art, accent]) => ({
         art: art ? blobUrl(art) : null,
         accent: accent || null,
       })),
     );
   }
-  return looks.get(g.id);
+  return looks.get(key);
 }
 
 /// A `data:` URL as a `blob:` one: the browser drops URLs over 2 MB, and Steam's artwork can

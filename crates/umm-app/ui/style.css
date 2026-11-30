@@ -519,7 +519,7 @@ button.ts-name:hover svg, button.ts-name:focus-visible svg { opacity: 1; fill: v
 .ts-toolbar .spacer { flex: 1; }
 .collection-name { font-size: 15px; }
 .collection-optional { margin: 16px 0 8px; font-size: 14px; }
-.ts-share { display: flex; gap: 14px; align-items: baseline; margin-bottom: 10px; font-size: 13px; }
+.ts-share { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 10px; font-size: 13px; }
 .ts-share button { white-space: nowrap; flex: none; }
 .chip.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
 .modal input[type="text"] { width: 100%; margin-top: 8px; }

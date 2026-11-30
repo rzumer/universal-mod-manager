@@ -51,6 +51,9 @@ export const S = {
     busy: {},
     signedIn: null,
     signInChecked: false,
+    // For a game run by a mod loader app (tModLoader): showing the Workshop of the game it
+    // runs (Terraria's) rather than the app's own.
+    base: false,
   },
   // Nexus Mods tab: the game's Nexus game, the query and page shown, installed mods' updates,
   // and an install in progress ({ message }).

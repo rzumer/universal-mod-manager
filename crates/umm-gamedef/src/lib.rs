@@ -17,7 +17,7 @@ pub mod stores;
 pub mod vdf;
 
 pub use detect::{detect_install, proton_user, Detected};
-pub use kind::{GameKind, Recognised, Shape};
+pub use kind::{loader_app_for, loader_app_of, GameKind, LoaderApp, Recognised, Shape};
 pub use loaders::bepinex::*;
 pub use loaders::bepisloader::*;
 pub use loaders::doorstop::*;
@@ -232,6 +232,10 @@ pub struct Detect {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<PathBuf>,
     pub steam_app_id: Option<u32>,
+    /// For a mod loader that is a Steam app of its own (tModLoader): the app of the game it
+    /// runs (Terraria), whose pictures and Workshop are the game's too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_app_id: Option<u32>,
     pub steam_dir: Option<String>,
     /// `HKLM\SOFTWARE\Vendor\Game:ValueName`
     pub registry: Option<String>,
@@ -917,6 +921,11 @@ impl GameDef {
                     "steam_relaunch needs [detect] steam_app_id".into(),
                 ));
             }
+        }
+        if self.detect.base_app_id.is_some() && self.detect.steam_app_id.is_none() {
+            return Err(GameDefError::Unsupported(
+                "base_app_id needs [detect] steam_app_id".into(),
+            ));
         }
         self.compile().map(|_| ())
     }

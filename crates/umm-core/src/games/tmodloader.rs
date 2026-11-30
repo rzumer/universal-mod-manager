@@ -20,30 +20,8 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufReader, Read};
 use std::path::Path;
-use umm_deploy::{ListFormat, Plan, PlannedList, Skipped};
-use umm_gamedef::{tml_packs_prefix, CompiledDef, PluginListFormat, RelPath, TML_EXT, TML_PACK};
-
-/// The file holding the game's settings and its list of resource packs, in its save folder,
-/// and that list's key.
-pub const CONFIG: &str = "config.json";
-pub const PACKS_KEY: &str = "ResourcePacks";
-
-/// Whether a `.zip` file is a resource pack: a `pack.json` at its top.
-fn zip_pack(path: &Path) -> bool {
-    File::open(path)
-        .ok()
-        .and_then(|f| zip::ZipArchive::new(f).ok())
-        .is_some_and(|z| z.file_names().any(|n| n.eq_ignore_ascii_case(TML_PACK)))
-}
-
-/// A resource pack's entry in the game's list, on.
-fn pack_entry(file_name: &str, order: usize) -> String {
-    serde_json::json!({"FileName": file_name, "Enabled": true, "SortingOrder": order}).to_string()
-}
-
-fn is_zip(name: &str) -> bool {
-    name.to_ascii_lowercase().ends_with(".zip")
-}
+use umm_deploy::Plan;
+use umm_gamedef::{tml_packs_prefix, CompiledDef, PluginListFormat, RelPath, TML_EXT};
 
 /// A string as .NET's `BinaryWriter` writes it: its length in bytes (7 bits a byte, low
 /// first), then UTF-8.
@@ -228,149 +206,12 @@ impl Session {
             keep.push(f);
         }
         plan.files = keep;
-        let packs = plan_packs(plan, &tml_packs_prefix(&prefix))?;
-        plan.files.sort_by_key(|f| f.target.key());
-        // The packs on in the game's list, where its save folder is.
-        let user = prefix
-            .strip_prefix('@')
-            .and_then(|p| p.split('/').next())
-            .and_then(|name| plan.folders.get(name))
-            .cloned();
-        if let (Some(user), false) = (user, packs.is_empty()) {
-            plan.lists.push(PlannedList {
-                path: user.join(CONFIG),
-                key: PACKS_KEY.into(),
-                entries: packs
-                    .iter()
-                    .enumerate()
-                    .map(|(i, p)| pack_entry(p, i))
-                    .collect(),
-                format: ListFormat::Json,
-            });
-        }
-        Ok(())
+        crate::games::terraria::plan_resource_packs(
+            plan,
+            &tml_packs_prefix(&prefix),
+            "neither a tModLoader mod nor part of a resource pack",
+        )
     }
-}
-
-/// Whether `path` is `root` or inside it (both lower-case, `root` empty for the top).
-fn within(path: &str, root: &str) -> bool {
-    root.is_empty() || path.starts_with(&format!("{root}/"))
-}
-
-/// The resource packs in each mod's folder in the packs folder (`prefix`, ending in `/`): its
-/// folders holding a `pack.json` (one inside another is part of it), each moved to the top
-/// (named after the mod, or after its own folder when the mod has several), and its `.zip`
-/// packs; anything else is not for the game. Returns the packs' names in the packs folder.
-fn plan_packs(plan: &mut Plan, prefix: &str) -> Result<Vec<String>> {
-    let under = |t: &str| {
-        t.get(..prefix.len())
-            .is_some_and(|p| p.eq_ignore_ascii_case(prefix))
-    };
-    let (mine, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut plan.files)
-        .into_iter()
-        .partition(|f| under(f.target.as_str()));
-    plan.files = rest;
-    // A target's mod folder and its path inside.
-    let split = |t: &str| {
-        let r = &t[prefix.len()..];
-        r.split_once('/')
-            .map(|(d, i)| (d.to_string(), i.to_string()))
-    };
-    // (owner, mod folder) → the folders inside holding a `pack.json`, as spelled.
-    let mut roots: HashMap<(String, String), Vec<String>> = HashMap::new();
-    for f in &mine {
-        let Some((dir, inner)) = split(f.target.as_str()) else {
-            continue;
-        };
-        let (parent, file) = inner.rsplit_once('/').unwrap_or(("", &inner));
-        if file.eq_ignore_ascii_case(TML_PACK) {
-            roots
-                .entry((f.owner.clone(), dir.to_lowercase()))
-                .or_default()
-                .push(parent.to_string());
-        }
-    }
-    for r in roots.values_mut() {
-        let depth = |p: &String| {
-            if p.is_empty() {
-                0
-            } else {
-                p.matches('/').count() + 1
-            }
-        };
-        r.sort_by_key(|p| (depth(p), p.clone()));
-        let mut kept: Vec<String> = Vec::new();
-        for p in r.drain(..) {
-            if !kept
-                .iter()
-                .any(|k| within(&p.to_lowercase(), &k.to_lowercase()))
-            {
-                kept.push(p);
-            }
-        }
-        *r = kept;
-    }
-    let mut owners: HashMap<String, String> = HashMap::new();
-    let mut names: Vec<String> = Vec::new();
-    let mut claim = |name: &str, owner: &str| -> Result<()> {
-        if let Some(other) = owners.get(&name.to_lowercase()).filter(|o| *o != owner) {
-            return Err(CoreError::Invalid(format!(
-                "mods `{other}` and `{owner}` both have the resource pack `{name}`: disable one"
-            )));
-        }
-        owners.insert(name.to_lowercase(), owner.to_string());
-        if !names.iter().any(|n| n.eq_ignore_ascii_case(name)) {
-            names.push(name.to_string());
-        }
-        Ok(())
-    };
-    for mut f in mine {
-        let target = f.target.as_str().to_string();
-        let Some((dir, inner)) = split(&target) else {
-            continue;
-        };
-        let packs = roots
-            .get(&(f.owner.clone(), dir.to_lowercase()))
-            .map(Vec::as_slice)
-            .unwrap_or_default();
-        let lower = inner.to_lowercase();
-        let new = match packs.iter().find(|r| within(&lower, &r.to_lowercase())) {
-            Some(r) => {
-                let name = match r.rsplit('/').next() {
-                    Some(own) if packs.len() > 1 && !own.is_empty() => {
-                        // Its own folder's name, as the mod spells it.
-                        let at = r.len() - own.len();
-                        inner[at..r.len()].to_string()
-                    }
-                    _ => dir.clone(),
-                };
-                let inside = if r.is_empty() {
-                    &inner[..]
-                } else {
-                    &inner[r.len() + 1..]
-                };
-                claim(&name, &f.owner)?;
-                format!("{prefix}{name}/{inside}")
-            }
-            None if is_zip(&inner) && zip_pack(&f.source) => {
-                let file = inner.rsplit('/').next().unwrap_or(&inner).to_string();
-                claim(&file, &f.owner)?;
-                format!("{prefix}{file}")
-            }
-            None => {
-                plan.skipped.push(Skipped {
-                    owner: f.owner.clone(),
-                    file: inner.clone(),
-                    reason: "neither a tModLoader mod nor part of a resource pack".into(),
-                });
-                continue;
-            }
-        };
-        f.target = RelPath::parse(&new)?;
-        plan.files.push(f);
-    }
-    names.sort_by_key(|n| n.to_lowercase());
-    Ok(names)
 }
 
 pub(crate) struct TModLoader;
@@ -466,7 +307,7 @@ impl umm_gamedef::GameKind for TModLoader {
         (has_file_ci(root, TML_EXE) && has_file_ci(root, "tModLoader.dll")).then(|| {
             umm_gamedef::Recognised {
                 key: "tmodloader",
-                label: Some("tModLoader (Terraria, XNA/FNA)"),
+                label: Some(crate::games::terraria::ENGINE),
                 exe: Some(TML_EXE.to_string()),
                 own_mods: Some("tModLoader"),
             }
@@ -515,7 +356,20 @@ impl umm_gamedef::GameKind for TModLoader {
     fn own_rules(&self, def: &umm_gamedef::GameDef) -> Vec<umm_gamedef::InstallRule> {
         tmodloader_rules(def.plugins.as_ref().map_or("", |p| p.folder.as_str()))
     }
+
+    /// A Steam app of its own that runs Terraria: Terraria is set up with it or without it.
+    fn loader_app(&self) -> Option<umm_gamedef::LoaderApp> {
+        Some(umm_gamedef::LoaderApp {
+            app: TMODLOADER_APP,
+            base: TERRARIA_APP,
+            name: "tModLoader",
+        })
+    }
 }
+
+/// Terraria's and tModLoader's Steam apps.
+pub const TERRARIA_APP: u32 = 105600;
+pub const TMODLOADER_APP: u32 = 1281930;
 
 #[cfg(test)]
 mod tests {

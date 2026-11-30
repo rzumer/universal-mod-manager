@@ -10,7 +10,8 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use umm_gamedef::RelPath;
 
-/// Where a game's icon is kept once found, by its kind.
+/// Where a game's icon is kept once found: `icon-<Steam app>.<kind>` for Steam's, else
+/// `icon.<kind>` for its exe's.
 const GAME_ICON: &str = "icon";
 /// Where a mod's icon is kept, beside its package files.
 const MOD_ICON: &str = "icon";
@@ -117,6 +118,25 @@ fn steam_hero(roots: &[PathBuf], app: u32) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// The Steam app whose pictures are the game's: the game's own, also when it runs as a mod
+/// loader app (Terraria's, set up with tModLoader).
+fn picture_app(def: &umm_gamedef::GameDef) -> Option<u32> {
+    def.detect.base_app_id.or(def.detect.steam_app_id)
+}
+
+/// Keeps an image found for the game as `<stem>.<kind>` in `dir` (a failure to keep it only
+/// costs finding it again), and returns it as a `data:` URL.
+fn keep_image(dir: &Path, stem: &str, bytes: &[u8], kind: &str, fallback: &str) -> String {
+    if fs::create_dir_all(dir).is_ok() {
+        let _ = umm_store::fsutil::write_atomic(&dir.join(format!("{stem}.{kind}")), bytes);
+    }
+    let mime = KINDS
+        .iter()
+        .find(|(e, _)| *e == kind)
+        .map_or(fallback, |k| k.1);
+    data_url(bytes, mime)
 }
 
 // ----- An exe's icon -----
@@ -251,50 +271,42 @@ pub(crate) fn exe_icon(path: &Path) -> Option<(Vec<u8>, &'static str)> {
 
 impl Session {
     /// The game's icon as a `data:` URL: Steam's, else its exe's. `None` when there is
-    /// neither (a game not installed, or an exe without one).
+    /// neither (a game not installed, or an exe without one). Steam's is kept by app, the
+    /// exe's as it is, so neither is read again.
     pub fn game_icon(&self, game_id: &str) -> Result<Option<String>> {
-        let game = self.data.game(game_id);
-        let dir = game.generated_dir();
-        if let Some(url) = read_icon(&dir, GAME_ICON) {
-            return Ok(Some(url));
-        }
+        let dir = self.data.game(game_id).generated_dir();
         let def = self.def(game_id)?.def;
-        let found: Option<(Vec<u8>, &str)> = def
-            .detect
-            .steam_app_id
-            .and_then(|app| steam_icon(&umm_gamedef::detect::steam_roots(), app))
-            .and_then(|p| {
+        if let Some(app) = picture_app(&def) {
+            let stem = format!("{GAME_ICON}-{app}");
+            if let Some(url) = read_icon(&dir, &stem) {
+                return Ok(Some(url));
+            }
+            let steam = steam_icon(&umm_gamedef::detect::steam_roots(), app).and_then(|p| {
                 let bytes = fs::read(p).ok()?;
                 let kind = sniff(&bytes)?;
                 Some((bytes, kind))
-            })
-            .or_else(|| {
-                let (root, _) = self.install_path(&def).ok()??;
-                let exe = RelPath::parse(&def.launch.as_ref()?.exe).ok()?;
-                exe_icon(&exe.to_path(&root))
             });
-        let Some((bytes, kind)) = found else {
-            return Ok(None);
-        };
-        // Kept, so the exe is not read again; a failure to keep it only costs that.
-        if fs::create_dir_all(&dir).is_ok() {
-            let _ =
-                umm_store::fsutil::write_atomic(&dir.join(format!("{GAME_ICON}.{kind}")), &bytes);
+            if let Some((bytes, kind)) = steam {
+                return Ok(Some(keep_image(&dir, &stem, &bytes, kind, "image/png")));
+            }
         }
-        let mime = KINDS
-            .iter()
-            .find(|(e, _)| *e == kind)
-            .map_or("image/png", |k| k.1);
-        Ok(Some(data_url(&bytes, mime)))
+        if let Some(url) = read_icon(&dir, GAME_ICON) {
+            return Ok(Some(url));
+        }
+        let found = (|| {
+            let (root, _) = self.install_path(&def).ok()??;
+            let exe = RelPath::parse(&def.launch.as_ref()?.exe).ok()?;
+            exe_icon(&exe.to_path(&root))
+        })();
+        Ok(found.map(|(bytes, kind)| keep_image(&dir, GAME_ICON, &bytes, kind, "image/png")))
     }
 
     /// The game's artwork from Steam's library, shown behind its title, as a `data:` URL:
-    /// kept once found, by app (so a game set up as another app gets that one's), and so it
-    /// stays if Steam clears its cache. `None` for a game Steam does not know, or whose
-    /// artwork Steam has not downloaded.
+    /// kept once found, by app, so it stays if Steam clears its cache. `None` for a game Steam
+    /// does not know, or whose artwork Steam has not downloaded.
     pub fn game_art(&self, game_id: &str) -> Result<Option<String>> {
         let dir = self.data.game(game_id).generated_dir();
-        let Some(app) = self.def(game_id)?.def.detect.steam_app_id else {
+        let Some(app) = picture_app(&self.def(game_id)?.def) else {
             return Ok(None);
         };
         let stem = format!("{GAME_ART}-{app}");
@@ -310,14 +322,7 @@ impl Session {
         let Some(kind) = sniff(&bytes) else {
             return Ok(None);
         };
-        if fs::create_dir_all(&dir).is_ok() {
-            let _ = umm_store::fsutil::write_atomic(&dir.join(format!("{stem}.{kind}")), &bytes);
-        }
-        let mime = KINDS
-            .iter()
-            .find(|(e, _)| *e == kind)
-            .map_or("image/jpeg", |k| k.1);
-        Ok(Some(data_url(&bytes, mime)))
+        Ok(Some(keep_image(&dir, &stem, &bytes, kind, "image/jpeg")))
     }
 
     /// The mod's icon as a `data:` URL: the one its Thunderstore package came with (or the one

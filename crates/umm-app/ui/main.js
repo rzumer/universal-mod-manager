@@ -11,7 +11,7 @@ import { filesTab, configTab } from "./tabs/configs.js";
 import { healthTab } from "./tabs/health.js";
 import { actionsTab } from "./tabs/actions.js";
 import { header, tabs } from "./panel.js";
-import { gameLook } from "./icons.js";
+import { gameLook, lookKey } from "./icons.js";
 
 // The main panel: the game's header, tabs and the tab shown; Settings; or a welcome.
 
@@ -19,7 +19,7 @@ import { gameLook } from "./icons.js";
 /// its accent, as CSS variables on #main, which stays across renders. Set once per game.
 function applyLook(g) {
   const main = $("#main");
-  const id = g?.id ?? "";
+  const id = g ? lookKey(g) : "";
   if (main.dataset.look === id) return;
   main.dataset.look = id;
   main.style.removeProperty("--game-art");

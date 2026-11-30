@@ -110,7 +110,7 @@ impl Session {
         if !setups.contains(&setup) {
             return Err(CoreError::Invalid(format!(
                 "{name} cannot be set up as {}",
-                setup.label(fit.loader.as_deref(), found.own_mods())
+                setup.label(fit.loader.as_deref(), found.own_mods(), None)
             )));
         }
         found.exe = exe.clone();

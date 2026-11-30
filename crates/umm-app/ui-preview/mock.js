@@ -329,14 +329,31 @@ const profiles = {
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 // The sample game's count includes its four subscribed Workshop items.
-const status = (g) => ({ ...g, modCount: mods[g.id].length + (g.id === "example-unity-game" ? 4 : 0), steam: g.id === "example-unity-game", workshop: g.id === "example-unity-game" ? q.get("workshop") || "steam" : null, workshopAvailable: g.id === "example-unity-game" ? (q.get("workshop") === "ask" ? null : q.get("workshop") !== "none") : null });
+// `?baseworkshop` previews the sample game as one run by a mod loader app (as Terraria by
+// tModLoader), with the Workshop of the game it runs beside its own. A game added from the
+// launcher list says its own (`steamStatus`).
+const status = (g) => ({
+  ...g,
+  modCount: mods[g.id].length + (g.id === "example-unity-game" ? 4 : 0),
+  steam: g.id === "example-unity-game",
+  workshop: g.id === "example-unity-game" ? q.get("workshop") || "steam" : null,
+  workshopAvailable: g.id === "example-unity-game" ? (q.get("workshop") === "ask" ? null : q.get("workshop") !== "none") : null,
+  baseWorkshop: g.id === "example-unity-game" && q.has("baseworkshop"),
+  ...g.steamStatus,
+});
 
 const SETUP_LABELS = {
   thunderstore: "BepInEx from Thunderstore",
   bepinex: "BepInEx with your own pack",
   generic: "Generic (no mod loader)",
+  loader_app: "tModLoader",
 };
 const setupOptions = (values) => values.map((value) => ({ value, label: SETUP_LABELS[value] }));
+// Terraria's: with tModLoader (a Steam app of its own), or with its own resource packs.
+const TERRARIA_SETUPS = [
+  { value: "loader_app", label: "tModLoader" },
+  { value: "generic", label: "Built-in mod support" },
+];
 // Per game: the setup its definition says (null = a loader no setup covers), and one chosen in UMM.
 const loaders = {
   "example-unity-game": { defined: "thunderstore", override: null, community: "example-game", otherLoader: null },
@@ -347,8 +364,8 @@ function loaderChoice(game) {
   const current = l.defined;
   return {
     current,
-    currentLabel: SETUP_LABELS[current] || "Set by hand in game.toml",
-    available: setupOptions([...(l.community ? ["thunderstore"] : []), "bepinex", "generic"]),
+    currentLabel: (l.setups || []).find((o) => o.value === current)?.label || SETUP_LABELS[current] || "Set by hand in game.toml",
+    available: l.setups || setupOptions([...(l.community ? ["thunderstore"] : []), "bepinex", "generic"]),
     community: l.community,
     otherLoader: l.otherLoader,
   };
@@ -710,15 +727,32 @@ More text.` : "",
       { appId: 1007, name: "RV There Yet? — The Extremely Long Road Trip Edition: Director's Cut", path: String.raw`D:\SteamLibrary\steamapps\common\RV There Yet The Extremely Long Road Trip Edition`, engine: "Unreal Engine", definedAs: null, community: null, otherLoader: "shimloader", setups: setupOptions(["generic"]) },
       { appId: 1003, name: "Night Courier", path: String.raw`C:\Program Files (x86)\Steam\steamapps\common\NightCourier`, engine: "Unreal Engine", definedAs: null, community: null, otherLoader: null, setups: setupOptions(["generic"]) },
       { appId: 1004, name: "Pixel Harbor", path: String.raw`C:\Program Files (x86)\Steam\steamapps\common\PixelHarbor`, engine: "Unknown engine", definedAs: null, community: null, otherLoader: null, setups: setupOptions(["generic"]) },
+      // A game with a mod loader that is a Steam app of its own, installed too.
+      { appId: 105600, name: "Terraria", path: String.raw`D:\SteamLibrary\steamapps\common\Terraria`, engine: "XNA / FNA", definedAs: null, community: null, otherLoader: null, setups: TERRARIA_SETUPS },
     ],
   }),
   add_steam_games: ({ picks }) =>
     picks.map(({ appId, setup }) => {
       const g = handlers.steam_games().games.find((x) => x.appId === appId);
       const id = g.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-      const label = SETUP_LABELS[setup];
-      games[id] = { id, name: g.name, install: g.path, foundVia: "steam", deployed: false, running: false, canLaunch: true, loader: setup === "generic" ? null : "bepinex", inject: setup === "generic" ? null : "doorstop", setup: label, community: g.community };
-      loaders[id] = { defined: setup, override: null, community: g.community, otherLoader: g.otherLoader };
+      const label = g.setups.find((o) => o.value === setup)?.label || SETUP_LABELS[setup];
+      const pair = g.setups === TERRARIA_SETUPS;
+      const viaLoaderApp = setup === "loader_app";
+      games[id] = {
+        id,
+        name: g.name,
+        install: viaLoaderApp ? String.raw`D:\SteamLibrary\steamapps\common	ModLoader` : g.path,
+        foundVia: "steam",
+        deployed: false,
+        running: false,
+        canLaunch: true,
+        loader: ["generic", "loader_app"].includes(setup) ? null : "bepinex",
+        inject: ["generic", "loader_app"].includes(setup) ? null : "doorstop",
+        setup: label,
+        community: g.community,
+        steamStatus: pair ? { steam: true, workshop: viaLoaderApp ? "profile" : "steam", workshopAvailable: true, baseWorkshop: viaLoaderApp } : undefined,
+      };
+      loaders[id] = { defined: setup, override: null, community: g.community, otherLoader: g.otherLoader, setups: pair ? TERRARIA_SETUPS : undefined };
       mods[id] = [];
       profiles[id] = { Default: { name: "Default", mods: [] } };
       const notes = {
@@ -1132,9 +1166,15 @@ More text.` : "",
     if (games[game].deployed) throw "mods are deployed; revert first";
     const l = loaders[game];
     l.defined = setup;
-    games[game].setup = SETUP_LABELS[setup];
-    games[game].loader = setup === "generic" ? null : "bepinex";
+    games[game].setup = (l.setups || []).find((o) => o.value === setup)?.label || SETUP_LABELS[setup];
+    games[game].loader = ["generic", "loader_app"].includes(setup) ? null : "bepinex";
     games[game].thunderstore = setup === "thunderstore";
+    // Terraria with or without tModLoader: another app's folder and Workshop.
+    if (games[game].steamStatus) {
+      const viaLoaderApp = setup === "loader_app";
+      games[game].steamStatus = { ...games[game].steamStatus, workshop: viaLoaderApp ? "profile" : "steam", baseWorkshop: viaLoaderApp };
+      games[game].install = viaLoaderApp ? String.raw`D:\SteamLibrary\steamapps\common\tModLoader` : String.raw`D:\SteamLibrary\steamapps\common\Terraria`;
+    }
     return loaderChoice(game);
   },
   pick_game_folder: () => ({
