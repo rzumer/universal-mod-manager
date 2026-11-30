@@ -121,7 +121,7 @@ button.icon-btn:hover:not(:disabled) { background: var(--surface-2); border-colo
 .icon { display: inline-flex; width: 16px; height: 16px; }
 .icon svg { width: 16px; height: 16px; fill: currentColor; }
 
-select, input[type="text"], input[type="search"] {
+select, input[type="text"], input[type="search"], input[type="number"] {
   font: inherit;
   color: var(--text);
   background: var(--surface);

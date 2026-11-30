@@ -80,8 +80,8 @@ export function storeRow({ image, imageClass = "", name, site, onOpen, by, versi
         "div",
         { class: "ts-title" },
         h("button", { class: "link ts-name", title: `Open its page on ${site}`, onclick: onOpen }, name, icon("external")),
-        by && h("span", { class: "muted" }, ` by ${by}`),
-        version && h("span", { class: "muted" }, ` · ${version}`),
+        // One span: in this flexbox, a span's leading space would be dropped.
+        (by || version) && h("span", { class: "muted" }, [by && `by ${by}`, version].filter(Boolean).join(" · ")),
         chips,
       ),
       h("div", { class: "ts-desc" }, text),

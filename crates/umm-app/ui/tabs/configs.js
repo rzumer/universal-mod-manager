@@ -167,6 +167,8 @@ export function configSettings(o) {
               "div",
               { class: "muted small" },
               notes.join(" · "),
+              // A space outside the button: one inside it would be trimmed.
+              e.default != null && " ",
               e.default != null &&
                 h(
                   "button",
@@ -180,7 +182,7 @@ export function configSettings(o) {
                       renderMain();
                     },
                   },
-                  " Reset",
+                  "Reset",
                 ),
             ),
           ),
