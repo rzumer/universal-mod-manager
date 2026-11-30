@@ -8,6 +8,7 @@ import { S, attempt, toast } from "../state.js";
 import { renderMain } from "../main.js";
 import { storeBanner, storeBanners, storeCheck, storeList, storeMore, storePage, storeRow, storeRun, storeSearch, storeSelect, storeTab } from "./store.js";
 import { fmtCount } from "./thunderstore.js";
+import { bbcode } from "../richtext.js";
 
 // ----- Nexus Mods tab -----
 
@@ -334,7 +335,7 @@ export function nexusTab(d) {
       onOpen: () => attempt(() => api.openNexusPage(it.url)),
       by: it.author,
       version: it.version,
-      text: it.summary,
+      text: bbcode(it.summary, { inline: true }),
       meta: [`${fmtCount(it.downloads)} downloads`, `${fmtCount(it.endorsements)} endorsements`, it.category, it.updatedAt && `updated ${it.updatedAt.slice(0, 10)}`],
       action: up
         ? h("button", { class: "small", disabled: locked, onclick: () => nexusGet(N.game.domain, it.modId, up[0].newFileId, it.name) }, `Update to ${up[0].newVersion}`)
@@ -388,7 +389,7 @@ export function collectionsView(g, header, locked, playing) {
       onOpen: () => attempt(() => api.openNexusPage(c.url)),
       by: c.author,
       version: c.revision && `revision ${c.revision}`,
-      text: c.summary,
+      text: bbcode(c.summary, { inline: true }),
       meta: [plural(c.modCount, "mod"), c.size && fmtBytes(c.size), `${fmtCount(c.downloads)} downloads`, `${fmtCount(c.endorsements)} endorsements`],
       action: h("button", { class: "small", onclick: () => openCollection(c.slug) }, "List mods…"),
     });
@@ -592,7 +593,7 @@ export async function nexusFilesDialog(it) {
         h("strong", {}, x.name),
         " ",
         h("span", { class: "muted small" }, [x.version, x.category.toLowerCase().replace("_", " "), x.size != null ? fmtBytes(x.size) : null, x.installed ? "installed" : null].filter(Boolean).join(" · ")),
-        x.description && h("span", { class: "nexus-file-desc muted small" }, x.description.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").slice(0, 300)),
+        x.description && h("span", { class: "nexus-file-desc muted small" }, bbcode(x.description, { inline: true, max: 300 })),
       ),
     );
   const files = h("div", { class: "nexus-files" }, current.map(row), old.length > 0 && h("details", {}, h("summary", { class: "muted small" }, `Older versions (${old.length})`), old.map(row)));

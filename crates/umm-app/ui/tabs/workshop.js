@@ -6,6 +6,7 @@ import { S, attempt, toast } from "../state.js";
 import { renderMain } from "../main.js";
 import { storeBanner, storeCheck, storeRow, storeSearch, storeSelect, storeTab } from "./store.js";
 import { fmtCount } from "./thunderstore.js";
+import { bbcode } from "../richtext.js";
 
 // ----- Workshop tab -----
 
@@ -250,7 +251,7 @@ export function workshopTab(d) {
       onOpen: () => open(i.id),
       by: i.author,
       chips: subscribed && h("span", { class: "chip ok" }, "Subscribed"),
-      text: i.description.replace(/\[\/?[a-z0-9=*]+\]/gi, "").slice(0, 200),
+      text: bbcode(i.description, { inline: true, max: 200 }),
       meta: [`${fmtCount(i.subscriptions)} subscribers`, i.fileSize ? fmtBytes(i.fileSize) : null, i.timeUpdated ? `updated ${new Date(i.timeUpdated * 1000).toLocaleDateString()}` : null, i.tags.slice(0, 4).join(", ")],
       action: subscribeButton(i, subscribed),
     });
@@ -269,7 +270,7 @@ export function workshopTab(d) {
         i.updatePending && h("span", { class: "chip", title: "Steam has a newer version, which it downloads on its own" }, "Update pending"),
         !i.title && h("span", { class: "chip warn", title: "Steam does not show it: removed from the Workshop, or private" }, "Unavailable"),
       ],
-      text: i.description.split("\n").find((l) => l.trim())?.replace(/\[\/?[a-z0-9=*]+\]/gi, "").slice(0, 200) || "",
+      text: bbcode(i.description, { inline: true, max: 200 }),
       meta: [i.subscriptions ? `${fmtCount(i.subscriptions)} subscribers` : null, i.size ? fmtBytes(i.size) : null, i.updatedUnix ? `updated ${new Date(i.updatedUnix * 1000).toLocaleDateString()}` : null, i.tags.slice(0, 4).join(", ")],
       dim: !i.subscribed,
       action: h(

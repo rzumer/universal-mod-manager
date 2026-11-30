@@ -137,5 +137,7 @@ export const api = {
   devBuild: () => backend.invoke("dev_build"),
   setWindowTheme: (theme) => backend.invoke("set_window_theme", { theme }),
   openReleasePage: () => backend.invoke("open_release_page"),
+  // A link in text UMM shows (release notes, a mod's description): web addresses only.
+  openLink: (url) => backend.invoke("open_link", { url }),
   installUpdate: () => backend.invoke("install_update"),
 };

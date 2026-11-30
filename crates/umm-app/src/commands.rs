@@ -539,6 +539,17 @@ pub async fn open_package_page(
     open_url(&url)
 }
 
+/// Opens a link in text UMM shows (release notes, a mod's description) in the default
+/// browser: a web address only, never a file or another program's.
+#[tauri::command]
+pub fn open_link(url: String) -> Res<()> {
+    let parsed: tauri::Url = url.parse().map_err(|e| format!("`{url}`: {e}"))?;
+    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+        return Err(format!("`{url}` is not a web address"));
+    }
+    open_url(parsed.as_str())
+}
+
 /// Opens a web page in the default browser. Callers check the URL first.
 pub(crate) fn open_url(url: &str) -> Res<()> {
     // Windows: the URL handler opens the default browser. `explorer <url>` does not do this
