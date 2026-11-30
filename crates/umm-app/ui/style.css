@@ -361,7 +361,9 @@ tr:has(> td > button) > td { vertical-align: middle; }
 .mod-filter-bar .spacer { flex: 1; }
 .banner.info { background: var(--accent-soft, var(--surface)); border-color: transparent; }
 .release-notes { font-size: 13px; max-height: 55vh; overflow: auto; margin: 0; padding-right: 4px; }
-.release-notes > :first-child { margin-top: 0; }
+.release-notes .release + .release { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 4px; }
+.release-notes h3 { font-size: 14px; margin: 10px 0 6px; }
+.release-notes > .release > :first-child, .release-notes > p:first-child { margin-top: 0; }
 
 /* Text from elsewhere, formatted (richtext.js): release notes, mods' descriptions. */
 .rt-h { margin: 12px 0 4px; font-size: 13px; }

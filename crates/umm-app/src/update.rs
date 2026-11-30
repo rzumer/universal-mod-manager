@@ -16,11 +16,20 @@ pub struct UpdateDto {
     pub current: String,
     /// The newer release, if there is one.
     pub version: Option<String>,
-    pub notes: String,
+    /// What changed since the version running: each newer release's notes (Markdown), the
+    /// newest first.
+    pub notes: Vec<NotesDto>,
     /// Whether UMM can install it itself (an installer for this system); otherwise its page
     /// is opened to download it.
     pub installable: bool,
     pub size: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotesDto {
+    pub version: String,
+    pub text: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -40,7 +49,15 @@ pub async fn check_update(state: State<'_, AppState>, prerelease: Option<bool>) 
         let dto = UpdateDto {
             current: CURRENT_VERSION.to_string(),
             version: r.as_ref().map(|r| r.version.clone()),
-            notes: r.as_ref().map(|r| r.notes.clone()).unwrap_or_default(),
+            notes: r.as_ref().map_or_else(Vec::new, |r| {
+                r.notes
+                    .iter()
+                    .map(|n| NotesDto {
+                        version: n.version.clone(),
+                        text: n.text.clone(),
+                    })
+                    .collect()
+            }),
             installable: r.as_ref().is_some_and(|r| r.installer.is_some()),
             size: r
                 .as_ref()

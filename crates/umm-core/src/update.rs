@@ -8,9 +8,6 @@ use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use umm_sources::net::{Http, Progress};
 
-/// UMM's latest release (pre-releases left out).
-pub const RELEASES_API: &str =
-    "https://api.github.com/repos/rzumer/universal-mod-manager/releases/latest";
 /// UMM's recent releases, pre-releases included, newest first.
 pub const RELEASES_LIST: &str =
     "https://api.github.com/repos/rzumer/universal-mod-manager/releases?per_page=20";
@@ -21,12 +18,20 @@ pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
     pub version: String,
-    /// What changed, as the release says (Markdown).
-    pub notes: String,
+    /// What changed since the version running: the notes of every release newer than it, the
+    /// newest first.
+    pub notes: Vec<Notes>,
     /// Its page on GitHub.
     pub page: String,
     /// Its installer for this system, when it has one UMM can run.
     pub installer: Option<Installer>,
+}
+
+/// What one release changed, as it says (Markdown).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notes {
+    pub version: String,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,38 +131,32 @@ fn github(http: &dyn Http, url: &str) -> Result<Option<Vec<u8>>> {
     }
 }
 
-/// The latest release, when it is newer than `current`. With `prerelease`, pre-releases
+/// The latest release, when it is newer than `current`, with the notes of every release
+/// since `current` (one skipped or missed is in them too). With `prerelease`, pre-releases
 /// count too: the newest of UMM's recent releases, a pre-release or not.
 pub fn check(http: &dyn Http, current: &str, prerelease: bool) -> Result<Option<Release>> {
-    let r = if prerelease {
-        let Some(body) = github(http, RELEASES_LIST)? else {
-            return Ok(None);
-        };
-        let all: Vec<ApiRelease> = serde_json::from_slice(&body)
-            .map_err(|e| CoreError::Invalid(format!("reading GitHub's releases: {e}")))?;
-        let newest = all
-            .into_iter()
-            .filter(|r| !r.draft && parse_version(&r.tag_name).is_some())
-            .max_by(|a, b| compare_versions(&a.tag_name, &b.tag_name).unwrap_or(Ordering::Equal));
-        match newest {
-            Some(r) => r,
-            None => return Ok(None),
-        }
-    } else {
-        let Some(body) = github(http, RELEASES_API)? else {
-            return Ok(None);
-        };
-        let r: ApiRelease = serde_json::from_slice(&body)
-            .map_err(|e| CoreError::Invalid(format!("reading GitHub's latest release: {e}")))?;
-        if r.draft || r.prerelease {
-            return Ok(None);
-        }
-        r
-    };
-    let version = r.tag_name.trim_start_matches(['v', 'V']).to_string();
-    if compare_versions(&version, current) != Some(Ordering::Greater) {
+    let Some(body) = github(http, RELEASES_LIST)? else {
         return Ok(None);
-    }
+    };
+    let all: Vec<ApiRelease> = serde_json::from_slice(&body)
+        .map_err(|e| CoreError::Invalid(format!("reading GitHub's releases: {e}")))?;
+    let mut newer: Vec<ApiRelease> = all
+        .into_iter()
+        .filter(|r| !r.draft && (prerelease || !r.prerelease))
+        .filter(|r| compare_versions(&r.tag_name, current) == Some(Ordering::Greater))
+        .collect();
+    newer.sort_by(|a, b| compare_versions(&b.tag_name, &a.tag_name).unwrap_or(Ordering::Equal));
+    let version = |r: &ApiRelease| r.tag_name.trim_start_matches(['v', 'V']).to_string();
+    let notes = newer
+        .iter()
+        .map(|r| Notes {
+            version: version(r),
+            text: r.body.clone().unwrap_or_default(),
+        })
+        .collect();
+    let Some(r) = newer.into_iter().next() else {
+        return Ok(None);
+    };
     Ok(Some(Release {
         installer: pick_installer(&r.assets).map(|a| Installer {
             name: a.name.clone(),
@@ -165,8 +164,8 @@ pub fn check(http: &dyn Http, current: &str, prerelease: bool) -> Result<Option<
             size: a.size,
             digest: a.digest.clone(),
         }),
-        version,
-        notes: r.body.unwrap_or_default(),
+        version: version(&r),
+        notes,
         page: r.html_url,
     }))
 }
@@ -346,9 +345,7 @@ mod tests {
             pre("v1.0.1", false, false),
             pre("nightly", true, false),
         ]);
-        let http = FakeHttp::default()
-            .with(RELEASES_LIST, list.to_string())
-            .with(RELEASES_API, release("v1.0.1", serde_json::json!([])));
+        let http = FakeHttp::default().with(RELEASES_LIST, list.to_string());
         // The draft is no release; the beta is newer than 1.0.1.
         let r = check(&http, "1.0.0", true).unwrap().unwrap();
         assert_eq!(r.version, "1.1.0-beta.2");
@@ -360,6 +357,34 @@ mod tests {
         // Running the beta already, or 1.1.0 itself: nothing newer.
         assert!(check(&http, "1.1.0-beta.2", true).unwrap().is_none());
         assert!(check(&http, "1.1.0", true).unwrap().is_none());
+    }
+
+    #[test]
+    fn the_notes_cover_every_release_since_the_one_running() {
+        let r = |tag: &str, prerelease: bool| {
+            serde_json::json!({
+                "tag_name": tag, "body": format!("In {tag}"), "html_url": "https://github.com/x/releases/1",
+                "draft": false, "prerelease": prerelease, "assets": []
+            })
+        };
+        // Not in order, as a list may come.
+        let list = serde_json::json!([
+            r("v1.0.1", false),
+            r("v1.2.0", false),
+            r("v1.2.0-beta.1", true),
+            r("v1.0.0", false),
+            r("v1.1.0", false),
+        ]);
+        let http = FakeHttp::default().with(RELEASES_LIST, list.to_string());
+        let got = check(&http, "1.0.0", false).unwrap().unwrap();
+        assert_eq!(got.version, "1.2.0");
+        let versions: Vec<&str> = got.notes.iter().map(|n| n.version.as_str()).collect();
+        assert_eq!(versions, ["1.2.0", "1.1.0", "1.0.1"]);
+        assert_eq!(got.notes[1].text, "In v1.1.0");
+        // With pre-releases, the beta in its place.
+        let got = check(&http, "1.1.0", true).unwrap().unwrap();
+        let versions: Vec<&str> = got.notes.iter().map(|n| n.version.as_str()).collect();
+        assert_eq!(versions, ["1.2.0", "1.2.0-beta.1"]);
     }
 
     #[test]
@@ -399,11 +424,11 @@ mod tests {
             {"name": "universal-mod-manager_9.0.0_amd64.AppImage", "browser_download_url": "https://dl/appimage", "size": 3}
         ]);
         let http = FakeHttp::default()
-            .with(RELEASES_API, release("v9.0.0", assets))
+            .with(RELEASES_LIST, format!("[{}]", release("v9.0.0", assets)))
             .with("https://dl/setup", body.to_vec());
         let r = check(&http, "0.4.0", false).unwrap().unwrap();
         assert_eq!(r.version, "9.0.0");
-        assert_eq!(r.notes, "Fixes");
+        assert_eq!(r.notes[0].text, "Fixes");
         if cfg!(windows) {
             let i = r.installer.unwrap();
             assert!(i.name.ends_with("-setup.exe"));

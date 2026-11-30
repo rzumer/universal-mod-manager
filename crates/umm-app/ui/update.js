@@ -86,10 +86,23 @@ function installButton(u) {
   return h("button", { class: "small primary", onclick: () => install(u) }, "Install and restart");
 }
 
+/// Every release since the version running, the newest first, each under its version when
+/// there are several.
+function releaseNotes(u) {
+  const notes = (u.notes || []).filter((n) => n.text.trim());
+  if (!notes.length) return h("div", { class: "release-notes" }, h("p", { class: "muted" }, "This release has no notes."));
+  return h(
+    "div",
+    { class: "release-notes" },
+    notes.map((n) => h("section", { class: "release" }, notes.length > 1 && h("h3", {}, `UMM ${n.version}`), markdown(n.text))),
+  );
+}
+
 async function whatsNew(u) {
+  const several = (u.notes || []).length > 1;
   const choice = await modal({
-    title: `What's new in UMM ${u.version}`,
-    body: h("div", { class: "release-notes" }, u.notes.trim() ? markdown(u.notes) : h("p", { class: "muted" }, "This release has no notes.")),
+    title: several ? `What's new since UMM ${u.current}` : `What's new in UMM ${u.version}`,
+    body: releaseNotes(u),
     actions: [
       { label: "Release page", value: "page", class: "ghost" },
       { label: u.installable ? "Install and restart" : "Close", value: u.installable ? "install" : null, class: "primary", focus: true },

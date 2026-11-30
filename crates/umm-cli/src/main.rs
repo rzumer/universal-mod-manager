@@ -777,9 +777,10 @@ fn run(cli: Cli) -> Result<()> {
                 "UMM {} is available (you have {current}): {}",
                 r.version, r.page
             );
-            if !r.notes.trim().is_empty() {
-                println!("\n{}\n", r.notes.trim());
+            for n in r.notes.iter().filter(|n| !n.text.trim().is_empty()) {
+                println!("\n## {}\n\n{}", n.version, n.text.trim());
             }
+            println!();
             match (&r.installer, download) {
                 (Some(i), true) => {
                     let path = s.download_update(i, &mut |_, _| {})?;
