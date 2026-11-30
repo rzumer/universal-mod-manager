@@ -726,6 +726,18 @@ pub fn set_placement(game: &GameDir, id: &str, placement: Option<Placement>) -> 
     Ok(meta)
 }
 
+/// Names a mod as its own files do (a Left 4 Dead 2 addon's title), with their version when
+/// they give one.
+pub fn set_title(game: &GameDir, id: &str, name: &str, version: Option<&str>) -> Result<ModMeta> {
+    let mut meta = load_mod(game, id)?;
+    meta.name = name.to_string();
+    if let Some(v) = version {
+        meta.version = Some(v.to_string());
+    }
+    write_toml(&game.mod_dir(id).join(MOD_META_FILE), &meta)?;
+    Ok(meta)
+}
+
 /// Sets the protected game files a mod may replace (paths in the game folder), each once.
 pub fn set_replaces(game: &GameDir, id: &str, replaces: &[String]) -> Result<ModMeta> {
     let mut meta = load_mod(game, id)?;

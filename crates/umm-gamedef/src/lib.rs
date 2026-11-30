@@ -382,6 +382,10 @@ pub enum PluginListFormat {
     /// tModLoader: `enabled.json` in its mods folder, a JSON array of the enabled mods'
     /// names, by the name inside each `.tmod` file there. Each file is named after it.
     TmodloaderJson,
+    /// Left 4 Dead 2: `"<file>.vpk" "1"` (or `"0"`) lines in the `AddonList` block of
+    /// `left4dead2/addonlist.txt`, a `.vpk` each in `left4dead2/addons`. Workshop items are
+    /// `workshop\<id>.vpk`, downloaded by the game into `addons/workshop`.
+    AddonList,
 }
 
 /// A tModLoader mod's file extension.

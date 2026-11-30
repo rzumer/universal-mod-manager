@@ -414,6 +414,8 @@ impl Session {
     ) -> Result<ModMeta> {
         let def = self.def(id)?;
         let game = self.data.game(id);
+        // Named and versioned by the site it came from, else (for some games) by its files.
+        let (named, versioned) = (opts.name.is_some(), opts.version.is_some());
         // A mod (not the loader pack, whose paths UMM reads) gets a placement instead of
         // having its wrapper folders stripped: its files stay as extracted.
         let is_loader = def
@@ -473,6 +475,19 @@ impl Session {
             meta
         } else {
             umm_store::set_replaces(&game, &meta.id, &replaces)?
+        };
+        let title = (!named)
+            .then(|| crate::games::integration(&def.def))
+            .flatten()
+            .and_then(|g| g.mod_title(&game.mod_files_dir(&meta.id)));
+        let meta = match title {
+            Some((name, version)) => umm_store::set_title(
+                &game,
+                &meta.id,
+                &name,
+                version.as_deref().filter(|_| !versioned),
+            )?,
+            None => meta,
         };
         let mut p = umm_store::load_profile(&game, profile)?;
         if p.position(&meta.id).is_none() {

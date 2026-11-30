@@ -793,6 +793,14 @@ fn every_game_drafts_into_a_definition_that_is_still_that_game() {
         ),
         ("kenshi", game("kenshi", &["kenshi_x64.exe"])),
         (
+            "l4d",
+            game("l4d", &["left4dead.exe", "left4dead/pak01_dir.vpk"]),
+        ),
+        (
+            "l4d2",
+            game("l4d2", &["left4dead2.exe", "left4dead2/pak01_dir.vpk"]),
+        ),
+        (
             "cyberpunk",
             game(
                 "cp",

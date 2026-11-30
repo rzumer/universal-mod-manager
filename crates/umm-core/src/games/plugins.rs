@@ -8,7 +8,7 @@
 //! merging the mods' entries into the user's, Workshop items, planning it) is here. Only the
 //! list changes; the rest of the file is kept as it is.
 
-use crate::games::{bethesda, factorio, kenshi, morrowind, oni, rimworld, tmodloader, xcom2};
+use crate::games::{bethesda, factorio, kenshi, l4d2, morrowind, oni, rimworld, tmodloader, xcom2};
 use crate::{Result, Session};
 use std::collections::HashSet;
 use std::fs;
@@ -77,6 +77,12 @@ pub(crate) trait ModList: Sync {
         None
     }
 
+    /// Whether such an entry is also added where the user's list does not have it yet: for a
+    /// game that adds the items it downloads turned on (Left 4 Dead 2).
+    fn workshop_toggle_adds(&self) -> bool {
+        false
+    }
+
     /// What the list names, for the interface: `plugins`, `mods` (a folder or file each), or
     /// `dated` (plugins the game loads in the order of their file dates).
     fn kind(&self) -> &'static str {
@@ -103,6 +109,7 @@ pub(crate) fn mod_list(format: PluginListFormat) -> &'static dyn ModList {
         PluginListFormat::KenshiCfg => &kenshi::Kenshi,
         PluginListFormat::XcomIni => &xcom2::Xcom2,
         PluginListFormat::TmodloaderJson => &tmodloader::TModLoader,
+        PluginListFormat::AddonList => &l4d2::L4D2,
     }
 }
 
@@ -269,9 +276,16 @@ impl Session {
             }
         }
         // Entries the game writes for its Workshop items: on or off as the profile says.
-        let toggled: std::collections::HashMap<String, bool> = profile
+        let toggles: Vec<(String, bool, String)> = profile
             .workshop()
-            .filter_map(|(i, on)| Some((list.workshop_toggle(i)?.to_lowercase(), on)))
+            .filter_map(|(i, on)| {
+                let entry = list.workshop_toggle(i)?;
+                Some((entry, on, format!("{}{i}", umm_store::WORKSHOP_PREFIX)))
+            })
+            .collect();
+        let toggled: std::collections::HashMap<String, bool> = toggles
+            .iter()
+            .map(|(e, on, _)| (e.to_lowercase(), *on))
             .collect();
         if ours.is_empty() && off.is_empty() && toggled.is_empty() {
             return Ok(None);
@@ -298,6 +312,20 @@ impl Session {
         for e in &mut entries {
             if let Some(on) = toggled.get(&e.name.to_lowercase()) {
                 e.enabled = *on;
+            }
+        }
+        if list.workshop_toggle_adds() {
+            let listed: HashSet<String> = entries.iter().map(|e| e.name.to_lowercase()).collect();
+            let mut added = HashSet::new();
+            for (name, on, owner) in toggles {
+                let key = name.to_lowercase();
+                if !listed.contains(&key) && added.insert(key) {
+                    entries.push(PluginEntry {
+                        name,
+                        enabled: on,
+                        owner: Some(owner),
+                    });
+                }
             }
         }
         let mut seen = HashSet::new();

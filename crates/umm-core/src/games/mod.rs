@@ -8,6 +8,7 @@ mod drafts;
 pub mod factorio;
 pub mod fromsoft;
 pub mod kenshi;
+pub mod l4d2;
 pub mod larian;
 pub mod modfile;
 pub mod morrowind;
@@ -94,6 +95,13 @@ pub(crate) trait GameIntegration: GameKind {
         BTreeMap::new()
     }
 
+    /// The name (and version, when given) a mod's own files say it has, from its stored files
+    /// (`files`): what a mod imported without a site's name is called (a Left 4 Dead 2
+    /// addon's title).
+    fn mod_title(&self, _files: &Path) -> Option<(String, Option<String>)> {
+        None
+    }
+
     /// Whether a mod's file (a path in the mod) is a descriptor of the kind UMM writes the
     /// game its own of (a Paradox mod's launcher `.mod`), so it is left out.
     fn is_mod_descriptor(&self, _file: &str) -> bool {
@@ -123,6 +131,8 @@ games![
     bethesda::Bethesda,
     rimworld::RimWorld,
     kenshi::Kenshi,
+    l4d2::L4D2,
+    l4d2::L4D,
     stardew::Stardew,
     redengine::Cyberpunk,
     redengine::Witcher3,
