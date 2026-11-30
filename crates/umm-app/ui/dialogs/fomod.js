@@ -152,7 +152,7 @@ export async function fomodDialog(m) {
           h("label", { class: "field" }, h("span", {}, "Into this game folder"), targetIn, h("datalist", { id: "fomod-game-folders" }, view.gameFolders.map((d) => h("option", { value: d })))),
           h("p", { class: "muted small" }, `UMM suggests ${view.suggestedTarget ? `"${view.suggestedTarget}"` : "the game folder itself"}, from what the game folder already holds. `, view.suggestedTarget !== target && h("button", { class: "link inline-link", onclick: () => ((target = view.suggestedTarget), reload()) }, "Apply")),
           view.needsUnmet && h("p", { class: "banner warn" }, "The mod says it needs something this game does not have (another mod, or a newer version of the game). It may not work."),
-          view.missing.length > 0 && h("p", { class: "small error-text" }, `The installer names files the archive does not have: ${view.missing.slice(0, 4).join(", ")}${view.missing.length > 4 ? "…" : ""}`),
+          view.missing.length > 0 && h("p", { class: "small error-text" }, `The installer names files the archive does not have: ${view.missing.slice(0, 4).join(", ")}${view.missing.length > 4 ? "..." : ""}`),
           h("p", { class: "muted small" }, `${plural(view.files.length, "file")} to install:`),
           h(
             "div",

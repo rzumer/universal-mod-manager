@@ -234,7 +234,7 @@ impl Inspection {
 }
 
 /// The name UMM gives a game's user folder outside the game folder in its definition
-/// (Paradox games, Factorio): `@user/…` in its install rules.
+/// (Paradox games, Factorio): `@user/...` in its install rules.
 pub const USER_FOLDER: &str = "user";
 
 fn by_size(mut exes: Vec<(String, u64)>) -> Vec<String> {
@@ -312,7 +312,7 @@ fn engine_of(root: &Path, exes: &mut Vec<String>) -> (Engine, Option<String>) {
         }
         return (Engine::Unreal, project);
     }
-    // GameMaker: its data file next to the exe, a real one (`FORM` … `GEN8`).
+    // GameMaker: its data file next to the exe, a real one (`FORM` ... `GEN8`).
     let gamemaker_data = fs::read_dir(root).ok().and_then(|rd| {
         rd.flatten()
             .find(|e| {

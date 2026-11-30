@@ -32,7 +32,7 @@ pub struct Shape {
     pub notes: Vec<Note>,
     /// Files no mod may replace, besides the exes.
     pub protect: Vec<String>,
-    /// Its user folder outside the game folder (with variables): `@user/…` in its rules.
+    /// Its user folder outside the game folder (with variables): `@user/...` in its rules.
     pub user_folder: Option<String>,
     /// Its install rules without a mod loader; none: every file keeps its path.
     pub install: Vec<InstallRule>,

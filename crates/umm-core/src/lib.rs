@@ -17,7 +17,7 @@ mod sources;
 mod steam;
 pub mod update;
 
-// Used by path from outside: `umm_core::workshop::…`, `umm_core::vcdiff::…`.
+// Used by path from outside: `umm_core::workshop::...`, `umm_core::vcdiff::...`.
 pub use patching::vcdiff;
 use patching::{godotml, patcher, weidu};
 use sources::ts;

@@ -95,11 +95,11 @@ pub struct GameDef {
     pub writable: Vec<String>,
     /// Folders outside the game folder that mods go to, by name: an absolute path with
     /// variables (see [`expand_path`]: `%DOCUMENTS%/Paradox Interactive/Crusader Kings III`).
-    /// Install rules target one as `@<name>/…`; deploying there is journaled like the game
+    /// Install rules target one as `@<name>/...`; deploying there is journaled like the game
     /// folder.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub folders: BTreeMap<String, String>,
-    /// A Paradox game (Crusader Kings III, Stellaris…): mods are folders in its user folder's
+    /// A Paradox game (Crusader Kings III, Stellaris...): mods are folders in its user folder's
     /// `mod/`, each found by a `.mod` descriptor beside it, and enabled in `dlc_load.json`
     /// (Crusader Kings II: `settings.txt`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -201,7 +201,7 @@ pub enum ParadoxList {
     /// their mod's folder as an absolute path.
     #[default]
     DlcLoad,
-    /// `settings.txt`'s `last_mods={…}` (Crusader Kings II). Descriptors give their mod's
+    /// `settings.txt`'s `last_mods={...}` (Crusader Kings II). Descriptors give their mod's
     /// folder relative to the user folder (`mod/<mod>`).
     Settings,
 }
@@ -255,7 +255,7 @@ pub struct Launch {
     #[serde(default)]
     pub process_names: Vec<String>,
     /// Launch the game as usual even when a script extender's loader (`fose_loader.exe`,
-    /// `skse64_loader.exe`…) is beside its exe: for an extender set up in Steam's launch
+    /// `skse64_loader.exe`...) is beside its exe: for an extender set up in Steam's launch
     /// options, or loaded by a patched game exe.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ignore_extender_loader: bool,
@@ -325,7 +325,7 @@ pub struct Plugins {
     pub format: PluginListFormat,
     /// The folder holding plugins, relative to the game folder. For the formats listing mod
     /// folders ([`PluginListFormat::lists_mod_folders`]), the folder holding one folder per
-    /// mod (`@<folder>/…` for one of [`GameDef::folders`]).
+    /// mod (`@<folder>/...` for one of [`GameDef::folders`]).
     #[serde(default = "default_plugin_folder")]
     pub folder: String,
     /// When this setting of an ini file in the game folder holds, the list is in the game
@@ -366,7 +366,7 @@ pub enum PluginListFormat {
     /// RimWorld: active mods as `<li>` entries of `<activeMods>` in `ModsConfig.xml`, in load
     /// order, by the `packageId` in each mod's `About/About.xml`.
     RimworldXml,
-    /// Factorio: `{"name": …, "enabled": …}` objects in the `mods` array of `mod-list.json`,
+    /// Factorio: `{"name": ..., "enabled": ...}` objects in the `mods` array of `mod-list.json`,
     /// by the `name` in each mod's `info.json`. Each mod's folder is named after it.
     FactorioJson,
     /// Oxygen Not Included: the `mods` array of `mods.json`, each mod by its folder in
@@ -481,7 +481,7 @@ pub struct IniSetting {
 /// through Proton, its prefix's.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PathVars {
-    /// The Windows user's folder in the game's prefix (`…/pfx/drive_c/users/steamuser`).
+    /// The Windows user's folder in the game's prefix (`.../pfx/drive_c/users/steamuser`).
     pub prefix_user: Option<PathBuf>,
 }
 

@@ -1,5 +1,5 @@
 //! Mods' config files, to read and edit from UMM: those the mod loader keeps in a profile's
-//! runtime folder (`BepInEx/config/*.cfg`, MelonLoader's `UserData/`, …), and the profile's
+//! runtime folder (`BepInEx/config/*.cfg`, MelonLoader's `UserData/`, ...), and the profile's
 //! copies of settings files mods put in the game folder (see [`crate::settings`]), listed
 //! under [`GAME_SETTINGS`]. Plugins create the first kind on the game's first run; UMM's sync
 //! leaves files the user edited alone, so edits made here stay.
@@ -52,7 +52,7 @@ pub struct ConfigEntry {
     pub key: String,
     pub value: String,
     pub description: String,
-    /// `Boolean`, `Int32`, `Single`, `String`, an enum's name…
+    /// `Boolean`, `Int32`, `Single`, `String`, an enum's name...
     pub kind: Option<String>,
     pub default: Option<String>,
     /// The values it accepts (an enum's, or a list the plugin gave).

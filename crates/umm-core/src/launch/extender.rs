@@ -1,4 +1,4 @@
-//! Script extenders (SKSE, F4SE…): their loader starts the game when it is there.
+//! Script extenders (SKSE, F4SE...): their loader starts the game when it is there.
 
 use super::*;
 

@@ -50,7 +50,7 @@ export function renderSidebar() {
         { class: "sidebar-empty" },
         h("strong", {}, "No games yet"),
         h("p", {}, "Pick the games you want to mod from your Steam, GOG or Epic libraries."),
-        h("button", { class: "primary small", onclick: () => addGames() }, "Add from launcher…"),
+        h("button", { class: "primary small", onclick: () => addGames() }, "Add from launcher..."),
         h(
           "p",
           { class: "fine" },
@@ -67,8 +67,8 @@ export function renderSidebar() {
       ? h(
           "div",
           { class: "add-games" },
-          h("button", { class: "ghost small", onclick: () => addGames() }, "+ Add from launcher…"),
-          h("button", { class: "ghost small", onclick: addManually }, "+ Add manually…"),
+          h("button", { class: "ghost small", onclick: () => addGames() }, "+ Add from launcher..."),
+          h("button", { class: "ghost small", onclick: addManually }, "+ Add manually..."),
         )
       : "",
     h(

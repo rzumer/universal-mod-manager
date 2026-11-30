@@ -86,11 +86,11 @@ function fixButton(fix) {
     case "revert":
       return h("button", { class: "small", onclick: revertNow, disabled: playing, title: playing ? "The game is running: UMM restores the folder when it exits." : null }, "Restore now");
     case "setGameFolder":
-      return h("button", { class: "small", onclick: changeInstall }, "Set folder…");
+      return h("button", { class: "small", onclick: changeInstall }, "Set folder...");
     case "openFolder":
       return h("button", { class: "small ghost", onclick: () => attempt(() => api.openFolder(fix.path)) }, "Open folder");
     case "importLoader":
-      return h("button", { class: "small", onclick: () => importLoader(fix.id) }, "Import…");
+      return h("button", { class: "small", onclick: () => importLoader(fix.id) }, "Import...");
     default:
       return null;
   }
@@ -99,7 +99,7 @@ function fixButton(fix) {
 export function healthTab() {
   const findings =
     S.health === "loading" || S.health === null
-      ? h("div", { class: "loading" }, h("span", { class: "spinner" }), S.healthVerifying ? "Reading every installed mod's files…" : "Checking…")
+      ? h("div", { class: "loading" }, h("span", { class: "spinner" }), S.healthVerifying ? "Reading every installed mod's files..." : "Checking...")
       : h(
           "ul",
           { class: "findings" },

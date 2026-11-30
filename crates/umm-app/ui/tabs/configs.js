@@ -286,7 +286,7 @@ export function configTab(d) {
         h("div", { class: "mod-name" }, f.name, f.version && h("span", { class: "version" }, f.version)),
         h("div", { class: "mod-meta" }, h("span", { class: "path-text" }, shownPath(f)), f.owner && h("span", {}, `game folder, from ${f.owner}`), f.modifiedUnix ? h("span", {}, `changed ${new Date(f.modifiedUnix * 1000).toLocaleString()}`) : null),
       ),
-      h("button", { class: "small", onclick: () => openConfig(f.path) }, f.bepinex ? "Edit…" : "Edit as text…"),
+      h("button", { class: "small", onclick: () => openConfig(f.path) }, f.bepinex ? "Edit..." : "Edit as text..."),
     );
   return h(
     "section",
@@ -299,7 +299,7 @@ export function configTab(d) {
       h("button", { class: "ghost small", onclick: loadConfigs }, "Refresh"),
     ),
     !list
-      ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Loading configs…")
+      ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Loading configs...")
       : list.error
         ? h("p", { class: "muted" }, "The config files could not be listed.")
         : !list.files.length
@@ -312,7 +312,7 @@ export function configTab(d) {
 
 export function filesTab() {
   if (S.plan === "loading" || S.plan === null)
-    return h("section", { class: "panel" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Building the plan…"));
+    return h("section", { class: "panel" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Building the plan..."));
   const p = S.plan;
   const runtimeDirs = {
     bepinex: "BepInEx/",
@@ -356,7 +356,7 @@ export function filesTab() {
           s.owner,
           h("code", {}, s.file),
           s.allow
-            ? h("span", { class: "skip-why" }, s.reason, h("button", { class: "small", onclick: () => allowReplace(s.owner, s.allow, true) }, "Allow…"))
+            ? h("span", { class: "skip-why" }, s.reason, h("button", { class: "small", onclick: () => allowReplace(s.owner, s.allow, true) }, "Allow..."))
             : s.reason,
         ]),
       ),

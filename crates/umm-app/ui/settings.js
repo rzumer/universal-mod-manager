@@ -119,7 +119,7 @@ function updates(i) {
 function linkButtons(i) {
   const st = i?.link;
   const what = 'Register UMM as the URL handler for the "Install with Mod Manager" button on thunderstore.io and the "Mod Manager Download" button on nexusmods.com.';
-  if (!st) return group("Install buttons on mod sites", row("Install buttons", i ? "Their state could not be read." : "Checking…"));
+  if (!st) return group("Install buttons on mod sites", row("Install buttons", i ? "Their state could not be read." : "Checking..."));
   if (!st.supported) return group("Install buttons on mod sites", row("Install buttons", "Not available on this system."));
   const now = st.ours ? "On." : st.others.length ? `Off: they open ${st.others.map(programOf).join(", ")}.` : "Off.";
   const set = async (on) => {
@@ -145,9 +145,9 @@ function dataFolder() {
     "Data folder",
     row(
       "Mods, profiles and backups",
-      h("span", { class: "path-text" }, dir || "…"),
+      h("span", { class: "path-text" }, dir || "..."),
       h("button", { class: "small", disabled: !dir, onclick: () => attempt(() => api.openFolder(dir)) }, "Open"),
-      h("button", { class: "small ghost", disabled: !dir, onclick: moveDataFolder }, "Move…"),
+      h("button", { class: "small ghost", disabled: !dir, onclick: moveDataFolder }, "Move..."),
     ),
     h("p", { class: "muted small settings-note" }, "For optimal performance, keep the data folder on the same drive as modded games."),
   );

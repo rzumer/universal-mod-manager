@@ -240,7 +240,7 @@ fn single_lookup(d: &[u8], app_id: u32, path: &[&str]) -> Option<Option<Leaf>> {
         let next = r.at.checked_add(size)?;
         if id == app_id {
             r.at = r.at.checked_add(before)?;
-            // The object is the root's one section: `appinfo { … }`.
+            // The object is the root's one section: `appinfo { ... }`.
             return find(&mut r, &keys, path);
         }
         r.at = next;
@@ -269,7 +269,7 @@ mod tests {
             o.extend(w.as_bytes());
             o.push(0);
         }
-        o.extend([0x08, 0x00]); // a section after it: depots { … }
+        o.extend([0x08, 0x00]); // a section after it: depots { ... }
         o.extend(5u32.to_le_bytes());
         o.push(0x02);
         o.extend(4u32.to_le_bytes()); // a workshop_visible elsewhere does not count

@@ -34,7 +34,7 @@ export async function addManually() {
       h("p", { class: "muted small path-text" }, info.folder),
       h("p", { class: "muted small" }, `Found: ${found}`),
       info.steamAppId &&
-        h("p", { class: "banner warn" }, `This is ${info.steamName} from Steam. Add from launcher sets it up with its Steam details, which this form leaves out.`),
+        h("p", { class: "banner warn" }, `This is ${info.steamName} from Steam. Import it with the Add from launcher option for better support and integration with Steam.`),
       h("label", { class: "field" }, h("span", {}, "Name"), name),
       h("label", { class: "field" }, h("span", {}, "Exe to launch"), exe),
       h("label", { class: "field" }, h("span", {}, "Mod loader"), setup),
@@ -103,7 +103,7 @@ export async function addGames(first = "steam") {
     h(
       "div",
       { class: "scrim" },
-      h("div", { class: "modal", role: "status" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Looking for installed games…")),
+      h("div", { class: "modal", role: "status" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Looking for installed games...")),
     ),
   );
   const [steam, stores] = await Promise.allSettled([api.steamGames(), api.storeGames()]);
@@ -120,10 +120,10 @@ export async function addGames(first = "steam") {
     const why = shown.map((l) => h("p", { class: "banner warn" }, `${l.label}: ${l.error}`));
     const v = await modal({
       title: "No installed games found",
-      body: [h("p", {}, "UMM found no games installed by Steam, GOG Galaxy or the Epic Games Launcher. For other games, add them manually by picking their folder."), why],
+      body: [h("p", {}, "UMM found no games installed by Steam, GOG Galaxy or the Epic Games Launcher. Add other games manually by picking their folder."), why],
       actions: [
         { label: "Close", value: null, class: "ghost" },
-        { label: "Add manually…", value: "manual", class: "primary", focus: true },
+        { label: "Add manually...", value: "manual", class: "primary", focus: true },
       ],
     });
     if (v === "manual") addManually();
@@ -192,7 +192,7 @@ export async function addGames(first = "steam") {
       ...panes.map((p) => p.el),
     ],
     actions: [
-      { label: "Add manually…", value: "manual", class: "ghost push-left" },
+      { label: "Add manually...", value: "manual", class: "ghost push-left" },
       { label: "Cancel", value: null, class: "ghost" },
       { label: "Add selected", value: "add", class: "primary" },
     ],

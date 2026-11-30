@@ -523,7 +523,7 @@ impl Session {
         let mods = chosen(&self.weidu_mods(def, profile), r);
         if mods.is_empty() {
             return Err(CoreError::Invalid(
-                "choose a WeiDU mod's components first (Components… in the Mods tab)".into(),
+                "choose a WeiDU mod's components first (Components... in the Mods tab)".into(),
             ));
         }
         let scratch = root.join(WEIDU_SCRATCH);
@@ -787,7 +787,7 @@ impl Session {
         skip(
             plan,
             &waiting,
-            "its components are not chosen yet (Components… in the Mods tab)",
+            "its components are not chosen yet (Components... in the Mods tab)",
         );
         if mods.is_empty() {
             return Ok(());

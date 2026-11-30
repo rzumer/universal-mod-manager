@@ -236,7 +236,7 @@ export function nexusPicker(g) {
     h("p", { class: "muted" }, `UMM did not find "${g.name}" on Nexus Mods by its name. Search for it and pick it; UMM saves the choice in this game's game.toml.`),
     h("div", { class: "ts-toolbar" }, field, h("button", { onclick: () => nexusFindGames(field.value) }, "Search")),
     P.results === null
-      ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Searching…")
+      ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Searching...")
       : P.results.length
         ? h(
             "ul",
@@ -257,7 +257,7 @@ export function nexusPicker(g) {
 export function nexusTab(d) {
   const g = d.game;
   const N = S.nexus;
-  if (!N.game || N.game.game !== g.id) return h("section", { class: "panel" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Looking for this game on Nexus Mods…"));
+  if (!N.game || N.game.game !== g.id) return h("section", { class: "panel" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Looking for this game on Nexus Mods..."));
   if (N.game.error)
     return h("section", { class: "panel" }, h("p", { class: "muted" }, "Nexus Mods could not be reached.", " ", h("button", { class: "link", onclick: () => loadNexus(true) }, "Try again")));
   if (!N.game.domain) return nexusPicker(g);
@@ -311,7 +311,7 @@ export function nexusTab(d) {
           nexusFindGames(name);
         },
       },
-      "Change…",
+      "Change...",
     ),
   ];
   if (N.view === "collections") return collectionsView(g, header, locked, playing);
@@ -340,8 +340,8 @@ export function nexusTab(d) {
       action: up
         ? h("button", { class: "small", disabled: locked, onclick: () => nexusGet(N.game.domain, it.modId, up[0].newFileId, it.name) }, `Update to ${up[0].newVersion}`)
         : it.installed.length
-          ? h("div", { class: "row" }, h("span", { class: "chip ok" }, `Installed ${it.installed.join(", ")}`), h("button", { class: "ghost small", disabled: locked, onclick: () => nexusFilesDialog(it) }, "Files…"))
-          : h("button", { class: "primary small", disabled: locked, onclick: () => nexusFilesDialog(it) }, "Download…"),
+          ? h("div", { class: "row" }, h("span", { class: "chip ok" }, `Installed ${it.installed.join(", ")}`), h("button", { class: "ghost small", disabled: locked, onclick: () => nexusFilesDialog(it) }, "Files..."))
+          : h("button", { class: "primary small", disabled: locked, onclick: () => nexusFilesDialog(it) }, "Download..."),
     });
   };
 
@@ -365,7 +365,7 @@ export function nexusTab(d) {
     ],
     banners,
     count: p && !p.error && `${plural(p.total, "mod")} · downloads open in a UMM window on nexusmods.com · into the profile "${S.profileName}"`,
-    list: storeList(p, { loading: "Loading mods…", noun: "mod", retry: () => loadNexus(false), row }),
+    list: storeList(p, { loading: "Loading mods...", noun: "mod", retry: () => loadNexus(false), row }),
     more: storeMore(p, () => {
       q.offset = p.items.length;
       loadNexus(false, true);
@@ -391,7 +391,7 @@ export function collectionsView(g, header, locked, playing) {
       version: c.revision && `revision ${c.revision}`,
       text: bbcode(c.summary, { inline: true }),
       meta: [plural(c.modCount, "mod"), c.size && fmtBytes(c.size), `${fmtCount(c.downloads)} downloads`, `${fmtCount(c.endorsements)} endorsements`],
-      action: h("button", { class: "small", onclick: () => openCollection(c.slug) }, "List mods…"),
+      action: h("button", { class: "small", onclick: () => openCollection(c.slug) }, "List mods..."),
     });
   return storeTab({
     header,
@@ -414,7 +414,7 @@ export function collectionsView(g, header, locked, playing) {
     ],
     banners: storeBanners(N, g, playing),
     count: p && !p.error && `${plural(p.total, "collection")} · UMM gets a collection's mods one by one, each from its page on nexusmods.com`,
-    list: storeList(p, { loading: "Loading collections…", noun: "collection", retry: () => loadCollections(), row }),
+    list: storeList(p, { loading: "Loading collections...", noun: "collection", retry: () => loadCollections(), row }),
     more: storeMore(p, () => {
       q.offset = p.items.length;
       loadCollections(true);
@@ -448,7 +448,7 @@ export function collectionChecklist(g, header, locked, playing) {
       banners: [],
       list: o.error
         ? h("p", { class: "muted" }, "The collection could not be loaded.", " ", h("button", { class: "link", onclick: () => ((o.error = false), renderMain(), reloadCollection()) }, "Try again"))
-        : h("div", { class: "loading" }, h("span", { class: "spinner" }), "Loading the collection…"),
+        : h("div", { class: "loading" }, h("span", { class: "spinner" }), "Loading the collection..."),
     });
   const required = c.files.filter((f) => !f.optional);
   const optional = c.files.filter((f) => f.optional);
@@ -470,7 +470,7 @@ export function collectionChecklist(g, header, locked, playing) {
       h("button", { class: f.state === "missing" ? "primary small" : "small", disabled: locked || !!N.walk, title, onclick: () => nexusGet(c.domain, f.modId, f.fileId, f.modName) }, text);
     if (f.state === "other")
       return h("div", { class: "row" }, h("span", { class: "chip" }, `Installed ${f.installedVersion || "another file"}`), get(`Get ${f.version || "this file"}`, "Get the file this collection lists"));
-    return get("Get…", "Download it on its page on nexusmods.com");
+    return get("Get...", "Download it on its page on nexusmods.com");
   };
   const row = (f) =>
     storeRow({
@@ -548,7 +548,7 @@ export function requirementList(reqs, onGet) {
           r.notes && h("span", { class: "muted small" }, ` · ${r.notes}`),
           !r.modId && h("span", { class: "muted small" }, " · not on Nexus Mods for this game: install it yourself"),
         ),
-        r.installed ? h("span", { class: "chip ok" }, "Installed") : r.modId ? h("button", { class: "small", onclick: () => onGet(r) }, "Get…") : null,
+        r.installed ? h("span", { class: "chip ok" }, "Installed") : r.modId ? h("button", { class: "small", onclick: () => onGet(r) }, "Get...") : null,
       ),
     ),
   );
@@ -565,7 +565,7 @@ export async function offerRequirements(name, missing) {
       ],
       actions: [
         { label: "Later", value: null, class: "ghost" },
-        { label: `Get ${missing[0].name}…`, value: "get", class: "primary", focus: true },
+        { label: `Get ${missing[0].name}...`, value: "get", class: "primary", focus: true },
       ],
     });
     if (v !== "get") return;
@@ -650,7 +650,7 @@ export function waitForDownload(dir, label) {
     };
     const how = h("p", {}, 'Its page is open in a UMM window. Click "Slow download" there; log in to Nexus Mods in that window first if the page asks. UMM installs the file as soon as it has downloaded.');
     const resumable = h("p", { class: "muted small" }, `A resumable download asks where to save the file: save it in ${dir}, where UMM looks for it, or choose the file here once it is done.`);
-    const waiting = h("div", { class: "loading" }, h("span", { class: "spinner" }), "Waiting for the download…");
+    const waiting = h("div", { class: "loading" }, h("span", { class: "spinner" }), "Waiting for the download...");
     const note = h("p", { class: "muted small" }, "Logging in there keeps you logged in for next time.");
     const reopen = h(
       "p",
@@ -678,7 +678,7 @@ export function waitForDownload(dir, label) {
           browserBtn.remove();
           if (reopen.isConnected) reopen.replaceWith(waiting);
           how.textContent = 'Its page is open in your browser. Click "Slow download" there; log in to Nexus Mods first if the page asks. A resumable download asks where to save the file: save it in your Downloads folder.';
-          waiting.lastChild.textContent = `Waiting for it in ${dir}…`;
+          waiting.lastChild.textContent = `Waiting for it in ${dir}...`;
           note.textContent = "If your browser saves downloads somewhere else, choose the file once it is done.";
         },
       },
@@ -694,7 +694,7 @@ export function waitForDownload(dir, label) {
         { class: "modal-actions" },
         h("button", { class: "ghost", onclick: () => finish(null) }, "Cancel"),
         browserBtn,
-        h("button", { onclick: choose }, "Choose the file…"),
+        h("button", { onclick: choose }, "Choose the file..."),
       ),
     );
     root.replaceChildren(h("div", { class: "scrim" }, dlg));

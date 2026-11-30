@@ -513,7 +513,7 @@ fn evidence(c: &RelPath, target: &str, game: &GameIndex, def: &CompiledDef) -> u
     usize::from(c.depth() > 1 && game.dirs.contains(&join(target, &first)))
 }
 
-/// Single folders wrapping the whole mod ("My Mod 1.2/…", maybe beside its readme), unless the\n/// install rules name them.
+/// Single folders wrapping the whole mod ("My Mod 1.2/...", maybe beside its readme), unless the\n/// install rules name them.
 pub(crate) fn wrapper_chain(rels: &[RelPath], def: &CompiledDef) -> String {
     let keep: Vec<String> = def
         .content_top_dirs()

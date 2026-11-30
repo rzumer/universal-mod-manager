@@ -190,7 +190,7 @@ fn watch<R: Runtime>(app: AppHandle<R>, game: String, record: Vec<PathBuf>, afte
 /// A hidden window on Steam's Workshop site, which subscribes and unsubscribes for the user
 /// with their Steam session (signed in to in the Steam Workshop window, whose cookies it
 /// shares). Its pages have no access to UMM; it reports by going to an address UMM stops
-/// (`/umm-result?…`), which `workshop-action` relays to the main window.
+/// (`/umm-result?...`), which `workshop-action` relays to the main window.
 const SESSION: &str = "steam-session";
 
 /// The address the session window's script reports to.

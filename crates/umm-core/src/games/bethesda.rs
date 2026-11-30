@@ -325,7 +325,7 @@ pub fn top_data_folder(root: &Path) -> Option<String> {
 
 /// Install rules for a Bethesda game without a mod loader: plugins, archives and the data
 /// folder's usual folders go to the data folder (`Data`); everything else, a mod laid out from
-/// the game folder (`Data/…`) included, keeps its path.
+/// the game folder (`Data/...`) included, keeps its path.
 pub fn bethesda_rules(data: &str) -> Vec<umm_gamedef::InstallRule> {
     use umm_gamedef::kind::rule;
     use umm_gamedef::{DATA_ARCHIVE_EXTENSIONS, DATA_DIRS, EXTENDER_DIRS};

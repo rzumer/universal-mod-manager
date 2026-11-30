@@ -54,7 +54,7 @@ function setupDrop() {
 async function main() {
   applyStartupAppearance();
   api.listen("session", onSession);
-  // Text cut short with "…" shows in full on hover, wherever it is.
+  // Text cut short with "..." shows in full on hover, wherever it is.
   document.addEventListener("mouseover", (e) => {
     const el = e.target instanceof Element ? e.target.closest(".mod-meta, .mod-name, .ts-desc, .path, .game-name") : null;
     if (el && !el.title && el.scrollWidth > el.clientWidth) el.title = el.textContent;

@@ -1,6 +1,6 @@
 //! Mount & Blade II: Bannerlord: each mod is a module, a folder in the game folder's
 //! `Modules/` named after the module's id and holding its `SubModule.xml`. The game loads the
-//! modules it is started with (`/singleplayer _MODULES_*Native*…*_MODULES_`), in that order;
+//! modules it is started with (`/singleplayer _MODULES_*Native*...*_MODULES_`), in that order;
 //! its launcher otherwise picks them, from its own list in `LauncherData.xml`.
 //!
 //! UMM starts the game past its launcher with the modules named: the game's own (single

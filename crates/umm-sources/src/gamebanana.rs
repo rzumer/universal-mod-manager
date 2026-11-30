@@ -2,8 +2,8 @@
 //! searching its mods, and a mod's files. None of it needs an account, and files download
 //! straight from their links, each with an MD5 checksum to check it by.
 //!
-//! The API's names are GameBanana's own: `_idRow` for an id, `_s…` strings, `_n…` numbers,
-//! `_ts…` Unix times, `_a…` objects and lists, `_b…` flags.
+//! The API's names are GameBanana's own: `_idRow` for an id, `_s...` strings, `_n...` numbers,
+//! `_ts...` Unix times, `_a...` objects and lists, `_b...` flags.
 
 use crate::net::Http;
 use crate::Site;
@@ -61,7 +61,7 @@ pub struct ModSummary {
     pub views: u64,
     /// Unix time of its last change.
     pub updated: u64,
-    /// It carries content ratings (mature themes, violence, …).
+    /// It carries content ratings (mature themes, violence, ...).
     pub rated: bool,
     /// Marked obsolete by its author.
     pub obsolete: bool,

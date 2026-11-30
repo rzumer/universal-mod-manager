@@ -25,7 +25,7 @@ export async function shareProfile() {
     body,
     actions: [
       { label: "Cancel", value: null, class: "ghost" },
-      { label: "Save as file…", value: "file", class: "" },
+      { label: "Save as file...", value: "file", class: "" },
       { label: "Get a code", value: "code", class: "primary" },
     ],
   });
@@ -71,12 +71,12 @@ export async function importProfile() {
     body: [h("p", {}, "Paste a profile code, or pick an .r2z file. The mods are installed into a new profile."), field],
     actions: [
       { label: "Cancel", value: null, class: "ghost" },
-      { label: "From a file…", value: "file", class: "" },
+      { label: "From a file...", value: "file", class: "" },
       { label: "Import code", value: "code", class: "primary" },
     ],
   });
   if (!choice) return;
-  S.ts.busy = { message: "Importing…" };
+  S.ts.busy = { message: "Importing..." };
   renderMain();
   const r = choice === "code" ? await attempt(() => api.importCode(game, field.value.trim())) : await attempt(() => api.importFile(game));
   S.ts.busy = null;

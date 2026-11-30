@@ -170,7 +170,7 @@ pub struct ImportOptions {
     pub name: Option<String>,
     pub version: Option<String>,
     pub source: Option<String>,
-    /// Unwrap a single top-level folder (`MyMod-1.2/…`) unless its name is in `keep_top_dirs`.
+    /// Unwrap a single top-level folder (`MyMod-1.2/...`) unless its name is in `keep_top_dirs`.
     pub unwrap: bool,
     /// Folder names that are real content, not wrappers (e.g. `BepInEx`). Case-insensitive.
     pub keep_top_dirs: Vec<String>,

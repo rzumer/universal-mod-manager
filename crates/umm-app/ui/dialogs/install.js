@@ -87,7 +87,7 @@ export async function patcherDialog(m) {
     ],
   });
   if (v !== "run") return;
-  S.busy = `Running ${st.exe}…`;
+  S.busy = `Running ${st.exe}...`;
   renderMain();
   const r = await attempt(() => api.runPatcher(game, m.id));
   S.busy = false;

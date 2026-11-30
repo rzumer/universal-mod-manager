@@ -9,7 +9,7 @@ import { tsInstall } from "./tabs/thunderstore.js";
 // ----- Install links from mod sites ("Install with Mod Manager", "Mod Manager Download") -----
 // Whether those buttons open UMM is set in Settings (settings.js).
 
-/// The program in a link handler's command (`"C:\…\r2modman.exe" "%1"`): its path, without
+/// The program in a link handler's command (`"C:\...\r2modman.exe" "%1"`): its path, without
 /// the arguments.
 export function programOf(command) {
   const m = command.match(/^\s*"([^"]+)"/) || command.match(/^\s*(\S+)/);

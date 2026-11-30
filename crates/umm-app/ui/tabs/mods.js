@@ -305,7 +305,7 @@ export function modsTab(d) {
     const input = h("input", {
       type: "search",
       class: "mod-filter",
-      placeholder: "Filter mods…",
+      placeholder: "Filter mods...",
       "aria-label": "Filter mods",
       value: S.modFilter || "",
       oninput: (ev) => {
@@ -379,10 +379,10 @@ export function modsTab(d) {
           h(
             "button",
             { class: "ghost", onclick: () => checkUpdates(d), disabled: S.modUpdates?.busy && S.modUpdates.game === S.gameId },
-            S.modUpdates?.busy && S.modUpdates.game === S.gameId ? "Checking…" : "Check for updates",
+            S.modUpdates?.busy && S.modUpdates.game === S.gameId ? "Checking..." : "Check for updates",
           ),
-        h("button", { onclick: () => importFrom("archive"), disabled: playing || S.busy }, "Import archive…"),
-        h("button", { onclick: () => importFrom("folder"), disabled: playing || S.busy }, "Import folder…"),
+        h("button", { onclick: () => importFrom("archive"), disabled: playing || S.busy }, "Import archive..."),
+        h("button", { onclick: () => importFrom("folder"), disabled: playing || S.busy }, "Import folder..."),
       ),
     ),
     weiduPanel(entries, byId, playing),

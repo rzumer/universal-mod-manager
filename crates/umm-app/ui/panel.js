@@ -59,7 +59,7 @@ export function header(d) {
               )
             : h("span", { class: "muted" }, "Game folder not found"),
           g.foundVia && h("span", { class: "chip" }, g.foundVia),
-          h("button", { class: "link", onclick: changeInstall, disabled: playing }, g.install ? "Change…" : "Set folder…"),
+          h("button", { class: "link", onclick: changeInstall, disabled: playing }, g.install ? "Change..." : "Set folder..."),
         ),
         h(
           "div",
@@ -101,11 +101,11 @@ export function header(d) {
 export function phaseLabel(p) {
   return (
     {
-      deploying: "Deploying mods…",
+      deploying: "Deploying mods...",
       running: "Game running",
-      waiting: "Waiting for Steam…",
-      reverting: "Restoring folder…",
-    }[p] || "Working…"
+      waiting: "Waiting for Steam...",
+      reverting: "Restoring folder...",
+    }[p] || "Working..."
   );
 }
 

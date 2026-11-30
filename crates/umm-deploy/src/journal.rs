@@ -132,7 +132,7 @@ pub struct Journal {
     pub started_unix: u64,
     pub phase: Phase,
     pub ops: Vec<Op>,
-    /// Folders outside the game folder that `@<name>/…` paths are in, as they were when
+    /// Folders outside the game folder that `@<name>/...` paths are in, as they were when
     /// deployed.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub folders: BTreeMap<String, PathBuf>,

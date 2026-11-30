@@ -68,7 +68,7 @@ fn closing(b: &[u8], open: usize) -> Option<usize> {
     None
 }
 
-/// Where the top-level block `key={…}` is: from its key to past its `}`, and its content.
+/// Where the top-level block `key={...}` is: from its key to past its `}`, and its content.
 fn find(text: &str, key: &str) -> Option<(usize, usize, usize, usize)> {
     let b = text.as_bytes();
     let mut depth = 0usize;

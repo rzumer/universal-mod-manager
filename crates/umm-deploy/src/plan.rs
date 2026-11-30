@@ -21,7 +21,7 @@ pub struct Plan {
     /// Entries added to lists in files outside the game folder while deployed.
     pub lists: Vec<PlannedList>,
     /// The game definition's folders outside the game folder, resolved: name → absolute
-    /// path. A target `@<name>/…` goes there (see [`umm_gamedef::folder_of`]).
+    /// path. A target `@<name>/...` goes there (see [`umm_gamedef::folder_of`]).
     pub folders: BTreeMap<String, PathBuf>,
     /// Mods' files over protected game files: those left out, and those allowed.
     pub protected: Vec<ProtectedFile>,
@@ -44,7 +44,7 @@ pub struct PlannedIni {
 }
 
 /// Entries UMM adds to a list block of a file outside the game folder while mods are
-/// deployed (Crusader Kings II's `last_mods={…}` in `settings.txt`), and takes out again
+/// deployed (Crusader Kings II's `last_mods={...}` in `settings.txt`), and takes out again
 /// afterwards; the rest of the file is the game's. The file is created when missing.
 #[derive(Debug, Clone)]
 pub struct PlannedList {

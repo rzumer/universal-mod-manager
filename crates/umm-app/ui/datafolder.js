@@ -20,7 +20,7 @@ export async function moveDataFolder() {
     h(
       "div",
       { class: "scrim" },
-      h("div", { class: "modal", role: "dialog", "aria-modal": "true" }, h("h2", {}, "Moving the data folder…"), h("p", { class: "loading" }, h("span", { class: "spinner" }), "UMM restarts when it is done.")),
+      h("div", { class: "modal", role: "dialog", "aria-modal": "true" }, h("h2", {}, "Moving the data folder..."), h("p", { class: "loading" }, h("span", { class: "spinner" }), "UMM restarts when it is done.")),
     ),
   );
   // On success, UMM restarts and this never returns.

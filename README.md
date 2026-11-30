@@ -49,7 +49,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 - **Patches**: xdelta, G3M patches and UndertaleModTool scripts for GameMaker games (merged when two mods patch the same file), patcher programs, and WeiDU mods for the Infinity Engine games.
 - **Profiles**: as many as you like, each with its own mods, load order and launch options.
 - **Conflicts**: which mod wins each file, before you launch.
-- **Protected game files**: mods don't replace a game's exe by accident. For a patch that ships a rebuilt one, **Allow…** in the **Files** tab (or `umm allow-replace`) lets that mod replace it; the original comes back when the game closes.
+- **Protected game files**: mods don't replace a game's exe by accident. For a patch that ships a rebuilt one, **Allow...** in the **Files** tab (or `umm allow-replace`) lets that mod replace it; the original comes back when the game closes.
 - **Health checks**, a config editor for mods' settings, and installer buttons on mod sites.
 - **Mods' settings per profile**: an `.ini`, `.cfg` or `.json` a mod puts in the game folder is kept for each profile and shows in the **Configs** tab. Changes the game makes to it while you play are kept for next time.
 - **Updates**: UMM checks for new versions of itself when it starts and, on Windows, installs them; pre-releases too if you choose.
@@ -60,7 +60,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 ## Getting started
 
 1. Download the installer from the [releases](https://github.com/rzumer/universal-mod-manager/releases) and run it.
-2. In UMM, **+ Add from launcher…** lists the games Steam, GOG Galaxy and the Epic Games Launcher have installed, a tab for each; pick some. **+ Add manually…** takes any game folder.
+2. In UMM, **+ Add from launcher...** lists the games Steam, GOG Galaxy and the Epic Games Launcher have installed, a tab for each; pick some. **+ Add manually...** takes any game folder.
 3. Pick a game. Install mods from the Thunderstore, Nexus Mods or GameBanana tabs, or drop files on the window.
 4. Turn mods on or off and drag them to set their order in the **Mods** tab.
 5. Press **Launch**. Play. When the game closes, the game folder is clean again.

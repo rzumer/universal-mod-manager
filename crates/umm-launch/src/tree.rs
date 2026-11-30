@@ -30,7 +30,7 @@ fn processes() -> io::Result<Vec<(u32, u32, u32)>> {
     Ok(out)
 }
 
-/// `pid (comm) state ppid pgrp …`; the name may hold spaces and parentheses, so the fields
+/// `pid (comm) state ppid pgrp ...`; the name may hold spaces and parentheses, so the fields
 /// are read after its last `)`.
 fn parse_stat(pid: u32, stat: &str) -> Option<(u32, u32, u32)> {
     let mut f = stat.get(stat.rfind(')')? + 1..)?.split_whitespace();

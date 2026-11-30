@@ -165,7 +165,7 @@ export async function steamWindowPage() {
 /// Subscribes to an item (or unsubscribes), through Steam's page with the user's session.
 export async function workshopSubscribe(g, item, on) {
   const W = S.workshop;
-  W.busy = { ...(W.busy || {}), [item.id]: on ? "Subscribing…" : "Unsubscribing…" };
+  W.busy = { ...(W.busy || {}), [item.id]: on ? "Subscribing..." : "Unsubscribing..." };
   renderMain();
   const r = await workshopAct(g.id, on ? "subscribe" : "unsubscribe", item.id);
   delete W.busy[item.id];
@@ -365,14 +365,14 @@ export function workshopTab(d) {
     banners,
     count: mine
       ? list === "loading"
-        ? "Reading Steam's Workshop items…"
+        ? "Reading Steam's Workshop items..."
         : list?.error
           ? "Could not read the game's Workshop items."
           : local.length
             ? `${plural(subscribedCount, "subscribed item")}${shown.length !== local.length ? ` · ${shown.length} shown` : ""}. ${control}`
             : "No Workshop items for this game on this machine yet. Untick Subscribed to browse the Workshop."
       : p === "loading"
-        ? "Searching the Workshop…"
+        ? "Searching the Workshop..."
         : p?.error
           ? "The Steam Workshop could not be reached."
           : p
@@ -381,7 +381,7 @@ export function workshopTab(d) {
     list: h("div", { class: "ts-list" }, mine ? shown.map(here) : (p && p !== "loading" ? p.items : []).map(found)),
     more:
       !mine && p && p !== "loading" && !p.error && p.page < p.totalPages
-        ? h("div", { class: "ts-more" }, h("button", { class: "ghost", disabled: W.more, onclick: () => loadWorkshopBrowse(true) }, W.more ? "Loading…" : "Show more"))
+        ? h("div", { class: "ts-more" }, h("button", { class: "ghost", disabled: W.more, onclick: () => loadWorkshopBrowse(true) }, W.more ? "Loading..." : "Show more"))
         : null,
   });
 }

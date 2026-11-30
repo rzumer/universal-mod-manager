@@ -77,7 +77,7 @@ export function gbPicker(g) {
     h("p", { class: "muted" }, `UMM did not find "${g.name}" on GameBanana by its name. Search for it and pick it; UMM saves the choice in this game's game.toml.`),
     h("div", { class: "ts-toolbar" }, field, h("button", { onclick: () => gbFindGames(field.value) }, "Search")),
     P.results === null
-      ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Searching…")
+      ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Searching...")
       : P.results.length
         ? h(
             "ul",
@@ -106,7 +106,7 @@ export const fmtDate = (unix) => (unix ? new Date(unix * 1000).toISOString().sli
 export function gbTab(d) {
   const g = d.game;
   const G = S.gb;
-  if (!G.game || G.game.game !== g.id) return h("section", { class: "panel" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Looking for this game on GameBanana…"));
+  if (!G.game || G.game.game !== g.id) return h("section", { class: "panel" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Looking for this game on GameBanana..."));
   if (G.game.error)
     return h("section", { class: "panel" }, h("p", { class: "muted" }, "GameBanana could not be reached.", " ", h("button", { class: "link", onclick: () => loadGb(true) }, "Try again")));
   if (!G.game.gameId) return gbPicker(g);
@@ -138,7 +138,7 @@ export function gbTab(d) {
           gbFindGames(name);
         },
       },
-      "Change…",
+      "Change...",
     ),
   ];
 
@@ -163,7 +163,7 @@ export function gbTab(d) {
       version: it.version,
       chips: [
         it.obsolete && h("span", { class: "chip warn" }, "Obsolete"),
-        it.rated && h("span", { class: "chip", title: "Its author gave it content ratings (mature themes, violence, …)" }, "Rated"),
+        it.rated && h("span", { class: "chip", title: "Its author gave it content ratings (mature themes, violence, ...)" }, "Rated"),
       ].filter(Boolean),
       text: it.category,
       meta: [`${fmtCount(it.likes)} likes`, `${fmtCount(it.views)} views`, it.updated && `updated ${fmtDate(it.updated)}`],
@@ -171,8 +171,8 @@ export function gbTab(d) {
       action: up
         ? h("button", { class: "small", disabled: locked, onclick: () => gbGet(it.modId, up[0].newFileId) }, `Update to ${up[0].newVersion}`)
         : it.installed.length
-          ? h("div", { class: "row" }, h("span", { class: "chip ok" }, `Installed ${it.installed.join(", ")}`), h("button", { class: "ghost small", disabled: locked, onclick: () => gbFilesDialog(it) }, "Files…"))
-          : h("button", { class: "primary small", disabled: locked || !it.hasFiles, onclick: () => gbFilesDialog(it) }, "Install…"),
+          ? h("div", { class: "row" }, h("span", { class: "chip ok" }, `Installed ${it.installed.join(", ")}`), h("button", { class: "ghost small", disabled: locked, onclick: () => gbFilesDialog(it) }, "Files..."))
+          : h("button", { class: "primary small", disabled: locked || !it.hasFiles, onclick: () => gbFilesDialog(it) }, "Install..."),
     });
   };
 
@@ -202,7 +202,7 @@ export function gbTab(d) {
     ],
     banners,
     count: p && !p.error && `${plural(p.total, "mod")} · downloads straight from gamebanana.com · into the profile "${S.profileName}"`,
-    list: storeList(p, { loading: "Loading mods…", noun: "mod", retry: () => loadGb(false), row }),
+    list: storeList(p, { loading: "Loading mods...", noun: "mod", retry: () => loadGb(false), row }),
     more:
       p &&
       !p.error &&
@@ -262,7 +262,7 @@ export async function gbFilesDialog(it) {
 /// Downloads and installs one file of a mod, with its progress at the top of the tab.
 export async function gbGet(modId, fileId) {
   const game = S.gameId;
-  const r = await storeRun(S.gb, "Installing…", () => api.gbInstall(game, modId, fileId, S.profileName));
+  const r = await storeRun(S.gb, "Installing...", () => api.gbInstall(game, modId, fileId, S.profileName));
   await refreshAll();
   // Updates are checked again: the installed file may have been one.
   if (S.tab === "gamebanana" && S.gameId === game) loadGb(true);

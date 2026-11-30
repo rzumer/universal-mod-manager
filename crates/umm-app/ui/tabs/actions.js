@@ -23,7 +23,7 @@ export function actionsTab(d) {
       action(
         "Remove this game from UMM",
         "Permanently deletes the game entry and every mod, profile and setting UMM stores for it.",
-        "Remove…",
+        "Remove...",
         deleteAllData,
         playing || g.deployed,
         true,
@@ -51,7 +51,7 @@ export const SETUP_HELP = {
 
 export function loaderAction(g, playing) {
   const c = S.loader;
-  if (!c) return h("div", { class: "action" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Mod loader…"));
+  if (!c) return h("div", { class: "action" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Mod loader..."));
   const select = h(
     "select",
     { "aria-label": "Mod loader" },

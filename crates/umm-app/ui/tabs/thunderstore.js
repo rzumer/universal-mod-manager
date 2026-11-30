@@ -92,7 +92,7 @@ export async function pinConflictDialog(conflicts) {
 
 /// Makes the profile follow a package's latest version again, removing its pin.
 export const tsFollowLatest = (fullName) =>
-  tsRun("Following the latest version…", (c) => api.tsFollowLatest(S.gameId, fullName, S.profileName, c));
+  tsRun("Following the latest version...", (c) => api.tsFollowLatest(S.gameId, fullName, S.profileName, c));
 
 /// The version the current profile is pinned to for a package, if any.
 export function pinnedVersion(fullName) {
@@ -141,7 +141,7 @@ export async function installByName(prefill) {
     ],
   });
   if (ok !== "go") return;
-  await tsRun("Installing…", (c) => api.tsInstallUnlisted(game, p.fullName, version, S.profileName, c));
+  await tsRun("Installing...", (c) => api.tsInstallUnlisted(game, p.fullName, version, S.profileName, c));
 }
 
 /// Compares two version numbers part by part ("1.10.0" comes after "1.9.2").
@@ -217,13 +217,13 @@ export async function tsVersionsDialog(it) {
   const v = await pending;
   if (v === "follow") return tsFollowLatest(it.fullName);
   if (v !== "go" || chosen === pinned) return;
-  await tsRun(compareVersions(chosen, current) < 0 ? "Downgrading…" : "Pinning…", (c) =>
+  await tsRun(compareVersions(chosen, current) < 0 ? "Downgrading..." : "Pinning...", (c) =>
     api.tsInstallVersion(game, it.fullName, chosen, S.profileName, c),
   );
 }
 
-export const tsInstall = (pkgs) => tsRun("Installing…", (c) => api.tsInstall(S.gameId, pkgs, S.profileName, c));
-export const tsUpdate = (names) => tsRun("Updating…", (c) => api.tsUpdate(S.gameId, names, S.profileName, c));
+export const tsInstall = (pkgs) => tsRun("Installing...", (c) => api.tsInstall(S.gameId, pkgs, S.profileName, c));
+export const tsUpdate = (names) => tsRun("Updating...", (c) => api.tsUpdate(S.gameId, names, S.profileName, c));
 
 /// The Thunderstore tab: the game's community's packages to browse, install and update, and
 /// r2modman profile codes to share or import.
@@ -264,7 +264,7 @@ export function tsTab(d) {
     banners.push(
       storeBanner(
         p.loaderWarning,
-        h("button", { class: "small", disabled: locked, onclick: () => installByName(p.loaderSuggestion || "") }, "Install unlisted package…"),
+        h("button", { class: "small", disabled: locked, onclick: () => installByName(p.loaderSuggestion || "") }, "Install unlisted package..."),
         true,
       ),
     );
@@ -299,7 +299,7 @@ export function tsTab(d) {
               : it.update
               ? h("button", { class: "small", disabled: locked, onclick: () => tsUpdate([it.fullName]) }, `Update to ${it.latest}`)
               : h("span", { class: "chip ok" }, `Installed ${it.installed}`),
-            h("button", { class: "ghost small", disabled: locked, title: "Install another version, older or newer", onclick: () => tsVersionsDialog(it) }, "Versions…"),
+            h("button", { class: "ghost small", disabled: locked, title: "Install another version, older or newer", onclick: () => tsVersionsDialog(it) }, "Versions..."),
           )
         : h("button", { class: "primary small", disabled: locked, onclick: () => tsInstall([it.fullName]) }, "Install"),
     });
@@ -307,8 +307,8 @@ export function tsTab(d) {
   return storeTab({
     header: [
       h("span", { class: "muted small" }, "r2modman profiles:"),
-      h("button", { class: "link", disabled: locked, onclick: shareProfile }, `Share "${S.profileName}"…`),
-      h("button", { class: "link", disabled: locked, onclick: importProfile }, "Import a profile…"),
+      h("button", { class: "link", disabled: locked, onclick: shareProfile }, `Share "${S.profileName}"...`),
+      h("button", { class: "link", disabled: locked, onclick: importProfile }, "Import a profile..."),
     ],
     toolbar: [
       storeSearch("Search mods", q, () => loadTs(true), 250),
@@ -326,11 +326,11 @@ export function tsTab(d) {
       ),
       storeCheck("Installed", q.installedOnly, set("installedOnly")),
       h("button", { class: "ghost small", onclick: refresh, title: "Download the package list again" }, "Refresh"),
-      h("button", { class: "ghost small", disabled: locked, onclick: () => installByName(""), title: "Install a Thunderstore package this game's list does not show" }, "Install unlisted package…"),
+      h("button", { class: "ghost small", disabled: locked, onclick: () => installByName(""), title: "Install a Thunderstore package this game's list does not show" }, "Install unlisted package..."),
     ],
     banners,
     count: p && !p.error && `${plural(p.total, "package")} · installs into the profile "${S.profileName}" with dependencies`,
-    list: storeList(p, { loading: "Loading packages… the first time can take a while for big communities.", noun: "package", retry: () => loadTs(true), row }),
+    list: storeList(p, { loading: "Loading packages... the first time can take a while for big communities.", noun: "package", retry: () => loadTs(true), row }),
     more: storeMore(p, () => {
       q.offset = p.items.length;
       loadTs(false, true);

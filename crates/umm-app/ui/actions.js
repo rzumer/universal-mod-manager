@@ -22,7 +22,7 @@ export async function newProfile() {
   if (!name) return;
   const copy = await modal({
     title: "Start from",
-    body: h("p", {}, `Copy the mods and order of "${S.profileName}", or start empty?`),
+    body: h("p", {}, `Copy the mods and ordering from "${S.profileName}", or start empty?`),
     actions: [
       { label: "Empty", value: "empty", class: "ghost" },
       { label: `Copy ${S.profileName}`, value: "copy", class: "primary", focus: true },
@@ -64,7 +64,7 @@ export async function importPaths(paths) {
   if (!S.gameId || !paths.length) return;
   const done = [];
   for (const path of paths) {
-    S.busy = `Importing ${path.split(/[\\/]/).pop()}…`;
+    S.busy = `Importing ${path.split(/[\\/]/).pop()}...`;
     renderMain();
     const m = await attempt(() => api.importMod(S.gameId, path, S.profileName));
     if (m) done.push(m);

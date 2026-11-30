@@ -14,7 +14,7 @@ pub fn id(entry: &str) -> String {
         .unwrap_or_else(|| entry.trim().to_string())
 }
 
-/// The value of a node's `<attribute id="…" value="…"/>` child.
+/// The value of a node's `<attribute id="..." value="..."/>` child.
 pub fn attribute<'a>(node: Node<'a, '_>, id: &str) -> Option<&'a str> {
     node.children()
         .find(|c| c.has_tag_name("attribute") && c.attribute("id") == Some(id))

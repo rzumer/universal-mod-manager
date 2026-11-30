@@ -82,7 +82,7 @@ function notice(u) {
 
 function installButton(u) {
   if (!u.installable)
-    return h("button", { class: "small primary", onclick: () => attempt(api.openReleasePage) }, "Download…");
+    return h("button", { class: "small primary", onclick: () => attempt(api.openReleasePage) }, "Download...");
   return h("button", { class: "small primary", onclick: () => install(u) }, "Install and restart");
 }
 
@@ -123,13 +123,13 @@ async function install(u) {
     ],
   });
   if (!ok) return;
-  const status = h("span", {}, "Downloading the update…");
+  const status = h("span", {}, "Downloading the update...");
   const b = document.querySelector(".banner.update");
   b?.querySelector("div")?.replaceChildren(status);
   const off = await api.listen("update-progress", (p) => {
     status.textContent = p.total
-      ? `Downloading the update… ${Math.round((p.done / p.total) * 100)}%`
-      : `Downloading the update… ${(p.done / 1048576).toFixed(1)} MB`;
+      ? `Downloading the update... ${Math.round((p.done / p.total) * 100)}%`
+      : `Downloading the update... ${(p.done / 1048576).toFixed(1)} MB`;
   });
   const res = await attempt(api.installUpdate);
   if (typeof off === "function") off();

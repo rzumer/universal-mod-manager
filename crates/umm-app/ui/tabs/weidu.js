@@ -28,7 +28,7 @@ export function weiduPanel(entries, byId, playing) {
   const st = W.status;
   const unchosen = (st?.mods || []).filter((m) => !m.chosen).length;
   const [cls, text] = !st
-    ? ["", "Checking the WeiDU mods…"]
+    ? ["", "Checking the WeiDU mods..."]
     : {
         needsChoices: ["warn", `Choose the components of ${plural(unchosen, "WeiDU mod")} below: each installs as soon as they are chosen.`],
         notRun: ["", "Ready to install the WeiDU mods with components chosen."],
@@ -71,7 +71,7 @@ export function weiduPanel(entries, byId, playing) {
           "div",
           { class: "row" },
           h("button", { class: "link", onclick: () => attempt(() => api.openWebPage("https://github.com/WeiDUorg/weidu/releases")) }, "Get WeiDU", icon("external")),
-          h("button", { class: "small", onclick: getWeidu }, "Choose weidu.exe…"),
+          h("button", { class: "small", onclick: getWeidu }, "Choose weidu.exe..."),
         ),
       ),
     st?.mods?.length > 0 &&
@@ -89,7 +89,7 @@ export function weiduPanel(entries, byId, playing) {
               ": ",
               m.chosen ? (m.components.length ? m.components.map(([, n]) => n || "?").join(", ") : "nothing") : h("span", { class: "muted" }, "components not chosen yet"),
             ),
-            h("button", { class: m.chosen ? "ghost small" : "primary small", disabled: playing || !!S.busy || st.needsWeidu, onclick: () => weiduComponentsDialog(m.modId, names[m.modId] || m.modId) }, "Components…"),
+            h("button", { class: m.chosen ? "ghost small" : "primary small", disabled: playing || !!S.busy || st.needsWeidu, onclick: () => weiduComponentsDialog(m.modId, names[m.modId] || m.modId) }, "Components..."),
           ),
         ),
       ),
@@ -101,7 +101,7 @@ export function weiduPanel(entries, byId, playing) {
 export async function weiduComponentsDialog(id, name) {
   const game = S.gameId;
   const profile = S.profileName;
-  S.busy = `Asking ${name}'s installer for its components…`;
+  S.busy = `Asking ${name}'s installer for its components...`;
   renderMain();
   let list = await attempt(() => api.weiduComponents(game, profile, id, null));
   S.busy = false;
@@ -209,7 +209,7 @@ export function weiduLog(st) {
 export async function runWeidu() {
   const W = S.weidu;
   const game = S.gameId;
-  S.busy = "Installing the WeiDU mods… A component may ask a question in a console window.";
+  S.busy = "Installing the WeiDU mods... A component may ask a question in a console window.";
   renderMain();
   const r = await attempt(() => api.runWeidu(game, S.profileName), "WeiDU mods installed");
   S.busy = false;

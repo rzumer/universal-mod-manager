@@ -54,7 +54,7 @@ export function renderMain() {
         h("img", { src: "icon.png", alt: "", class: "hero-icon" }),
         h("h1", {}, "Universal Mod Manager"),
         h("p", {}, S.games.length ? "Pick a game on the left." : "Add a game to get started."),
-        !S.games.length && h("button", { class: "primary", onclick: () => addGames() }, "Add from launcher…"),
+        !S.games.length && h("button", { class: "primary", onclick: () => addGames() }, "Add from launcher..."),
       ),
     );
     return;

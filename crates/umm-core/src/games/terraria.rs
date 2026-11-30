@@ -173,7 +173,7 @@ fn plan_packs(plan: &mut Plan, prefix: &str, other: &str) -> Result<Vec<String>>
 }
 
 /// Puts the resource packs among the plan's files that are in the packs folder (`prefix`,
-/// `@<folder>/…/`, ending in `/`) where the game finds them, and turns them on in the
+/// `@<folder>/.../`, ending in `/`) where the game finds them, and turns them on in the
 /// `config.json` of that folder (the game's save folder) while deployed. Files there that are
 /// not part of a pack are left out, for the reason `other`.
 pub(crate) fn plan_resource_packs(plan: &mut Plan, prefix: &str, other: &str) -> Result<()> {

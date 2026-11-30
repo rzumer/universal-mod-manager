@@ -204,7 +204,7 @@ function bbTree(text) {
 }
 
 /// BBCode as elements. `inline`: for a line in a list (its blocks run on, newlines are spaces,
-/// lists and quotes flattened). `max`: at most this many characters of its text, then "…".
+/// lists and quotes flattened). `max`: at most this many characters of its text, then "...".
 export function bbcode(text, { inline: flat = false, max = Infinity } = {}) {
   let left = max;
   const cut = (s) => {
@@ -214,7 +214,7 @@ export function bbcode(text, { inline: flat = false, max = Infinity } = {}) {
       left -= t.length;
       return t;
     }
-    const part = t.slice(0, left).trimEnd() + "…";
+    const part = t.slice(0, left).trimEnd() + "...";
     left = 0;
     return part;
   };

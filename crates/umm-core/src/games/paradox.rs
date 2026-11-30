@@ -1,4 +1,4 @@
-//! Paradox games (Crusader Kings III, Stellaris, Hearts of Iron IV…): their mods live in the
+//! Paradox games (Crusader Kings III, Stellaris, Hearts of Iron IV...): their mods live in the
 //! game's user folder (`Documents\Paradox Interactive\<game>\mod`), not the game folder.
 //! Each is a folder found through a `.mod` descriptor beside it, whose `path` names the
 //! folder, and the game loads those `dlc_load.json` lists under `enabled_mods` (Crusader
