@@ -3,6 +3,11 @@
 One day, I was installing a mod by replacing a DLL and thought: why can't a mod manager do this for me?
 I brought this up to my friend Claude, and soon we had UMM.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mods-dark.png">
+  <img src="docs/images/mods-light.png" alt="UMM's Mods tab: a game's load order, with each mod turned on or off and where it came from">
+</picture>
+
 ## Goals
 
 "Like r2modman, but works with everything."
@@ -20,9 +25,16 @@ I brought this up to my friend Claude, and soon we had UMM.
 
 Mods live in UMM's own data folder, never in the game folder. When you press **Launch**, UMM puts the profile's mods in place, starts the game, waits for it to close, and puts the game folder back exactly as it was. Every change is written to a journal first, so a crash, a power cut or a closed window is undone the next time UMM starts. Uninstalling or reinstalling a game loses nothing: its mods and profiles stay in UMM.
 
+![Pressing Launch: UMM deploys the mods and starts the game, then restores the game folder when it exits](docs/images/launch.gif)
+
 Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI and most others) keep their mods and settings in a folder for each profile, outside the game, so only a proxy DLL or two ever goes into the game folder.
 
 ## Features
+
+<p>
+  <img src="docs/images/thunderstore.png" width="49%" alt="The Thunderstore tab: packages to install with their dependencies, and an update for one already installed">
+  <img src="docs/images/configs.png" width="49%" alt="The config editor: a BepInEx mod's settings, each with an input for its type, its range and its default">
+</p>
 
 - **Any game.** Add games from Steam, GOG Galaxy or the Epic Games Launcher, or any folder by hand. UMM recognises the engine (Unity, Unreal, GameMaker, Gamebryo/Creation) and drafts a game definition with install rules, which you can edit.
 - **Mod sources**
@@ -116,3 +128,5 @@ cargo test --workspace
 A development build (a debug build, or one run from Cargo's `target` folder) never checks for or installs updates. Run it with `UMM_DATA` set to a folder of its own, so it doesn't share an installed UMM's data: a newer installed UMM may upgrade that folder past what the development build can read.
 
 Installers come from Tauri's bundler (`cargo install tauri-cli`, then `cargo tauri build` in `crates/umm-app`). On Linux the app needs WebKitGTK (`libwebkit2gtk-4.1-dev` and friends, as for any Tauri app).
+
+The pictures in this README are of the interface with sample data. `node crates/umm-app/ui-preview/readme-images.mjs` takes them again, into `docs/images` (it needs Node 22, Edge or Chrome, and ImageMagick).

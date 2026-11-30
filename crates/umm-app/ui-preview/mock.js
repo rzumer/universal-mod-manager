@@ -46,13 +46,13 @@ const games = {
 games["example-unity-game"].thunderstore = true;
 games["example-asi-game"].thunderstore = false;
 
-// A small Thunderstore community. Icons are left out (the preview has no network).
+// A small Thunderstore community, with drawn icons (the preview has no network).
 const tsPackages = [
-  { fullName: "BepInEx-BepInExPack", owner: "BepInEx", name: "BepInExPack", description: "BepInEx pack for Mono Unity games. Preconfigured and ready to use.", categories: ["Libraries"], rating: 1048, downloads: 34_438_007, latest: "5.4.2305", size: 600_000, deps: [] },
-  { fullName: "Ann-Lantern_Tweaks", owner: "Ann", name: "Lantern_Tweaks", description: "Brighter, longer-lasting lanterns and a configurable flicker.", categories: ["Mods", "Client-side"], rating: 312, downloads: 1_204_331, latest: "1.2.0", size: 48_000, deps: ["BepInEx-BepInExPack", "Lib-CoreAPI"] },
-  { fullName: "Lib-CoreAPI", owner: "Lib", name: "CoreAPI", description: "Shared networking and config helpers used by many mods.", categories: ["Libraries"], rating: 840, downloads: 9_874_002, latest: "2.0.1", size: 220_000, deps: ["BepInEx-BepInExPack"] },
-  { fullName: "Bob-Quiet_Footsteps", owner: "Bob", name: "Quiet_Footsteps", description: "Makes footsteps quieter in the fog.", categories: ["Audio", "Client-side"], rating: 95, downloads: 402_118, latest: "0.4.0", size: 12_000, deps: ["BepInEx-BepInExPack"] },
-  { fullName: "Old-Map_Pins", owner: "Old", name: "Map_Pins", description: "Pins on the map. Replaced by the base game's own pins.", categories: ["Mods"], rating: 40, downloads: 88_000, latest: "1.0.3", size: 30_000, deps: [], deprecated: true },
+  { fullName: "BepInEx-BepInExPack", icon: mockIcon("#7c3aed", "#ddd6fe"), owner: "BepInEx", name: "BepInExPack", description: "BepInEx pack for Mono Unity games. Preconfigured and ready to use.", categories: ["Libraries"], rating: 1048, downloads: 34_438_007, latest: "5.4.2305", size: 600_000, deps: [] },
+  { fullName: "Ann-Lantern_Tweaks", icon: mockIcon("#d97706", "#fde68a"), owner: "Ann", name: "Lantern_Tweaks", description: "Brighter, longer-lasting lanterns and a configurable flicker.", categories: ["Mods", "Client-side"], rating: 312, downloads: 1_204_331, latest: "1.2.0", size: 48_000, deps: ["BepInEx-BepInExPack", "Lib-CoreAPI"] },
+  { fullName: "Lib-CoreAPI", icon: mockIcon("#0891b2", "#a5f3fc"), owner: "Lib", name: "CoreAPI", description: "Shared networking and config helpers used by many mods.", categories: ["Libraries"], rating: 840, downloads: 9_874_002, latest: "2.0.1", size: 220_000, deps: ["BepInEx-BepInExPack"] },
+  { fullName: "Bob-Quiet_Footsteps", icon: mockIcon("#16a34a", "#bbf7d0"), owner: "Bob", name: "Quiet_Footsteps", description: "Makes footsteps quieter in the fog.", categories: ["Audio", "Client-side"], rating: 95, downloads: 402_118, latest: "0.4.0", size: 12_000, deps: ["BepInEx-BepInExPack"] },
+  { fullName: "Old-Map_Pins", icon: mockIcon("#dc2626", "#fecaca"), owner: "Old", name: "Map_Pins", description: "Pins on the map. Replaced by the base game's own pins.", categories: ["Mods"], rating: 40, downloads: 88_000, latest: "1.0.3", size: 30_000, deps: [], deprecated: true },
 ];
 const linkOurs = { ror2mm: false, nxm: false };
 const linkOthers = {
@@ -640,9 +640,9 @@ More text.` : "",
   launch: ({ game }) => {
     (async () => {
       await sleep(600);
+      games[game].deployed = true;
       emit("session", { kind: "deployed", game, gameFiles: 3, runtime: { placed: 4, unchanged: 38, removed: 0, keptEdited: [] } });
       await sleep(500);
-      games[game].deployed = true;
       emit("session", { kind: "started", game, pid: 18244 });
       await sleep(6000);
       emit("session", { kind: "exited", game, code: 0 });
@@ -732,7 +732,7 @@ More text.` : "",
     hits = [...hits].sort(by);
     const items = hits.slice(query.offset, query.offset + query.limit).map((p) => {
       const installed = tsInstalledVersion(game, p.fullName);
-      return { ...p, icon: "", website: "", updated: "", installed, update: !!installed && tsNewer(p.latest, installed), modId: tsModId(p.fullName), deprecated: !!p.deprecated };
+      return { ...p, website: "", updated: "", installed, update: !!installed && tsNewer(p.latest, installed), modId: tsModId(p.fullName), deprecated: !!p.deprecated };
     });
     const updates = tsPackages
       .map((p) => [p.fullName, tsInstalledVersion(game, p.fullName), p.latest])
@@ -758,7 +758,7 @@ More text.` : "",
   ts_refresh: () => true,
   ts_lookup: ({ name }) => {
     const listed = tsPackages.find((p) => p.fullName.toLowerCase() === name.toLowerCase());
-    if (listed) return { package: { ...listed, icon: "", website: "", updated: "", installed: null, update: false, modId: tsModId(listed.fullName) }, listed: true, reviewStatus: null };
+    if (listed) return { package: { ...listed, website: "", updated: "", installed: null, update: false, modId: tsModId(listed.fullName) }, listed: true, reviewStatus: null };
     if (name !== "BepInEx-BepInExPack_IL2CPP") throw `could not reach Thunderstore (https://thunderstore.io/api/experimental/package/${name.replace("-", "/")}/): 404 Not Found`;
     return {
       package: { fullName: name, owner: "BepInEx", name: "BepInExPack_IL2CPP", description: "BepInEx pack for IL2CPP x64 Unity games.", categories: [], rating: 5, downloads: 1_204_000, latest: "6.0.788", size: 0, icon: "", website: "", updated: "", installed: null, update: false, modId: tsModId(name), deprecated: false },
@@ -1177,7 +1177,9 @@ export const backend = {
     await sleep(120);
     const fn = handlers[cmd];
     if (!fn) throw `mock: no handler for ${cmd}`;
-    return fn(args);
+    // A command that returns nothing gives `null` in the app, never `undefined`, which
+    // `attempt` returns for a failure.
+    return (await fn(args)) ?? null;
   },
   listen(event, cb) {
     (listeners[event] ||= []).push(cb);
