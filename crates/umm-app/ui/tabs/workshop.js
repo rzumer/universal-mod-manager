@@ -156,7 +156,7 @@ export async function steamWindowPage() {
   W.signedIn = true;
   if (wait && W.afterSignIn === wait) {
     W.afterSignIn = null;
-    const g = S.games.find((x) => x.id === wait.game);
+    const g = S.games?.find((x) => x.id === wait.game);
     if (g) await workshopSubscribe(g, wait.item, true);
   }
   renderMain();

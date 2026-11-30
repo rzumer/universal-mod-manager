@@ -17,7 +17,10 @@ export function gameStatus(g) {
 }
 
 export function renderSidebar() {
-  const list = S.games.length
+  // Nothing while the list is first read, rather than "No games yet" for a moment.
+  const list = S.games === null
+    ? ""
+    : S.games.length
     ? h(
         "ul",
         { class: "game-list" },
@@ -63,7 +66,7 @@ export function renderSidebar() {
   $("#sidebar").replaceChildren(
     h("div", { class: "section-label" }, "Games"),
     list,
-    S.games.length > 0
+    S.games?.length > 0
       ? h(
           "div",
           { class: "add-games" },

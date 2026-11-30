@@ -51,7 +51,7 @@ export async function refreshStatus() {
   statusAt = Date.now();
   const games = await api.listGames().catch(() => null);
   if (!games || S.session.phase !== "idle") return;
-  const was = S.games.find((g) => g.id === S.gameId);
+  const was = S.games?.find((g) => g.id === S.gameId);
   S.games = games;
   renderSidebar();
   const now = games.find((g) => g.id === S.gameId);

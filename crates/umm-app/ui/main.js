@@ -46,6 +46,11 @@ export function renderMain() {
   }
   const d = S.details;
   applyLook(d?.game);
+  // Nothing while the games, or the one picked, are first read: no welcome for a moment.
+  if (!d && (S.games === null || S.gameId)) {
+    $("#main").replaceChildren();
+    return;
+  }
   if (!d) {
     $("#main").replaceChildren(
       h(

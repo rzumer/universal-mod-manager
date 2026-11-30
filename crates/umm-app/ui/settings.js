@@ -183,7 +183,7 @@ export function settingsPage() {
   return h(
     "div",
     { class: "settings" },
-    h("div", { class: "settings-head" }, h("h1", {}, "Settings"), S.games.length > 0 && h("button", { class: "small ghost", onclick: closeSettings }, "Done")),
+    h("div", { class: "settings-head" }, h("h1", {}, "Settings"), S.games?.length > 0 && h("button", { class: "small ghost", onclick: closeSettings }, "Done")),
     appearance(),
     updates(i),
     linkButtons(i),

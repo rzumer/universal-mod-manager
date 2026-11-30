@@ -4,7 +4,8 @@ import { $, h, action } from "./dom.js";
 
 export const S = {
   startup: null,
-  games: [],
+  // UMM's games, `null` until first read (nothing is shown for them until then).
+  games: null,
   gameId: null,
   details: null,
   // The Settings page in place of the game's, and what it shows that is read once opened
