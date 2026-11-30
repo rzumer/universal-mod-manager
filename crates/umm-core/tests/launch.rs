@@ -322,8 +322,15 @@ fn a_game_its_launcher_starts_again_keeps_its_mods_until_it_exits() {
     let launcher_exe = launcher_dir.join("Launcher.exe");
     fs::copy(&exe, &launcher_exe).unwrap();
     let (out, root, launcher_out) = (again.clone(), fx.root.clone(), fx.base.join("launcher"));
+    let first_run = fx.out.join("main-seen.txt");
     let stand_in = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(100));
+        // Once the game has started (UMM has noted the launchers already open by then): a
+        // launcher started on a timer could come first on a busy machine, and be taken for
+        // one open already, given a short wait.
+        let t0 = std::time::Instant::now();
+        while !first_run.exists() && t0.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
         let mut launcher = Command::new(&launcher_exe)
             .args([
                 "--out",
