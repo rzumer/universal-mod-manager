@@ -15,16 +15,16 @@ blake3.workspace = true
 walkdir.workspace = true
 zip.workspace = true
 dirs.workspace = true
-sevenz-rust2 = { version = "=0.20.2", default-features = false, features = ["bzip2", "deflate", "ppmd"] }
+sevenz-rust2 = { version = "0.27", default-features = false, features = ["bzip2", "deflate", "ppmd"] }
 unrar = "0.5"
 # Zip entries in methods the zip crate is built without (see `mods::unpack_other`): decoders
 # 7z already brings in (bzip2, LZMA) or the engine has (zstd), and Deflate64's.
 bzip2 = "0.6"
-lzma-rust2 = { version = "0.16", default-features = false, features = ["std"] }
-ruzstd = "0.7"
+lzma-rust2 = { version = "0.26", default-features = false, features = ["std"] }
+ruzstd = "0.9"
 deflate64 = "0.1"
 crc32fast = "1"
 
 [dev-dependencies]
 tempfile.workspace = true
-sevenz-rust2 = { version = "=0.20.2", default-features = false, features = ["compress"] }
+sevenz-rust2 = { version = "0.27", default-features = false, features = ["compress"] }

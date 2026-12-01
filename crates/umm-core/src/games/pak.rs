@@ -153,7 +153,7 @@ fn decompress(data: &[u8], flags: u32, size: u64) -> Result<Vec<u8>, String> {
         2 => lz4_block(data, size as usize),
         3 => {
             let mut out = Vec::new();
-            ruzstd::streaming_decoder::StreamingDecoder::new(data)
+            ruzstd::decoding::StreamingDecoder::new(data)
                 .map_err(|e| e.to_string())?
                 .take(MAX_FILE)
                 .read_to_end(&mut out)

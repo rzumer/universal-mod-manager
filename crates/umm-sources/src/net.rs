@@ -51,14 +51,21 @@ const MAX_BODY: u64 = 4 << 30;
 
 impl Default for UreqHttp {
     fn default() -> Self {
-        let agent = ureq::AgentBuilder::new()
+        let agent: ureq::Agent = ureq::Agent::config_builder()
             .user_agent(concat!("UMM/", env!("CARGO_PKG_VERSION")))
-            .timeout_connect(Duration::from_secs(15))
-            .timeout_read(Duration::from_secs(60))
-            .build();
+            .timeout_connect(Some(Duration::from_secs(15)))
+            // Each read, not the whole body: a large download takes as long as it takes.
+            .timeout_per_read(Some(Duration::from_secs(60)))
+            // Error statuses come back as responses, whose body says why (see `checked`).
+            .http_status_as_error(false)
+            .build()
+            .into();
         UreqHttp { agent }
     }
 }
+
+/// A response from ureq.
+type Response = ureq::http::Response<ureq::Body>;
 
 fn net(url: &str, e: impl std::fmt::Display) -> NetError {
     NetError {
@@ -68,28 +75,33 @@ fn net(url: &str, e: impl std::fmt::Display) -> NetError {
     }
 }
 
-/// Turns an error from ureq into ours, keeping an error response's status and body.
-fn call_err(url: &str, e: ureq::Error) -> NetError {
-    match e {
-        ureq::Error::Status(code, resp) => {
-            let mut body = String::new();
-            let _ = resp.into_reader().take(64 << 10).read_to_string(&mut body);
-            let body = body.trim();
-            NetError {
-                url: url.to_string(),
-                status: Some(code),
-                message: if body.is_empty() || is_html(body) {
-                    match status_text(code) {
-                        Some(t) => format!("HTTP {code} ({t})"),
-                        None => format!("HTTP {code}"),
-                    }
-                } else {
-                    format!("HTTP {code}: {body}")
-                },
-            }
-        }
-        e => net(url, e),
+/// A request's response, or our error: for a failed request, or an error status, keeping its
+/// status and body.
+fn checked(url: &str, r: std::result::Result<Response, ureq::Error>) -> Result<Response> {
+    let resp = r.map_err(|e| net(url, e))?;
+    let code = resp.status().as_u16();
+    if code < 400 {
+        return Ok(resp);
     }
+    let mut body = String::new();
+    let _ = resp
+        .into_body()
+        .into_reader()
+        .take(64 << 10)
+        .read_to_string(&mut body);
+    let body = body.trim();
+    Err(NetError {
+        url: url.to_string(),
+        status: Some(code),
+        message: if body.is_empty() || is_html(body) {
+            match status_text(code) {
+                Some(t) => format!("HTTP {code} ({t})"),
+                None => format!("HTTP {code}"),
+            }
+        } else {
+            format!("HTTP {code}: {body}")
+        },
+    })
 }
 
 /// Whether an error response's body is a web page (a site's error page), which says nothing a
@@ -116,9 +128,10 @@ fn status_text(code: u16) -> Option<&'static str> {
     })
 }
 
-fn read_body(url: &str, resp: ureq::Response) -> Result<Vec<u8>> {
+fn read_body(url: &str, resp: Response) -> Result<Vec<u8>> {
     let mut buf = Vec::new();
-    resp.into_reader()
+    resp.into_body()
+        .into_reader()
         .take(MAX_BODY)
         .read_to_end(&mut buf)
         .map_err(|e| net(url, e))?;
@@ -181,27 +194,30 @@ impl Http for UreqHttp {
         body: &[u8],
         headers: &[(&str, &str)],
     ) -> Result<Vec<u8>> {
-        let mut req = self.agent.post(url).set("Content-Type", content_type);
+        let mut req = self.agent.post(url).header("Content-Type", content_type);
         for (k, v) in headers {
-            req = req.set(k, v);
+            req = req.header(*k, *v);
         }
-        let resp = req.send_bytes(body).map_err(|e| call_err(url, e))?;
+        let resp = checked(url, req.send(body))?;
         read_body(url, resp)
     }
 
     fn get_with(&self, url: &str, headers: &[(&str, &str)]) -> Result<Vec<u8>> {
         let mut req = self.agent.get(url);
         for (k, v) in headers {
-            req = req.set(k, v);
+            req = req.header(*k, *v);
         }
-        let resp = req.call().map_err(|e| call_err(url, e))?;
+        let resp = checked(url, req.call())?;
         read_body(url, resp)
     }
 
     fn download(&self, url: &str, dest: &Path, progress: Progress) -> Result<()> {
-        let resp = self.agent.get(url).call().map_err(|e| call_err(url, e))?;
-        let total = resp.header("Content-Length").and_then(|v| v.parse().ok());
-        save(url, resp.into_reader(), total, dest, progress)
+        let resp = checked(url, self.agent.get(url).call())?;
+        let total = resp
+            .headers()
+            .get("Content-Length")
+            .and_then(|v| v.to_str().ok()?.parse().ok());
+        save(url, resp.into_body().into_reader(), total, dest, progress)
     }
 }
 

@@ -80,7 +80,7 @@ fn read_zip(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>> {
         if f.is_dir() {
             continue;
         }
-        let name = f.name().replace('\\', "/");
+        let name = f.name().map_err(|e| bad(e.to_string()))?.replace('\\', "/");
         let rel = RelPath::parse(&name).map_err(|e| bad(format!("{name}: {e}")))?;
         let mut buf = Vec::with_capacity(f.size() as usize);
         f.read_to_end(&mut buf).map_err(|e| bad(e.to_string()))?;

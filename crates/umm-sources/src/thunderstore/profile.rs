@@ -224,7 +224,10 @@ pub fn read_r2z(bytes: &[u8]) -> Result<Export> {
         if f.is_dir() {
             continue;
         }
-        let name = f.name().replace('\\', "/");
+        let name = f
+            .name()
+            .map_err(|e| bad("profile export", e))?
+            .replace('\\', "/");
         let mut body = Vec::new();
         f.read_to_end(&mut body)
             .map_err(|e| bad("profile export", e))?;

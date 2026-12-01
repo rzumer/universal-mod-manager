@@ -3,6 +3,12 @@
 //! Nothing here ever lives inside a game folder, so uninstalling or reinstalling a game leaves
 //! mods, profiles and settings untouched. Game data is deleted only on an explicit request.
 
+// UnRAR (in `unrar`'s `unrar_sys`) calls advapi32's OpenProcessToken and CryptGenRandom but
+// does not ask for the library: linked here, or a binary nothing else links it into fails.
+#[cfg(windows)]
+#[link(name = "advapi32")]
+extern "system" {}
+
 pub mod fsutil;
 pub mod migrate;
 mod mods;

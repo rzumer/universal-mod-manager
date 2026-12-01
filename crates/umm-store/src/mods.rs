@@ -555,7 +555,8 @@ pub fn extract_zip(src: &Path, dst: &Path) -> Result<()> {
             None => zip.by_index(i)?,
         };
         let Some(name) = entry.enclosed_name() else {
-            return Err(StoreError::UnsafeEntry(entry.name().to_string()));
+            let raw = String::from_utf8_lossy(entry.name_raw()).into_owned();
+            return Err(StoreError::UnsafeEntry(raw));
         };
         let rel = RelPath::from_path(&name)?;
         if rel.is_root() {
@@ -609,7 +610,8 @@ fn unpack_other<R: Read>(
         }
         m if m == CompressionMethod::BZIP2 => Box::new(bzip2::read::BzDecoder::new(raw)),
         m if m == CompressionMethod::ZSTD => Box::new(
-            ruzstd::StreamingDecoder::new(raw).map_err(|e| bad(format!("Zstandard: {e}")))?,
+            ruzstd::decoding::StreamingDecoder::new(raw)
+                .map_err(|e| bad(format!("Zstandard: {e}")))?,
         ),
         m if m == CompressionMethod::LZMA => {
             // A small header: the LZMA SDK's version (2 bytes), then the properties' size

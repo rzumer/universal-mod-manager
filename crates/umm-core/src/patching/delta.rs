@@ -510,7 +510,10 @@ impl Session {
             });
             let hash = {
                 use md5::Digest;
-                format!("{:x}", md5::Md5::digest(hash.as_bytes()))
+                md5::Md5::digest(hash.as_bytes())
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<String>()
             };
             let packed = dir.join("packed").join(&hash).join("patch.g3mpatch");
             if !packed.is_file() {

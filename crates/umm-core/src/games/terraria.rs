@@ -38,7 +38,10 @@ fn zip_pack(path: &Path) -> bool {
     File::open(path)
         .ok()
         .and_then(|f| zip::ZipArchive::new(f).ok())
-        .is_some_and(|z| z.file_names().any(|n| n.eq_ignore_ascii_case(TML_PACK)))
+        .is_some_and(|z| {
+            z.file_names()
+                .any(|n| n.is_ok_and(|n| n.eq_ignore_ascii_case(TML_PACK)))
+        })
 }
 
 /// A resource pack's entry in the game's list, on.
