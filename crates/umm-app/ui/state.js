@@ -102,7 +102,7 @@ export function toast(message, kind = "info", action = null) {
   const box = $("#toasts");
   const others = box.querySelectorAll(".toast:not(.leaving)").length;
   box.append(t);
-  const base = kind === "error" ? 6000 : 3000;
+  const base = kind === "error" ? 6000 : 2000;
   const reading = String(message).length * 60;
   const ms = base + reading + others * 2500;
   let timer;

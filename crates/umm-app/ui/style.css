@@ -344,7 +344,8 @@ tr:has(> td > button) > td { vertical-align: middle; }
 .loading { display: flex; gap: 10px; align-items: center; color: var(--muted); padding: 20px 0; }
 .busy-bar { position: sticky; bottom: 0; margin-top: 12px; display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: var(--accent-soft); color: var(--accent); border-radius: 8px; }
 
-#toasts { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 30; max-width: 420px; }
+/* In the sidebar, above Settings: the main panel's corners all hold action buttons. */
+#toasts { position: fixed; left: 12px; bottom: 56px; width: 224px; display: flex; flex-direction: column; gap: 8px; z-index: 30; font-size: 13px; overflow-wrap: anywhere; }
 .toast { padding: 10px 14px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0,0,0,.18); transition: opacity .3s, transform .3s; }
 .toast.ok { border-left: 4px solid var(--ok); }
 .toast.error { border-left: 4px solid var(--danger); }
