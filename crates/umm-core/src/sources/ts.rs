@@ -1023,17 +1023,22 @@ impl Session {
         self.install_with(id, &wants, profile, choice, progress, None)
     }
 
-    /// Makes `profile` follow a package's latest installed version again (installing a
-    /// newer one if Thunderstore has it), removing its pin.
-    pub fn ts_follow_latest(
-        &self,
-        id: &str,
-        full_name: &str,
-        profile: &str,
-        choice: PinConflictChoice,
-        progress: &mut dyn FnMut(&str),
-    ) -> Result<TsInstallReport> {
-        self.ts_update(id, &[full_name.to_string()], profile, choice, progress)
+    /// Lifts `profile`'s pin on a package: it follows the latest installed version again,
+    /// and is updated with the others from then on. Only the pin goes: nothing is installed
+    /// or updated, and the package stays on or off as it was. A package of the profile that
+    /// needs a newer version than that is reported with the unmet dependencies.
+    pub fn ts_unpin(&self, id: &str, full_name: &str, profile: &str) -> Result<()> {
+        let stored = self.ts_stored(id)?;
+        let s = stored
+            .iter()
+            .find(|s| s.latest.full_name.eq_ignore_ascii_case(full_name))
+            .ok_or_else(|| CoreError::Invalid(format!("{full_name} is not installed")))?;
+        let mut prof = umm_store::load_profile(&self.data.game(id), profile)?;
+        match prof.mods.iter_mut().find(|e| e.id == s.mod_id) {
+            Some(e) if e.version.is_some() => e.version = None,
+            _ => return Ok(()),
+        }
+        self.save_profile(id, &prof)
     }
 
     /// The versions of a package the game's list has, newest first, as `profile` sees them:

@@ -940,22 +940,16 @@ pub async fn ts_update<R: Runtime>(
     .await
 }
 
-/// Removes the profile's pin on a package: it follows the latest version again.
+/// Lifts the profile's pin on a package: it follows the latest installed version again.
+/// Nothing is installed.
 #[tauri::command]
-pub async fn ts_follow_latest<R: Runtime>(
-    app: AppHandle<R>,
+pub async fn ts_unpin(
     state: State<'_, AppState>,
     game: String,
     name: String,
     profile: String,
-    choice: Option<String>,
-) -> Res<TsReportDto> {
-    blocking(&state, move |s| {
-        let mut progress = progress_to(app, game.clone());
-        let choice = pin_choice(choice.as_deref());
-        ts_report(s.ts_follow_latest(&game, &name, &profile, choice, &mut progress))
-    })
-    .await
+) -> Res<()> {
+    blocking(&state, move |s| s.ts_unpin(&game, &name, &profile)).await
 }
 
 /// A package's versions, newest first, as the profile sees them: the one it uses, its pin,

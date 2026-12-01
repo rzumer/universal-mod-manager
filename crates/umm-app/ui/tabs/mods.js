@@ -9,7 +9,7 @@ import { S, attempt, toast } from "../state.js";
 import { loadGb } from "./gamebanana.js";
 import { renderMain } from "../main.js";
 import { loadNexus } from "./nexus.js";
-import { tsFollowLatest, tsUpdate } from "./thunderstore.js";
+import { tsUnpin, tsUpdate } from "./thunderstore.js";
 import { weiduPanel } from "./weidu.js";
 
 // ----- Mods tab -----
@@ -230,8 +230,8 @@ export function modsTab(d) {
                 {
                   class: "chip chip-button",
                   disabled: playing,
-                  title: `Pinned to ${e.version} in this profile${m.version !== e.version ? ` (latest installed: ${m.version})` : ""}. Click to follow the latest version instead.`,
-                  onclick: () => tsFollowLatest(m.thunderstore),
+                  title: `Pinned to ${e.version} in this profile${m.version !== e.version ? ` (latest installed: ${m.version})` : ""}. Click to follow the latest installed version instead.`,
+                  onclick: () => tsUnpin(m.thunderstore),
                 },
                 "Pinned",
               )

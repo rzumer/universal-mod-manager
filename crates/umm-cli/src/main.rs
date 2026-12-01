@@ -152,16 +152,9 @@ fn ts(s: &Session, cmd: TsCmd) -> Result<()> {
             game,
             package,
             profile,
-            pins,
         } => {
-            print_install(&s.ts_follow_latest(
-                &game,
-                &package,
-                &profile,
-                pins.choice(),
-                progress,
-            )?);
-            println!("`{profile}` follows the latest version of {package}");
+            s.ts_unpin(&game, &package, &profile)?;
+            println!("`{profile}` follows the latest installed version of {package}");
         }
         TsCmd::Update {
             game,
@@ -553,8 +546,6 @@ enum TsCmd {
         package: String,
         #[arg(short, long, default_value = DEFAULT_PROFILE)]
         profile: String,
-        #[command(flatten)]
-        pins: PinArgs,
     },
     /// Download the game's package list again
     Refresh { game: String },

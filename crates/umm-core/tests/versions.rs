@@ -242,17 +242,30 @@ fn a_profile_pinned_to_a_version_keeps_it_while_the_others_follow_the_latest() {
     assert_eq!(pin(&s, "Third", "lib-core"), None);
     assert_eq!(deployed(&s, "Third", "core.lua"), "-- Core 2.0.0");
 
-    // Following the latest again: Default's pins go when the packages are updated in it.
-    s.ts_follow_latest(GAME, "Me-Mine", DEFAULT_PROFILE, ask, &mut |_| {})
-        .unwrap_err();
-    s.ts_follow_latest(
-        GAME,
-        "Me-Mine",
-        DEFAULT_PROFILE,
-        PinConflictChoice::Unpin,
-        &mut |_| {},
-    )
-    .unwrap();
+    // Unpinning lifts only the pin: nothing is installed, and a package turned off stays off.
+    let set_on = |s: &Session, id: &str, on: bool| {
+        let mut p = s.profile(GAME, DEFAULT_PROFILE).unwrap();
+        p.mods.iter_mut().find(|m| m.id == id).unwrap().enabled = on;
+        s.save_profile(GAME, &p).unwrap();
+    };
+    set_on(&s, "me-mine", false);
+    s.ts_unpin(GAME, "Me-Mine", DEFAULT_PROFILE).unwrap();
+    let p = s.profile(GAME, DEFAULT_PROFILE).unwrap();
+    let mine = p.mods.iter().find(|m| m.id == "me-mine").unwrap();
+    assert_eq!((mine.version.as_deref(), mine.enabled), (None, false));
+    assert!(
+        other_versions(&game, "me-mine").is_empty(),
+        "0.9.0 is unused"
+    );
+    // Mine 1.0.0 needs a newer Core than the one pinned: reported, not installed.
+    set_on(&s, "me-mine", true);
+    let issues = s.ts_dependency_issues(GAME, DEFAULT_PROFILE).unwrap();
+    assert!(issues.iter().any(|i| i.mod_id == "me-mine"), "{issues:?}");
+    s.ts_unpin(GAME, "Lib-Core", DEFAULT_PROFILE).unwrap();
+    assert!(s
+        .ts_dependency_issues(GAME, DEFAULT_PROFILE)
+        .unwrap()
+        .is_empty());
     assert_eq!(pin(&s, DEFAULT_PROFILE, "me-mine"), None);
     assert_eq!(pin(&s, DEFAULT_PROFILE, "lib-core"), None);
     assert_eq!(deployed(&s, DEFAULT_PROFILE, "mine.lua"), "-- Mine 1.0.0");
@@ -299,9 +312,18 @@ fn a_profile_pinned_to_a_version_keeps_it_while_the_others_follow_the_latest() {
         .unwrap()
         .iter()
         .any(|u| u.0 == "Lib-Core"));
-    // Following the latest again downloads it.
+    // Unpinned, Other follows the newest version installed, and the newer one is offered.
+    s.ts_unpin(GAME, "Lib-Core", "Other").unwrap();
+    assert_eq!(pin(&s, "Other", "lib-core"), None);
+    assert_eq!(latest(&s).as_deref(), Some("1.5.0"));
+    assert!(s
+        .ts_updates(GAME)
+        .unwrap()
+        .iter()
+        .any(|u| u.0 == "Lib-Core"));
+    // Updating downloads it.
     let r = s
-        .ts_follow_latest(GAME, "Lib-Core", "Other", ask, &mut |_| {})
+        .ts_update(GAME, &["Lib-Core".to_string()], "Other", ask, &mut |_| {})
         .unwrap();
     assert_eq!(r.installed[0].1, "2.0.0");
     assert_eq!(latest(&s).as_deref(), Some("2.0.0"));

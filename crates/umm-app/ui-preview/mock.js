@@ -969,10 +969,9 @@ More text.` : "",
     }
     return issues;
   },
-  ts_follow_latest: async ({ game, name, profile }) => {
-    await sleep(300);
+  ts_unpin: ({ game, name, profile }) => {
     tsSetPin(game, profile, name, null);
-    return { installed: [], missing: [], warnings: [], notes: [], conflicts: [] };
+    return null;
   },
   ts_install: async ({ game, packages }) => {
     const order = [];

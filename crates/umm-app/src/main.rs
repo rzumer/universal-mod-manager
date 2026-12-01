@@ -62,7 +62,7 @@ macro_rules! umm_handlers {
             commands::open_link,
             commands::ts_versions,
             commands::ts_install_version,
-            commands::ts_follow_latest,
+            commands::ts_unpin,
             commands::ts_dependency_issues,
             commands::workshop_items,
             commands::open_workshop_page,

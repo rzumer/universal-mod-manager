@@ -91,8 +91,13 @@ export async function pinConflictDialog(conflicts) {
 }
 
 /// Makes the profile follow a package's latest version again, removing its pin.
-export const tsFollowLatest = (fullName) =>
-  tsRun("Following the latest version...", (c) => api.tsFollowLatest(S.gameId, fullName, S.profileName, c));
+/// Lifts the current profile's pin on a package: it follows the latest installed version,
+/// and is updated with the others from then on. Nothing is installed, so nothing is said.
+export async function tsUnpin(fullName) {
+  if ((await attempt(() => api.tsUnpin(S.gameId, fullName, S.profileName))) === undefined) return;
+  await refreshAll();
+  await loadTs(false);
+}
 
 /// The version the current profile is pinned to for a package, if any.
 export function pinnedVersion(fullName) {
@@ -215,7 +220,7 @@ export async function tsVersionsDialog(it) {
   });
   refresh();
   const v = await pending;
-  if (v === "follow") return tsFollowLatest(it.fullName);
+  if (v === "follow") return tsUnpin(it.fullName);
   if (v !== "go" || chosen === pinned) return;
   await tsRun(compareVersions(chosen, current) < 0 ? "Downgrading..." : "Pinning...", (c) =>
     api.tsInstallVersion(game, it.fullName, chosen, S.profileName, c),
@@ -291,8 +296,8 @@ export function tsTab(d) {
                   {
                     class: "chip chip-button",
                     disabled: locked,
-                    title: `Pinned to ${pinnedVersion(it.fullName)} in this profile. Click to follow the latest version instead.`,
-                    onclick: () => tsFollowLatest(it.fullName),
+                    title: `Pinned to ${pinnedVersion(it.fullName)} in this profile. Click to follow the latest installed version instead.`,
+                    onclick: () => tsUnpin(it.fullName),
                   },
                   `Pinned ${pinnedVersion(it.fullName)}`,
                 )
