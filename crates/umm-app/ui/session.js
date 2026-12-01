@@ -67,6 +67,11 @@ export function onSession(e) {
     case "preparing":
       logLine(e.message);
       break;
+    case "helper":
+      if (e.status === "started") logLine(`Started ${e.name}`);
+      else if (e.status === "running") logLine(`${e.name} is already running`);
+      else logLine(`Could not start ${e.name}: ${e.error}`, "warn");
+      break;
     case "started":
       S.session.phase = "running";
       logLine(`Started the game (process ${e.pid})`);

@@ -259,6 +259,11 @@ pub struct Launch {
     /// options, or loaded by a patched game exe.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ignore_extender_loader: bool,
+    /// Programs started with the game, by full path: a companion app (BeatLink, for Mirror's
+    /// Edge Catalyst's online features), a trainer, a timer. Each one not already running is
+    /// started just before the game, and left running after it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub helpers: Vec<String>,
 }
 
 /// Script extenders' loaders: run instead of the game's exe, they start it with the extender

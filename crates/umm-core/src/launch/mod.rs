@@ -1,6 +1,7 @@
 //! Deploy → launch → wait for the game to exit → revert.
 
 mod extender;
+mod helpers;
 mod proton;
 mod spec;
 mod steam;
@@ -8,6 +9,8 @@ mod steam;
 mod tests;
 
 pub(crate) use extender::*;
+use helpers::start_helpers;
+pub use helpers::HelperStart;
 pub(crate) use proton::wine_path;
 use proton::*;
 pub(crate) use spec::*;
@@ -51,6 +54,12 @@ pub enum LaunchEvent {
     /// `notes`: what the user has to set on Steam themselves for its mods to load.
     Proton {
         notes: Vec<String>,
+    },
+    /// One of the programs started with the game (`[launch] helpers`), by file name, and how
+    /// starting it went.
+    Helper {
+        name: String,
+        start: HelperStart,
     },
     Started {
         pid: u32,
@@ -480,6 +489,12 @@ impl Session {
             umm_launch::Event::AwaitingRelaunch => LaunchEvent::AwaitingRelaunch,
             umm_launch::Event::Relaunched => LaunchEvent::Relaunched,
         };
+        // Programs started with the game: before it, so one that waits for the game finds it.
+        if let Some(l) = &def.def.launch {
+            start_helpers(&l.helpers, &mut |name, start| {
+                on_event(LaunchEvent::Helper { name, start })
+            });
+        }
         // Publishers' launchers already open: one the launch starts is told from them.
         let launchers_before = umm_launch::launcher_pids().unwrap_or_default();
         let outcome = umm_launch::run(&spec, stop, &mut |e| on_event(event(e)));

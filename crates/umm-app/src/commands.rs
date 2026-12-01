@@ -119,6 +119,12 @@ pub async fn game_details(state: State<'_, AppState>, game: String) -> Res<GameD
                 })
                 .collect(),
             data_dir: s.game_dir(&game).root().display().to_string(),
+            helpers: s
+                .def(&game)?
+                .def
+                .launch
+                .map(|l| l.helpers)
+                .unwrap_or_default(),
         })
     })
     .await
@@ -282,6 +288,22 @@ pub async fn remove_from_profile(
 #[tauri::command]
 pub async fn set_install_path(state: State<'_, AppState>, game: String, path: String) -> Res<()> {
     blocking(&state, move |s| s.set_install_path(&game, Path::new(&path))).await
+}
+
+/// Sets the programs started with the game (full paths, in order): the list kept.
+#[tauri::command]
+pub async fn set_helpers(
+    state: State<'_, AppState>,
+    game: String,
+    helpers: Vec<String>,
+) -> Res<Vec<String>> {
+    blocking(&state, move |s| {
+        Ok(s.set_helpers(&game, &helpers)?
+            .launch
+            .map(|l| l.helpers)
+            .unwrap_or_default())
+    })
+    .await
 }
 
 /// Starts a launch on its own thread and returns at once. Progress arrives as `session`

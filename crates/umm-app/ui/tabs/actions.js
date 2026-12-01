@@ -18,6 +18,7 @@ export function actionsTab(d) {
       "div",
       { class: "actions-grid" },
       loaderAction(g, playing),
+      g.canLaunch && helpersAction(d, playing),
       action("Restore the game folder", "Undo a deployment left in place (after a crash or interrupted deployment).", "Restore now", revertNow, !g.deployed || playing),
       action("Open UMM's data for this game", "Mods, profiles, backups and runtime folders.", "Open folder", () => attempt(() => api.openFolder(d.dataDir)), false),
       action(
@@ -40,6 +41,60 @@ export async function loadActions() {
     S.loader = { ...c, game };
     if (S.tab === "actions") renderMain();
   }
+}
+
+/// The programs started with the game: a companion app, a trainer, a timer.
+function helpersAction(d, playing) {
+  const g = d.game;
+  const helpers = d.helpers || [];
+  const save = async (list, done) => {
+    const kept = await attempt(() => api.setHelpers(g.id, list), done);
+    if (kept === undefined) return;
+    d.helpers = kept;
+    renderMain();
+  };
+  const name = (p) => p.split(/[\\/]/).pop();
+  const add = async () => {
+    const p = await attempt(() => api.pickPath("exe"));
+    if (p) await save([...helpers, p], `${name(p)} starts with the game`);
+  };
+  return h(
+    "div",
+    { class: "action helpers-action" },
+    h(
+      "div",
+      {},
+      h("strong", {}, "Programs started with the game"),
+      h(
+        "p",
+        { class: "muted" },
+        "A companion app, a trainer or a timer: each one not already running starts just before the game, and stays open after it.",
+      ),
+      helpers.length > 0 &&
+        h(
+          "ul",
+          { class: "helper-list" },
+          helpers.map((p) =>
+            h(
+              "li",
+              {},
+              h("span", { title: p }, name(p)),
+              h(
+                "button",
+                {
+                  class: "ghost small",
+                  disabled: playing,
+                  "aria-label": `Stop starting ${name(p)} with the game`,
+                  onclick: () => save(helpers.filter((o) => o !== p), `${name(p)} no longer starts with the game`),
+                },
+                "Remove",
+              ),
+            ),
+          ),
+        ),
+    ),
+    h("button", { disabled: playing, onclick: add }, "Add program..."),
+  );
 }
 
 export function loaderAction(g, playing) {

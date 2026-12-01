@@ -37,6 +37,7 @@ macro_rules! umm_handlers {
             commands::set_placement,
             commands::allow_replace,
             commands::set_install_path,
+            commands::set_helpers,
             commands::launch,
             commands::stop_waiting,
             commands::skip_downloads,

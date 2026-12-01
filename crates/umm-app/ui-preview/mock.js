@@ -14,6 +14,13 @@ const mockIcon = (bg, fg) =>
   "data:image/svg+xml;base64," +
   btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="${bg}"/><path d="M14 46 L28 24 L38 38 L44 30 L52 46 Z" fill="${fg}"/><circle cx="44" cy="20" r="6" fill="${fg}"/></svg>`);
 
+// The programs started with each game ([launch] helpers).
+const helpers = { "example-unity-game": ["C:\\Tools\\BeatLink\\BeatLink.exe"] };
+let pickedHelper = 0;
+
+// Whether the Actions tab is showing.
+const onActions = () => !!document.querySelector(".helpers-action");
+
 const games = {
   "example-unity-game": {
     id: "example-unity-game",
@@ -518,7 +525,12 @@ More text.` : "",
     profiles: Object.keys(profiles[game]).sort(),
     mods: mods[game].map((m) => ({ ...m, source: null, importedUnix: 0, profiles: Object.keys(profiles[game]).filter((p) => profiles[game][p].mods.some((e) => e.id === m.id)).sort() })),
     dataDir: `C:\\Users\\you\\AppData\\Roaming\\umm\\games\\${game}`,
+    helpers: clone(helpers[game] || []),
   }),
+  set_helpers: ({ game, helpers: list }) => {
+    helpers[game] = [...new Set(list)];
+    return clone(helpers[game]);
+  },
   get_profile: ({ game, profile }) => clone(profiles[game][profile]),
   save_profile: ({ game, profile }) => {
     profiles[game][profile.name] = clone(profile);
@@ -587,7 +599,8 @@ More text.` : "",
     else allowedReplaces.delete(`${id}/${target}`);
     return mods[Object.keys(mods).find((g) => mods[g].some((m) => m.id === id))].find((m) => m.id === id);
   },
-  pick_path: () => null,
+  // A program for the Actions tab's "Programs started with the game"; nothing otherwise.
+  pick_path: ({ kind }) => (kind === "exe" && onActions() ? `C:\\Tools\\Trainer${++pickedHelper}.exe` : null),
   import_mod: () => {
     throw "The preview cannot open files. In the app, this opens a file picker.";
   },
@@ -754,6 +767,7 @@ More text.` : "",
       games[game].deployed = true;
       emit("session", { kind: "deployed", game, gameFiles: 3, runtime: { placed: 4, unchanged: 38, removed: 0, keptEdited: [] } });
       await sleep(500);
+      for (const p of helpers[game] || []) emit("session", { kind: "helper", game, name: p.split("\\").pop(), status: "started", error: null });
       emit("session", { kind: "started", game, pid: 18244 });
       await sleep(6000);
       emit("session", { kind: "exited", game, code: 0 });

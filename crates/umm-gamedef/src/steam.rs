@@ -247,9 +247,31 @@ impl Inspection {
 /// (Paradox games, Factorio): `@user/...` in its install rules.
 pub const USER_FOLDER: &str = "user";
 
+/// What a game's trial or demo exe adds to its full version's name
+/// (`MirrorsEdgeCatalystTrial.exe` beside `MirrorsEdgeCatalyst.exe`).
+const LESSER_EDITIONS: &[&str] = &["trial", "demo"];
+
+/// The exes, largest first, except that one named as another plus "Trial" or "Demo" comes
+/// after the others: a trial can be the larger. A game whose own name has "Trial" in it keeps
+/// its place, as no other exe is named like it without the word.
 fn by_size(mut exes: Vec<(String, u64)>) -> Vec<String> {
     exes.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-    exes.into_iter().map(|(n, _)| n).collect()
+    let stems: Vec<String> = exes
+        .iter()
+        .map(|(n, _)| n[..n.len() - 4].to_lowercase())
+        .collect();
+    let lesser = |stem: &str| {
+        LESSER_EDITIONS.iter().any(|w| {
+            stem.strip_suffix(w)
+                .map(|s| s.trim_end_matches(['_', '-', ' ', '.']))
+                .is_some_and(|full| !full.is_empty() && stems.iter().any(|o| o == full))
+        })
+    };
+    let (rest, full): (Vec<_>, Vec<_>) = exes
+        .into_iter()
+        .zip(&stems)
+        .partition(|(_, stem)| lesser(stem));
+    full.into_iter().chain(rest).map(|((n, _), _)| n).collect()
 }
 
 /// Looks at a Steam game's install folder.
@@ -367,6 +389,10 @@ fn other_engine(root: &Path, exes: &[String]) -> Option<&'static str> {
     {
         return Some("Ren'Py");
     }
+    // Frostbite: its layout of the game's data, obfuscated (`00 D1 CE` and a version).
+    if starts_with(&root.join("Data").join("layout.toc"), FROSTBITE_TOC) {
+        return Some("Frostbite");
+    }
     let engines: &[(&'static str, &[&str])] = &[
         ("Source 2", &["game/bin/win64/engine2.dll"]),
         (
@@ -429,6 +455,10 @@ fn other_engine(root: &Path, exes: &[String]) -> Option<&'static str> {
 
 /// What a Godot pack starts with, and what an exe with its pack inside ends with.
 const GODOT_PACK: &[u8] = b"GDPC";
+
+/// What Frostbite's obfuscated tables of contents (`layout.toc`, `.toc`, `initfs_Win32`) start
+/// with, before a version byte.
+const FROSTBITE_TOC: &[u8] = b"\x00\xD1\xCE";
 
 /// What an Adventure Game Studio exe with its game inside ends with.
 const AGS_EXE: &[u8; EXE_TAIL] = b"CLIB\x01\x02\x03\x04SIGE";
@@ -731,6 +761,7 @@ fn build(
             },
             process_names,
             ignore_extender_loader: false,
+            helpers: Vec::new(),
         })
     };
 
@@ -936,6 +967,11 @@ mod tests {
                 &[("www/js/rpg_core.js", b""), ("nw.dll", b"")],
             ),
             ("RPG Maker MZ", &[("js/rmmz_core.js", b"")]),
+            (
+                "Frostbite",
+                &[("Data/layout.toc", b"\x00\xD1\xCE\x01\0\0\0\0")],
+            ),
+            ("Unknown engine", &[("Data/layout.toc", b"[layout]")]),
             ("RPG Maker VX Ace", &[("System/RGSS301.dll", b"")]),
             ("RPG Maker XP", &[("Game.rgssad", b"RGSSAD\0\x01")]),
             ("Unknown engine", &[("Game.rgssad", b"")]),
@@ -977,6 +1013,33 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_trial_exe_comes_after_its_full_game() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        touch(&root.join("MirrorsEdgeCatalystTrial.exe"), 300);
+        touch(&root.join("MirrorsEdgeCatalyst.exe"), 200);
+        touch(&root.join("Helper.exe"), 100);
+        assert_eq!(
+            inspect_folder(root).exes,
+            [
+                "MirrorsEdgeCatalyst.exe",
+                "Helper.exe",
+                "MirrorsEdgeCatalystTrial.exe"
+            ]
+        );
+        // A game with "Trial" in its own name: no shorter exe is named like it.
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        touch(&root.join("Trials_Demo_Tool.exe"), 100);
+        touch(&root.join("TrialsDemo.exe"), 300);
+        touch(&root.join("Game_Demo.exe"), 200);
+        assert_eq!(
+            inspect_folder(root).exes,
+            ["TrialsDemo.exe", "Game_Demo.exe", "Trials_Demo_Tool.exe"]
+        );
     }
 
     #[test]

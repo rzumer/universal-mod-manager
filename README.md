@@ -36,7 +36,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
   <img src="docs/images/configs.png" width="49%" alt="The config editor: a BepInEx mod's settings, each with an input for its type, its range and its default">
 </p>
 
-- **Any game.** Add games from Steam, GOG Galaxy or the Epic Games Launcher, or any folder by hand. UMM recognises the engine (Unity, Unreal, GameMaker, Gamebryo/Creation; Godot, Source, RPG Maker and others by name) and drafts a game definition with install rules, which you can edit.
+- **Any game.** Add games from Steam, GOG Galaxy or the Epic Games Launcher, or any folder by hand. UMM recognises the engine (Unity, Unreal, GameMaker, Gamebryo/Creation; Godot, Source, Frostbite, RPG Maker and others by their files) and drafts a game definition with install rules, which you can edit.
 - **Mod sources**
   - **Thunderstore**: browse, install with dependencies, update, pin versions, and share profiles as r2modman-compatible codes and `.r2z` files.
   - **Nexus Mods**: browse and download, updates by file group, collections as a checklist, FOMOD installers, `nxm://` links.
@@ -48,6 +48,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 - **Loose files where the game reads them**: Unreal paks, Cyberpunk 2077 archives and scripts, The Witcher 3 mod and DLC folders, and more.
 - **Patches**: xdelta, G3M patches and UndertaleModTool scripts for GameMaker games (merged when two mods patch the same file), patcher programs, and WeiDU mods for the Infinity Engine games.
 - **Profiles**: as many as you like, each with its own mods, load order and launch options.
+- **Programs started with the game**: a companion app (BeatLink, for Mirror's Edge Catalyst online), a trainer or a timer, set in the **Actions** tab (or `umm game helpers`). Each one not already running starts just before the game.
 - **Conflicts**: which mod wins each file, before you launch.
 - **Protected game files**: mods don't replace a game's exe by accident. For a patch that ships a rebuilt one, **Allow...** in the **Files** tab (or `umm allow-replace`) lets that mod replace it; the original comes back when the game closes.
 - **Health checks**, a config editor for mods' settings, and installer buttons on mod sites.

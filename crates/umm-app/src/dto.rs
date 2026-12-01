@@ -3,8 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 use umm_core::{
-    Finding, Fix, GameStatus, LaunchEvent, Level, LoaderChoice, LoaderSetup, ModMeta, Plan,
-    RevertReport, SyncReport,
+    Finding, Fix, GameStatus, HelperStart, LaunchEvent, Level, LoaderChoice, LoaderSetup, ModMeta,
+    Plan, RevertReport, SyncReport,
 };
 
 #[derive(Serialize)]
@@ -235,6 +235,8 @@ pub struct GameDetails {
     pub profiles: Vec<String>,
     pub mods: Vec<ModDto>,
     pub data_dir: String,
+    /// The programs started with the game, by full path.
+    pub helpers: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -462,6 +464,14 @@ pub enum SessionEvent {
         game_files: usize,
         runtime: Option<SyncDto>,
     },
+    /// One of the programs started with the game: `started`, `running` (already), or
+    /// `failed`, with why.
+    Helper {
+        game: String,
+        name: String,
+        status: &'static str,
+        error: Option<String>,
+    },
     Started {
         game: String,
         pid: u32,
@@ -576,6 +586,19 @@ impl SessionEvent {
                 game_files,
                 runtime: runtime.map(Into::into),
             },
+            LaunchEvent::Helper { name, start } => {
+                let (status, error) = match start {
+                    HelperStart::Started => ("started", None),
+                    HelperStart::AlreadyRunning => ("running", None),
+                    HelperStart::Failed(why) => ("failed", Some(why)),
+                };
+                SessionEvent::Helper {
+                    game,
+                    name,
+                    status,
+                    error,
+                }
+            }
             LaunchEvent::Started { pid } => SessionEvent::Started { game, pid },
             LaunchEvent::Patched { files } => SessionEvent::Patched { game, files },
             LaunchEvent::Preparing(message) => SessionEvent::Preparing { game, message },

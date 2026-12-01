@@ -36,6 +36,23 @@ pub fn set_install_path(
     Ok(doc.to_string())
 }
 
+/// Sets `[launch] helpers`, the programs started with the game, or removes it when there are
+/// none.
+pub fn set_helpers(text: &str, origin: &Path, helpers: &[String]) -> Result<String, GameDefError> {
+    let mut doc = parse(text, origin)?;
+    let launch = doc
+        .get_mut("launch")
+        .and_then(Item::as_table_mut)
+        .ok_or_else(|| GameDefError::Unsupported("the game has no [launch] section".into()))?;
+    if helpers.is_empty() {
+        launch.remove("helpers");
+    } else {
+        let list: toml_edit::Array = helpers.iter().map(String::as_str).collect();
+        launch.insert("helpers", value(list));
+    }
+    Ok(doc.to_string())
+}
+
 /// Sets `[nexus] domain`, or removes the section with `None`.
 pub fn set_nexus_domain(
     text: &str,
@@ -202,6 +219,22 @@ mod tests {
             .unwrap()
             .gamebanana
             .is_none());
+    }
+
+    #[test]
+    fn sets_the_programs_started_with_the_game() {
+        let p = Path::new("game.toml");
+        assert!(set_helpers(TEXT, p, &["C:/Tools/BeatLink.exe".into()]).is_err());
+        let text = format!("{TEXT}\n[launch]\nexe = \"Trip.exe\" # the game\n");
+        let list = ["C:/Tools/BeatLink.exe".to_string(), "D:/Trainer.exe".into()];
+        let t = set_helpers(&text, p, &list).unwrap();
+        assert!(t.contains("# the game"));
+        let def = GameDef::parse_game(&t, p, "trip").unwrap();
+        assert_eq!(def.launch.unwrap().helpers, list);
+        let back = set_helpers(&t, p, &[]).unwrap();
+        assert!(!back.contains("helpers"));
+        let def = GameDef::parse_game(&back, p, "trip").unwrap();
+        assert!(def.launch.unwrap().helpers.is_empty());
     }
 
     #[test]

@@ -9,10 +9,10 @@ mod nexus;
 
 use crate::error::{bail, Context, Result};
 use clap::{Parser, Subcommand};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use umm_core::{
-    DeployOp, Faults, ImportOptions, LaunchEvent, Level, LoaderSetup, RevertReport, Session,
-    TsInstallReport, TsQuery, TsSort, DEFAULT_PROFILE,
+    DeployOp, Faults, HelperStart, ImportOptions, LaunchEvent, Level, LoaderSetup, RevertReport,
+    Session, TsInstallReport, TsQuery, TsSort, DEFAULT_PROFILE,
 };
 
 fn print_install(r: &TsInstallReport) {
@@ -227,6 +227,11 @@ fn launch(s: &Session, game: &str, profile: &str) -> Result<()> {
                 }
             }
         }
+        LaunchEvent::Helper { name, start } => match start {
+            HelperStart::Started => println!("started {name}"),
+            HelperStart::AlreadyRunning => println!("{name} is already running"),
+            HelperStart::Failed(why) => eprintln!("warning: could not start {name}: {why}"),
+        },
         LaunchEvent::Started { pid } => {
             println!("started (pid {pid}); waiting for the game to exit")
         }
@@ -657,6 +662,17 @@ enum GameCmd {
         #[arg(long, value_enum)]
         loader: Option<SetupArg>,
     },
+    /// Show or change the programs started with the game (a companion app, a trainer): each
+    /// one not running is started just before the game, and left running after it
+    Helpers {
+        game: String,
+        /// Add a program (its full path)
+        #[arg(long)]
+        add: Vec<PathBuf>,
+        /// Stop starting a program (its full path or file name)
+        #[arg(long)]
+        remove: Vec<String>,
+    },
     /// Show or change the mod loader setup (rewrites the loader sections of game.toml)
     Loader {
         game: String,
@@ -854,6 +870,39 @@ fn run(cli: Cli) -> Result<()> {
                     "{:<24} {:<28} {} mod(s)  {place}{state}",
                     g.def.id, g.def.name, g.mod_count
                 );
+            }
+        }
+        Cmd::Game(GameCmd::Helpers { game, add, remove }) => {
+            let mut list = s
+                .def(&game)?
+                .def
+                .launch
+                .map(|l| l.helpers)
+                .unwrap_or_default();
+            if !add.is_empty() || !remove.is_empty() {
+                list.retain(|h| {
+                    !remove.iter().any(|r| {
+                        h.eq_ignore_ascii_case(r)
+                            || Path::new(h)
+                                .file_name()
+                                .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(r))
+                    })
+                });
+                for p in add {
+                    let p = std::path::absolute(&p).unwrap_or(p);
+                    list.push(p.display().to_string());
+                }
+                list = s
+                    .set_helpers(&game, &list)?
+                    .launch
+                    .map(|l| l.helpers)
+                    .unwrap_or_default();
+            }
+            if list.is_empty() {
+                println!("{game}: no programs start with the game");
+            }
+            for h in list {
+                println!("{h}");
             }
         }
         Cmd::Game(GameCmd::SetPath { game, path }) => {
