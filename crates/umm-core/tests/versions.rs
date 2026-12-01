@@ -337,6 +337,14 @@ fn a_profile_pinned_to_a_version_keeps_it_while_the_others_follow_the_latest() {
     assert!(s
         .ts_install_version(GAME, "Lib-Core", "9.9.9", "Other", ask, &mut |_| {})
         .is_err());
+
+    // Every pin of one profile at once, nothing installed: Default's two.
+    assert_eq!(s.ts_unpin_all(GAME, DEFAULT_PROFILE).unwrap(), 2);
+    assert_eq!(pin(&s, DEFAULT_PROFILE, "lib-core"), None);
+    assert_eq!(pin(&s, DEFAULT_PROFILE, "me-mine"), None);
+    assert_eq!(latest(&s).as_deref(), Some("2.0.0"));
+    assert_eq!(deployed(&s, DEFAULT_PROFILE, "core.lua"), "-- Core 2.0.0");
+    assert_eq!(s.ts_unpin_all(GAME, DEFAULT_PROFILE).unwrap(), 0);
 }
 
 #[test]

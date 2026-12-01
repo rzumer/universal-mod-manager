@@ -9,7 +9,7 @@ import { S, attempt, toast } from "../state.js";
 import { loadGb } from "./gamebanana.js";
 import { renderMain } from "../main.js";
 import { loadNexus } from "./nexus.js";
-import { tsUnpin, tsUpdate } from "./thunderstore.js";
+import { tsUnpin, tsUnpinAll, tsUpdate } from "./thunderstore.js";
 import { weiduPanel } from "./weidu.js";
 
 // ----- Mods tab -----
@@ -410,6 +410,22 @@ export function modsTab(d) {
       h(
         "div",
         { class: "toolbar-actions" },
+        (() => {
+          const pinned = entries.filter((e) => e.version && byId[e.id]?.thunderstore);
+          return (
+            pinned.length > 0 &&
+            h(
+              "button",
+              {
+                class: "ghost",
+                disabled: playing,
+                title: `Pinned in this profile: ${pinned.map((e) => `${byId[e.id].name} ${e.version}`).join(", ")}. Unpinned, they follow the latest installed version and are updated with the others. Nothing is installed now.`,
+                onclick: tsUnpinAll,
+              },
+              `Unpin all (${pinned.length})`,
+            )
+          );
+        })(),
         d.mods.some((m) => m.thunderstore || m.nexusUrl || m.gamebananaUrl) &&
           h(
             "button",

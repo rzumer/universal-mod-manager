@@ -973,6 +973,16 @@ More text.` : "",
     tsSetPin(game, profile, name, null);
     return null;
   },
+  ts_unpin_all: ({ game, profile }) => {
+    const packages = new Set((mods[game] || []).filter((m) => m.thunderstore).map((m) => m.id));
+    let n = 0;
+    for (const e of profiles[game][profile].mods)
+      if (e.version && packages.has(e.id)) {
+        delete e.version;
+        n++;
+      }
+    return n;
+  },
   ts_install: async ({ game, packages }) => {
     const order = [];
     const visit = (full) => {

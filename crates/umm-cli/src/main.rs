@@ -151,11 +151,19 @@ fn ts(s: &Session, cmd: TsCmd) -> Result<()> {
         TsCmd::Unpin {
             game,
             package,
+            all,
             profile,
-        } => {
-            s.ts_unpin(&game, &package, &profile)?;
-            println!("`{profile}` follows the latest installed version of {package}");
-        }
+        } => match package {
+            Some(package) => {
+                s.ts_unpin(&game, &package, &profile)?;
+                println!("`{profile}` follows the latest installed version of {package}");
+            }
+            None if all => {
+                let n = s.ts_unpin_all(&game, &profile)?;
+                println!("`{profile}` follows the latest installed versions; {n} pin(s) lifted");
+            }
+            None => bail!("name a package (Owner-Name), or pass --all"),
+        },
         TsCmd::Update {
             game,
             packages,
@@ -540,10 +548,15 @@ enum TsCmd {
         #[command(flatten)]
         pins: PinArgs,
     },
-    /// Remove the profile's pin on a package (`Owner-Name`): it follows the latest version
+    /// Remove the profile's pin on a package (`Owner-Name`), or on every package with --all:
+    /// it follows the latest installed version
     Unpin {
         game: String,
-        package: String,
+        #[arg(required_unless_present = "all")]
+        package: Option<String>,
+        /// Every package the profile is pinned to
+        #[arg(long, conflicts_with = "package")]
+        all: bool,
         #[arg(short, long, default_value = DEFAULT_PROFILE)]
         profile: String,
     },

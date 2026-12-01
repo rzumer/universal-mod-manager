@@ -952,6 +952,12 @@ pub async fn ts_unpin(
     blocking(&state, move |s| s.ts_unpin(&game, &name, &profile)).await
 }
 
+/// Lifts every pin the profile has on a package: how many there were.
+#[tauri::command]
+pub async fn ts_unpin_all(state: State<'_, AppState>, game: String, profile: String) -> Res<usize> {
+    blocking(&state, move |s| s.ts_unpin_all(&game, &profile)).await
+}
+
 /// A package's versions, newest first, as the profile sees them: the one it uses, its pin,
 /// and the packages of the profile needing a newer one.
 #[tauri::command]

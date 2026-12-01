@@ -51,6 +51,7 @@ export const api = {
   tsVersions: (game, name, profile) => backend.invoke("ts_versions", { game, name, profile }),
   tsInstallVersion: (game, name, version, profile, choice) => backend.invoke("ts_install_version", { game, name, version, profile, choice }),
   tsUnpin: (game, name, profile) => backend.invoke("ts_unpin", { game, name, profile }),
+  tsUnpinAll: (game, profile) => backend.invoke("ts_unpin_all", { game, profile }),
   modIcon: (game, id) => backend.invoke("mod_icon", { game, id }),
   placementView: (game, id, placement) => backend.invoke("placement_view", { game, id, placement }),
   setPlacement: (game, id, placement) => backend.invoke("set_placement", { game, id, placement }),

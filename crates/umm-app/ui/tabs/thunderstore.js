@@ -99,6 +99,16 @@ export async function tsUnpin(fullName) {
   await loadTs(false);
 }
 
+/// Lifts every pin the current profile has on a package (a profile imported from r2modman
+/// comes pinned to its versions).
+export async function tsUnpinAll() {
+  const n = await attempt(() => api.tsUnpinAll(S.gameId, S.profileName));
+  if (n === undefined) return;
+  if (n) toast(`${plural(n, "package")} now follow${n === 1 ? "s" : ""} the latest installed version`, "ok");
+  await refreshAll();
+  await loadTs(false);
+}
+
 /// The version the current profile is pinned to for a package, if any.
 export function pinnedVersion(fullName) {
   const m = (S.details?.mods || []).find((x) => x.thunderstore === fullName);

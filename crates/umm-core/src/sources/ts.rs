@@ -1041,6 +1041,25 @@ impl Session {
         self.save_profile(id, &prof)
     }
 
+    /// Lifts every pin `profile` has on a package, as [`Self::ts_unpin`] does one: a profile
+    /// imported from r2modman comes pinned to its versions. Returns how many were pinned.
+    pub fn ts_unpin_all(&self, id: &str, profile: &str) -> Result<usize> {
+        let packages: std::collections::HashSet<String> =
+            self.ts_stored(id)?.into_iter().map(|s| s.mod_id).collect();
+        let mut prof = umm_store::load_profile(&self.data.game(id), profile)?;
+        let mut n = 0;
+        for e in prof.mods.iter_mut() {
+            if e.version.is_some() && packages.contains(&e.id) {
+                e.version = None;
+                n += 1;
+            }
+        }
+        if n > 0 {
+            self.save_profile(id, &prof)?;
+        }
+        Ok(n)
+    }
+
     /// The versions of a package the game's list has, newest first, as `profile` sees them:
     /// the one it uses, and the packages of the profile that need a newer one (the lowest
     /// version that suits them all is the highest any of them names).
