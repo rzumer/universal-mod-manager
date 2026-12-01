@@ -345,13 +345,27 @@ fn engine_of(root: &Path, exes: &mut Vec<String>) -> (Engine, Option<String>) {
 fn other_engine(root: &Path, exes: &[String]) -> Option<&'static str> {
     let names = lowercase_names(root);
     let named = |f: &dyn Fn(&str) -> bool| names.iter().any(|n| f(n));
-    // Godot: its pack next to the exe, or at the end of it.
-    let godot_pack = names
-        .iter()
-        .filter(|n| n.ends_with(".pck"))
-        .any(|n| starts_with(&root.join(n), GODOT_PACK));
-    if godot_pack || exes.iter().any(|e| ends_with(&root.join(e), GODOT_PACK)) {
+    // A file with this extension in `dir` that starts with `magic`.
+    let packed = |dir: &Path, names: &[String], ext: &str, magic: &[u8]| {
+        names
+            .iter()
+            .filter(|n| n.ends_with(ext))
+            .any(|n| starts_with(&dir.join(n), magic))
+    };
+    // Godot and Adventure Game Studio: their data at the end of the exe, or beside it.
+    let tails: Vec<Vec<u8>> = exes.iter().filter_map(|e| tail(&root.join(e))).collect();
+    if tails.iter().any(|t| t.ends_with(GODOT_PACK)) || packed(root, &names, ".pck", GODOT_PACK) {
         return Some("Godot");
+    }
+    if tails.iter().any(|t| t[..] == AGS_EXE[..]) || packed(root, &names, ".ags", AGS_DATA) {
+        return Some("Adventure Game Studio");
+    }
+    // Ren'Py: its own package, or its game's archives.
+    let game = root.join("game");
+    if exists_rel_ci(root, "renpy/__init__.py")
+        || packed(&game, &lowercase_names(&game), ".rpa", b"RPA-")
+    {
+        return Some("Ren'Py");
     }
     let engines: &[(&'static str, &[&str])] = &[
         ("Source 2", &["game/bin/win64/engine2.dll"]),
@@ -369,8 +383,6 @@ fn other_engine(root: &Path, exes: &[String]) -> Option<&'static str> {
         ("MonoGame", &["MonoGame.Framework.dll"]),
         ("RPG Maker MV", &["www/js/rpg_core.js", "js/rpg_core.js"]),
         ("RPG Maker MZ", &["js/rmmz_core.js", "www/js/rmmz_core.js"]),
-        ("Ren'Py", &["renpy"]),
-        ("Adventure Game Studio", &["acsetup.cfg"]),
         ("Electron", &["resources/app.asar"]),
         ("NW.js", &["nw.dll"]),
     ];
@@ -392,7 +404,9 @@ fn other_engine(root: &Path, exes: &[String]) -> Option<&'static str> {
     let system = lowercase_names(&root.join("System"));
     for (player, archive, name) in rgss {
         let is_player = |n: &&String| n.starts_with(player) && n.ends_with(".dll");
-        if names.iter().chain(&system).any(|n| is_player(&n)) || named(&|n| n.ends_with(archive)) {
+        if names.iter().chain(&system).any(|n| is_player(&n))
+            || packed(root, &names, archive, RGSS_ARCHIVE)
+        {
             return Some(name);
         }
     }
@@ -415,6 +429,30 @@ fn other_engine(root: &Path, exes: &[String]) -> Option<&'static str> {
 
 /// What a Godot pack starts with, and what an exe with its pack inside ends with.
 const GODOT_PACK: &[u8] = b"GDPC";
+
+/// What an Adventure Game Studio exe with its game inside ends with.
+const AGS_EXE: &[u8; EXE_TAIL] = b"CLIB\x01\x02\x03\x04SIGE";
+
+/// What Adventure Game Studio's data files (`.ags`, `.vox`) start with.
+const AGS_DATA: &[u8] = b"CLIB\x1a";
+
+/// What RPG Maker XP, VX and VX Ace archives start with.
+const RGSS_ARCHIVE: &[u8] = b"RGSSAD\0";
+
+/// How much of the end of an exe is read for the data packed into it.
+const EXE_TAIL: usize = 12;
+
+/// The last [`EXE_TAIL`] bytes of a file (all of it when shorter).
+fn tail(path: &Path) -> Option<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = fs::File::open(path).ok()?;
+    let len = f.metadata().ok()?.len();
+    f.seek(SeekFrom::Start(len.saturating_sub(EXE_TAIL as u64)))
+        .ok()?;
+    let mut t = Vec::with_capacity(EXE_TAIL);
+    f.read_to_end(&mut t).ok()?;
+    Some(t)
+}
 
 /// The names in `dir`, in lower case (none when it is not a folder).
 fn lowercase_names(dir: &Path) -> Vec<String> {
@@ -447,16 +485,6 @@ fn starts_with(path: &Path, magic: &[u8]) -> bool {
     use std::io::Read;
     let mut head = vec![0; magic.len()];
     fs::File::open(path).is_ok_and(|mut f| f.read_exact(&mut head).is_ok() && head == magic)
-}
-
-fn ends_with(path: &Path, magic: &[u8]) -> bool {
-    use std::io::{Read, Seek, SeekFrom};
-    let mut tail = vec![0; magic.len()];
-    fs::File::open(path).is_ok_and(|mut f| {
-        f.seek(SeekFrom::End(-(magic.len() as i64))).is_ok()
-            && f.read_exact(&mut tail).is_ok()
-            && tail == magic
-    })
 }
 
 /// A GameMaker game's data file (Windows builds').
@@ -907,9 +935,20 @@ mod tests {
             ),
             ("RPG Maker MZ", &[("js/rmmz_core.js", b"")]),
             ("RPG Maker VX Ace", &[("System/RGSS301.dll", b"")]),
-            ("RPG Maker XP", &[("Game.rgssad", b"")]),
+            ("RPG Maker XP", &[("Game.rgssad", b"RGSSAD\0\x01")]),
+            ("Unknown engine", &[("Game.rgssad", b"")]),
             ("Ren'Py", &[("renpy/__init__.py", b"")]),
-            ("Adventure Game Studio", &[("acsetup.cfg", b"")]),
+            ("Ren'Py", &[("game/archive.rpa", b"RPA-3.0 ...")]),
+            ("Unknown engine", &[("renpy/readme.txt", b"")]),
+            (
+                "Adventure Game Studio",
+                &[("game.exe", b"MZ....CLIB\x01\x02\x03\x04SIGE")],
+            ),
+            (
+                "Adventure Game Studio",
+                &[("game.ags", b"CLIB\x1a\x1e\0\0")],
+            ),
+            ("Unknown engine", &[("acsetup.cfg", b"")]),
             ("Electron", &[("resources/app.asar", b"")]),
             ("NW.js", &[("nw.dll", b"")]),
             ("CryEngine", &[("Bin64/CrySystem.dll", b"")]),
