@@ -104,6 +104,9 @@ pub enum Engine {
     GameMaker,
     /// A game UMM knows that names its engine itself (see [`crate::kind`]).
     Game(&'static str),
+    /// An engine its files name that UMM has no rules for (Godot, Source, RPG Maker, ...):
+    /// mod files keep their paths in the game folder.
+    Other(&'static str),
     Unknown,
 }
 
@@ -114,7 +117,7 @@ impl Engine {
             Engine::UnityIl2cpp => "Unity (IL2CPP)",
             Engine::Unreal => "Unreal Engine",
             Engine::GameMaker => "GameMaker",
-            Engine::Game(label) => label,
+            Engine::Game(label) | Engine::Other(label) => label,
             Engine::Unknown => "Unknown engine",
         }
     }
@@ -325,7 +328,128 @@ fn engine_of(root: &Path, exes: &mut Vec<String>) -> (Engine, Option<String>) {
     if !exes.is_empty() && gamemaker_data.is_some_and(|p| crate::gamemaker::is_data_file(&p)) {
         return (Engine::GameMaker, None);
     }
-    (Engine::Unknown, None)
+    match other_engine(root, exes) {
+        Some(name) => (Engine::Other(name), None),
+        None => (Engine::Unknown, None),
+    }
+}
+
+/// The engine of a game UMM has no rules for, when its files name it.
+fn other_engine(root: &Path, exes: &[String]) -> Option<&'static str> {
+    let names = lowercase_names(root);
+    let named = |f: &dyn Fn(&str) -> bool| names.iter().any(|n| f(n));
+    // Godot: its pack next to the exe, or at the end of it.
+    let godot_pack = names
+        .iter()
+        .filter(|n| n.ends_with(".pck"))
+        .any(|n| starts_with(&root.join(n), GODOT_PACK));
+    if godot_pack || exes.iter().any(|e| ends_with(&root.join(e), GODOT_PACK)) {
+        return Some("Godot");
+    }
+    let engines: &[(&'static str, &[&str])] = &[
+        ("Source 2", &["game/bin/win64/engine2.dll"]),
+        (
+            "Source",
+            // Its tier0 too: the Serious Engine has a Bin/Engine.dll.
+            &["bin/tier0.dll", "bin/x64/tier0.dll", "bin/win64/tier0.dll"],
+        ),
+        (
+            "CryEngine",
+            &["Bin64/CrySystem.dll", "bin/win_x64/CrySystem.dll"],
+        ),
+        ("LÖVE", &["love.dll"]),
+        ("FNA", &["FNA.dll"]),
+        ("MonoGame", &["MonoGame.Framework.dll"]),
+        ("RPG Maker MV", &["www/js/rpg_core.js", "js/rpg_core.js"]),
+        ("RPG Maker MZ", &["js/rmmz_core.js", "www/js/rmmz_core.js"]),
+        ("Ren'Py", &["renpy"]),
+        ("Adventure Game Studio", &["acsetup.cfg"]),
+        ("Electron", &["resources/app.asar"]),
+        ("NW.js", &["nw.dll"]),
+    ];
+    let found = engines
+        .iter()
+        .find(|(_, files)| files.iter().any(|f| exists_rel_ci(root, f)));
+    if let Some((name, _)) = found {
+        return Some(name);
+    }
+    if named(&|n| n.starts_with("microsoft.xna.framework") && n.ends_with(".dll")) {
+        return Some("XNA");
+    }
+    // RPG Maker XP, VX and VX Ace: their RGSS player, or their game's archive.
+    let rgss = [
+        ("rgss1", ".rgssad", "RPG Maker XP"),
+        ("rgss2", ".rgss2a", "RPG Maker VX"),
+        ("rgss3", ".rgss3a", "RPG Maker VX Ace"),
+    ];
+    let system = lowercase_names(&root.join("System"));
+    for (player, archive, name) in rgss {
+        let is_player = |n: &&String| n.starts_with(player) && n.ends_with(".dll");
+        if names.iter().chain(&system).any(|n| is_player(&n)) || named(&|n| n.ends_with(archive)) {
+            return Some(name);
+        }
+    }
+    // An emulator bundled with the game, at its root or in a folder of its own.
+    let bundled = |emulator: &str| {
+        let is_it = |n: &str| n == emulator || (n.starts_with(emulator) && n.ends_with(".exe"));
+        named(&is_it)
+            || names
+                .iter()
+                .any(|d| lowercase_names(&root.join(d)).iter().any(|n| is_it(n)))
+    };
+    if bundled("dosbox") {
+        return Some("DOSBox");
+    }
+    if bundled("scummvm") {
+        return Some("ScummVM");
+    }
+    None
+}
+
+/// What a Godot pack starts with, and what an exe with its pack inside ends with.
+const GODOT_PACK: &[u8] = b"GDPC";
+
+/// The names in `dir`, in lower case (none when it is not a folder).
+fn lowercase_names(dir: &Path) -> Vec<String> {
+    fs::read_dir(dir)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.file_name().to_string_lossy().to_lowercase())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Whether `rel` (`/`-separated) exists under `root`, matched without regard to case.
+fn exists_rel_ci(root: &Path, rel: &str) -> bool {
+    let mut path = root.to_path_buf();
+    for part in rel.split('/') {
+        let found = fs::read_dir(&path).ok().and_then(|rd| {
+            rd.flatten()
+                .find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(part))
+        });
+        match found {
+            Some(e) => path = e.path(),
+            None => return false,
+        }
+    }
+    true
+}
+
+fn starts_with(path: &Path, magic: &[u8]) -> bool {
+    use std::io::Read;
+    let mut head = vec![0; magic.len()];
+    fs::File::open(path).is_ok_and(|mut f| f.read_exact(&mut head).is_ok() && head == magic)
+}
+
+fn ends_with(path: &Path, magic: &[u8]) -> bool {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut tail = vec![0; magic.len()];
+    fs::File::open(path).is_ok_and(|mut f| {
+        f.seek(SeekFrom::End(-(magic.len() as i64))).is_ok()
+            && f.read_exact(&mut tail).is_ok()
+            && tail == magic
+    })
 }
 
 /// A GameMaker game's data file (Windows builds').
@@ -463,13 +587,19 @@ fn build(
             "GameMaker: mods replace game files or patch them (.xdelta, .g3mpatch, .csx) while \
              deployed; clashing patches are merged with G3MTool, downloaded when first needed",
         )),
-        Engine::Unknown if found.game.is_none() && setup == LoaderSetup::Generic => {
+        Engine::Unknown | Engine::Other(_)
+            if found.game.is_none() && setup == LoaderSetup::Generic =>
+        {
+            let engine = match found.engine {
+                Engine::Other(name) => format!("{name} game"),
+                _ => "Engine not recognised".to_string(),
+            };
             notes.push(Note::new(
                 "unknown-engine",
-                "Engine not recognised: mod files keep their paths in the game folder",
+                format!("{engine}: mod files keep their paths in the game folder"),
             ))
         }
-        Engine::Unknown | Engine::Game(_) => {}
+        Engine::Unknown | Engine::Other(_) | Engine::Game(_) => {}
     }
     notes.extend(shape.notes);
     protect.extend(shape.protect);
@@ -747,6 +877,58 @@ mod tests {
         assert_eq!(found.game, None);
         assert!(!d.notes.iter().any(|n| n.key == "unknown-engine"));
         assert_eq!(d.def.install[0].target, "");
+    }
+
+    #[test]
+    fn other_engines_are_named_from_their_files() {
+        /// A file's path and contents.
+        type File = (&'static str, &'static [u8]);
+        let cases: &[(&str, &[File])] = &[
+            ("Godot", &[("game.pck", b"GDPC....")]),
+            ("Godot", &[("game.exe", b"MZ....GDPC")]),
+            ("Unknown engine", &[("SoundBank.pck", b"AKPK....")]),
+            ("Source", &[("bin/engine.dll", b""), ("bin/tier0.dll", b"")]),
+            ("Unknown engine", &[("Bin/Engine.dll", b"")]),
+            ("Source 2", &[("game/bin/win64/engine2.dll", b"")]),
+            ("LÖVE", &[("love.dll", b"")]),
+            ("FNA", &[("FNA.dll", b"")]),
+            ("MonoGame", &[("MonoGame.Framework.dll", b"")]),
+            ("XNA", &[("Microsoft.Xna.Framework.Game.dll", b"")]),
+            (
+                "RPG Maker MV",
+                &[("www/js/rpg_core.js", b""), ("nw.dll", b"")],
+            ),
+            ("RPG Maker MZ", &[("js/rmmz_core.js", b"")]),
+            ("RPG Maker VX Ace", &[("System/RGSS301.dll", b"")]),
+            ("RPG Maker XP", &[("Game.rgssad", b"")]),
+            ("Ren'Py", &[("renpy/__init__.py", b"")]),
+            ("Adventure Game Studio", &[("acsetup.cfg", b"")]),
+            ("Electron", &[("resources/app.asar", b"")]),
+            ("NW.js", &[("nw.dll", b"")]),
+            ("CryEngine", &[("Bin64/CrySystem.dll", b"")]),
+            ("DOSBox", &[("DOSBOX/DOSBox.exe", b"")]),
+            ("ScummVM", &[("scummvm/scummvm.exe", b"")]),
+        ];
+        for (engine, files) in cases {
+            let tmp = tempfile::tempdir().unwrap();
+            let root = tmp.path();
+            touch(&root.join("game.exe"), 100);
+            for (path, bytes) in *files {
+                touch(&root.join(path), 0);
+                fs::write(root.join(path), bytes).unwrap();
+            }
+            let found = inspect_folder(root);
+            assert_eq!(found.engine.label(), *engine, "{files:?}");
+            let d =
+                draft_manual(root, "Game", "game.exe", &found, LoaderSetup::Generic, None).unwrap();
+            let note = d.notes.iter().find(|n| n.key == "unknown-engine").unwrap();
+            if found.engine != Engine::Unknown {
+                assert_eq!(
+                    note.text,
+                    format!("{engine} game: mod files keep their paths in the game folder")
+                );
+            }
+        }
     }
 
     #[test]

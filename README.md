@@ -36,7 +36,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
   <img src="docs/images/configs.png" width="49%" alt="The config editor: a BepInEx mod's settings, each with an input for its type, its range and its default">
 </p>
 
-- **Any game.** Add games from Steam, GOG Galaxy or the Epic Games Launcher, or any folder by hand. UMM recognises the engine (Unity, Unreal, GameMaker, Gamebryo/Creation) and drafts a game definition with install rules, which you can edit.
+- **Any game.** Add games from Steam, GOG Galaxy or the Epic Games Launcher, or any folder by hand. UMM recognises the engine (Unity, Unreal, GameMaker, Gamebryo/Creation; Godot, Source, RPG Maker and others by name) and drafts a game definition with install rules, which you can edit.
 - **Mod sources**
   - **Thunderstore**: browse, install with dependencies, update, pin versions, and share profiles as r2modman-compatible codes and `.r2z` files.
   - **Nexus Mods**: browse and download, updates by file group, collections as a checklist, FOMOD installers, `nxm://` links.
