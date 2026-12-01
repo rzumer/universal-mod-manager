@@ -389,12 +389,7 @@ impl umm_gamedef::GameKind for Bannerlord {
     fn recognise(&self, root: &Path, _exes: &[String]) -> Option<umm_gamedef::Recognised> {
         use umm_gamedef::kind::has_file_ci;
         (has_file_ci(root, BANNERLORD_EXE) && has_file_ci(root, "Modules/Native/SubModule.xml"))
-            .then(|| umm_gamedef::Recognised {
-                key: "bannerlord",
-                label: Some("TaleWorlds Engine"),
-                exe: Some(BANNERLORD_EXE.to_string()),
-                own_mods: Some(umm_gamedef::BUILT_IN_MODS),
-            })
+            .then(|| self.recognised(Some("TaleWorlds Engine"), Some(BANNERLORD_EXE.to_string())))
     }
 
     fn shape(

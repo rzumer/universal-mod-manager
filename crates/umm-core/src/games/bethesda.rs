@@ -388,11 +388,10 @@ impl umm_gamedef::GameKind for Bethesda {
         if data.is_none() && listed.is_none() {
             return None;
         }
+        // Without a game it knows, its draft is not this kind's: no plugin list.
         Some(umm_gamedef::Recognised {
-            key: "bethesda",
-            label: data.map(|_| LABEL),
-            exe: None,
-            own_mods: listed.map(|_| umm_gamedef::BUILT_IN_MODS),
+            own_mods: listed.and(self.own_mods()),
+            ..self.recognised(data.map(|_| LABEL), None)
         })
     }
 

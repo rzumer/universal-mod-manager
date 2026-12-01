@@ -91,12 +91,7 @@ impl umm_gamedef::GameKind for Kenshi {
     ) -> Option<umm_gamedef::Recognised> {
         EXES.iter()
             .any(|e| umm_gamedef::kind::has_top_exe(exes, e))
-            .then_some(umm_gamedef::Recognised {
-                key: "kenshi",
-                label: None,
-                exe: None,
-                own_mods: Some(umm_gamedef::BUILT_IN_MODS),
-            })
+            .then_some(self.recognised(None, None))
     }
 
     fn shape(

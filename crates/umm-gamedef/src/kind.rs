@@ -24,7 +24,8 @@ pub struct Recognised {
     pub label: Option<&'static str>,
     /// The exe to start it with (relative to its folder), in place of the largest.
     pub exe: Option<String>,
-    /// Its own mod support, as its draft's [`GameDef::own_mods`] will say.
+    /// Its own mod support, as its draft's [`GameDef::own_mods`] will say: the kind's
+    /// [`GameKind::own_mods`], unless what is in the folder makes the draft another kind's.
     pub own_mods: Option<&'static str>,
 }
 
@@ -78,6 +79,17 @@ pub trait GameKind: Sync {
     /// Its own mod support, for a definition it applies to: the name its generic setup gets.
     fn own_mods(&self) -> Option<&'static str> {
         Some(BUILT_IN_MODS)
+    }
+
+    /// It, recognised in a folder: `label` is the engine to show (see [`Recognised::label`]),
+    /// `exe` the one to start it with.
+    fn recognised(&self, label: Option<&'static str>, exe: Option<String>) -> Recognised {
+        Recognised {
+            key: self.key(),
+            label,
+            exe,
+            own_mods: self.own_mods(),
+        }
     }
 
     /// Its install rules without a mod loader, for a definition it applies to.

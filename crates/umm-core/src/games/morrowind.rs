@@ -85,12 +85,12 @@ impl umm_gamedef::GameKind for Morrowind {
         root: &std::path::Path,
         exes: &[String],
     ) -> Option<umm_gamedef::Recognised> {
-        umm_gamedef::kind::has_top_exe(exes, EXE).then(|| umm_gamedef::Recognised {
-            key: "morrowind",
-            label: crate::games::bethesda::top_data_folder(root)
-                .map(|_| crate::games::bethesda::LABEL),
-            exe: None,
-            own_mods: Some(umm_gamedef::BUILT_IN_MODS),
+        umm_gamedef::kind::has_top_exe(exes, EXE).then(|| {
+            self.recognised(
+                crate::games::bethesda::top_data_folder(root)
+                    .map(|_| crate::games::bethesda::LABEL),
+                None,
+            )
         })
     }
 

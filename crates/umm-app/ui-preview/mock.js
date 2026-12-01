@@ -362,17 +362,19 @@ const status = (g) => ({
   ...g.steamStatus,
 });
 
+// As LoaderSetup::label names them (umm-gamedef's setup.rs), for a BepInEx game.
 const SETUP_LABELS = {
   thunderstore: "BepInEx from Thunderstore",
   bepinex: "BepInEx with your own pack",
   generic: "Generic (no mod loader)",
   loader_app: "tModLoader",
 };
+const BUILT_IN_MODS = "Built-in mod support";
 const setupOptions = (values) => values.map((value) => ({ value, label: SETUP_LABELS[value] }));
 // Terraria's: with tModLoader (a Steam app of its own), or with its own resource packs.
 const TERRARIA_SETUPS = [
-  { value: "loader_app", label: "tModLoader" },
-  { value: "generic", label: "Built-in mod support" },
+  { value: "loader_app", label: SETUP_LABELS.loader_app },
+  { value: "generic", label: BUILT_IN_MODS },
 ];
 // Per game: the setup its definition says (null = a loader no setup covers), and one chosen in UMM.
 const loaders = {

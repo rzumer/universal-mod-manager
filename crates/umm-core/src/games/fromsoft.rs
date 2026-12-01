@@ -70,12 +70,10 @@ impl GameKind for FromSoft {
 
     fn recognise(&self, root: &Path, _exes: &[String]) -> Option<Recognised> {
         let g = ME3_GAMES.iter().find(|g| has_file_ci(root, g.exe))?;
-        Some(Recognised {
-            key: "fromsoft",
-            label: Some("Custom engine (FromSoftware)"),
-            exe: Some(g.exe.to_string()),
-            own_mods: Some("me3"),
-        })
+        Some(self.recognised(
+            Some("Custom engine (FromSoftware)"),
+            Some(g.exe.to_string()),
+        ))
     }
 
     fn shape(&self, _root: &Path, _found: &Inspection, _exe: &str, setup: LoaderSetup) -> Shape {
@@ -100,7 +98,7 @@ impl GameKind for FromSoft {
     }
 
     fn own_mods(&self) -> Option<&'static str> {
-        Some("me3")
+        Some(Me3.name())
     }
 
     fn own_rules(&self, _def: &GameDef) -> Vec<InstallRule> {

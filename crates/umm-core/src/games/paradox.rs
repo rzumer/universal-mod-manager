@@ -482,12 +482,7 @@ impl umm_gamedef::GameKind for Paradox {
         _exes: &[String],
     ) -> Option<umm_gamedef::Recognised> {
         let g = paradox_game(root)?;
-        Some(umm_gamedef::Recognised {
-            key: "paradox",
-            label: Some("Clausewitz / Jomini"),
-            exe: Some(g.exe.to_string()),
-            own_mods: Some(umm_gamedef::BUILT_IN_MODS),
-        })
+        Some(self.recognised(Some("Clausewitz / Jomini"), Some(g.exe.to_string())))
     }
 
     fn shape(

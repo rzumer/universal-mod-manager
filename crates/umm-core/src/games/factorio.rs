@@ -248,11 +248,11 @@ impl umm_gamedef::GameKind for Factorio {
     /// By its exe in `bin/x64/` and its base mod in `data/`.
     fn recognise(&self, root: &Path, _exes: &[String]) -> Option<umm_gamedef::Recognised> {
         (root.join(FACTORIO_EXE).is_file() && root.join("data/base/info.json").is_file()).then(
-            || umm_gamedef::Recognised {
-                key: "factorio",
-                label: Some("Custom engine (Wube Software)"),
-                exe: Some(FACTORIO_EXE.to_string()),
-                own_mods: Some(umm_gamedef::BUILT_IN_MODS),
+            || {
+                self.recognised(
+                    Some("Custom engine (Wube Software)"),
+                    Some(FACTORIO_EXE.to_string()),
+                )
             },
         )
     }

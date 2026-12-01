@@ -132,12 +132,7 @@ impl umm_gamedef::GameKind for Xcom2 {
         } else {
             XCOM2_EXE
         };
-        Some(umm_gamedef::Recognised {
-            key: "xcom2",
-            label: Some("Unreal Engine 3"),
-            exe: Some(exe.to_string()),
-            own_mods: Some(umm_gamedef::BUILT_IN_MODS),
-        })
+        Some(self.recognised(Some("Unreal Engine 3"), Some(exe.to_string())))
     }
 
     fn shape(

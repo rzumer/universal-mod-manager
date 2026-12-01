@@ -25,12 +25,8 @@ impl GameKind for Stardew {
     }
 
     fn recognise(&self, root: &Path, exes: &[String]) -> Option<Recognised> {
-        (has_top_exe(exes, EXE) || has_file_ci(root, DLL)).then_some(Recognised {
-            key: "stardew",
-            label: Some("MonoGame"),
-            exe: None,
-            own_mods: Some("SMAPI"),
-        })
+        (has_top_exe(exes, EXE) || has_file_ci(root, DLL))
+            .then_some(self.recognised(Some("MonoGame"), None))
     }
 
     fn shape(&self, _root: &Path, _found: &Inspection, _exe: &str, setup: LoaderSetup) -> Shape {
@@ -56,7 +52,7 @@ impl GameKind for Stardew {
     }
 
     fn own_mods(&self) -> Option<&'static str> {
-        Some("SMAPI")
+        Some(Smapi.name())
     }
 
     fn own_rules(&self, _def: &GameDef) -> Vec<InstallRule> {

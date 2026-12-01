@@ -111,12 +111,7 @@ impl GameKind for ReEngine {
             return None;
         }
         let (exe, _) = GAMES.iter().find(|(e, _)| has_file_ci(root, e))?;
-        Some(Recognised {
-            key: "reengine",
-            label: Some("RE Engine"),
-            exe: Some(exe.to_string()),
-            own_mods: Some("REFramework"),
-        })
+        Some(self.recognised(Some("RE Engine"), Some(exe.to_string())))
     }
 
     fn shape(&self, _root: &Path, _found: &Inspection, _exe: &str, setup: LoaderSetup) -> Shape {

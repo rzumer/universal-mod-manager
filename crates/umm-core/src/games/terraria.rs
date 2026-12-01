@@ -216,12 +216,7 @@ impl GameKind for Terraria {
     }
 
     fn recognise(&self, _root: &Path, exes: &[String]) -> Option<Recognised> {
-        umm_gamedef::kind::has_top_exe(exes, EXE).then_some(Recognised {
-            key: "terraria",
-            label: Some(ENGINE),
-            exe: None,
-            own_mods: Some(umm_gamedef::BUILT_IN_MODS),
-        })
+        umm_gamedef::kind::has_top_exe(exes, EXE).then_some(self.recognised(Some(ENGINE), None))
     }
 
     fn shape(&self, _root: &Path, _found: &Inspection, exe: &str, _setup: LoaderSetup) -> Shape {

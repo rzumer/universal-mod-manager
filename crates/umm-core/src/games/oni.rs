@@ -291,12 +291,7 @@ impl umm_gamedef::GameKind for Oni {
             .join(format!("{}_Data", &exe[..exe.len() - 4]))
             .is_dir()
             && umm_gamedef::kind::has_file_ci(root, "UnityPlayer.dll");
-        unity.then(|| umm_gamedef::Recognised {
-            key: "oni",
-            label: Some("Unity (Mono), Klei's mod loader"),
-            exe: Some(exe.clone()),
-            own_mods: Some(umm_gamedef::BUILT_IN_MODS),
-        })
+        unity.then(|| self.recognised(Some("Unity (Mono), Klei's mod loader"), Some(exe.clone())))
     }
 
     fn shape(

@@ -305,12 +305,10 @@ impl umm_gamedef::GameKind for TModLoader {
     fn recognise(&self, root: &Path, _exes: &[String]) -> Option<umm_gamedef::Recognised> {
         use umm_gamedef::kind::has_file_ci;
         (has_file_ci(root, TML_EXE) && has_file_ci(root, "tModLoader.dll")).then(|| {
-            umm_gamedef::Recognised {
-                key: "tmodloader",
-                label: Some(crate::games::terraria::ENGINE),
-                exe: Some(TML_EXE.to_string()),
-                own_mods: Some("tModLoader"),
-            }
+            self.recognised(
+                Some(crate::games::terraria::ENGINE),
+                Some(TML_EXE.to_string()),
+            )
         })
     }
 
@@ -350,7 +348,7 @@ impl umm_gamedef::GameKind for TModLoader {
     }
 
     fn own_mods(&self) -> Option<&'static str> {
-        Some("tModLoader")
+        Some(TML_NAME)
     }
 
     fn own_rules(&self, def: &umm_gamedef::GameDef) -> Vec<umm_gamedef::InstallRule> {
@@ -362,10 +360,13 @@ impl umm_gamedef::GameKind for TModLoader {
         Some(umm_gamedef::LoaderApp {
             app: TMODLOADER_APP,
             base: TERRARIA_APP,
-            name: "tModLoader",
+            name: TML_NAME,
         })
     }
 }
+
+/// tModLoader's name, which its setup goes by.
+const TML_NAME: &str = "tModLoader";
 
 /// Terraria's and tModLoader's Steam apps.
 pub const TERRARIA_APP: u32 = 105600;

@@ -143,12 +143,8 @@ impl GameKind for Cyberpunk {
     }
 
     fn recognise(&self, root: &Path, _exes: &[String]) -> Option<Recognised> {
-        has_file_ci(root, CYBERPUNK_EXE).then(|| Recognised {
-            key: "cyberpunk",
-            label: Some("REDengine 4"),
-            exe: Some(CYBERPUNK_EXE.into()),
-            own_mods: None,
-        })
+        has_file_ci(root, CYBERPUNK_EXE)
+            .then(|| self.recognised(Some("REDengine 4"), Some(CYBERPUNK_EXE.into())))
     }
 
     fn shape(&self, _root: &Path, _found: &Inspection, _exe: &str, setup: LoaderSetup) -> Shape {
@@ -186,12 +182,7 @@ impl GameKind for Witcher3 {
 
     fn recognise(&self, root: &Path, _exes: &[String]) -> Option<Recognised> {
         let exe = WITCHER_EXES.iter().find(|e| has_file_ci(root, e))?;
-        Some(Recognised {
-            key: "witcher3",
-            label: Some("REDengine 3"),
-            exe: Some(exe.to_string()),
-            own_mods: None,
-        })
+        Some(self.recognised(Some("REDengine 3"), Some(exe.to_string())))
     }
 
     fn shape(&self, _root: &Path, _found: &Inspection, _exe: &str, setup: LoaderSetup) -> Shape {

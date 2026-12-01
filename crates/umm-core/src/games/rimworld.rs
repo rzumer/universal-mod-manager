@@ -132,12 +132,7 @@ impl umm_gamedef::GameKind for RimWorld {
     fn recognise(&self, _root: &Path, exes: &[String]) -> Option<umm_gamedef::Recognised> {
         EXES.iter()
             .any(|e| umm_gamedef::kind::has_top_exe(exes, e))
-            .then_some(umm_gamedef::Recognised {
-                key: "rimworld",
-                label: None,
-                exe: None,
-                own_mods: Some(umm_gamedef::BUILT_IN_MODS),
-            })
+            .then_some(self.recognised(None, None))
     }
 
     fn shape(

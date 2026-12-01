@@ -439,12 +439,8 @@ impl umm_gamedef::GameKind for L4d {
     }
 
     fn recognise(&self, _root: &Path, exes: &[String]) -> Option<umm_gamedef::Recognised> {
-        umm_gamedef::kind::has_top_exe(exes, self.exe).then(|| umm_gamedef::Recognised {
-            key: self.key,
-            label: None,
-            exe: Some(self.exe.to_string()),
-            own_mods: Some(umm_gamedef::BUILT_IN_MODS),
-        })
+        umm_gamedef::kind::has_top_exe(exes, self.exe)
+            .then(|| self.recognised(None, Some(self.exe.to_string())))
     }
 
     fn shape(
