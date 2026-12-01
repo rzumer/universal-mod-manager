@@ -7,6 +7,9 @@
 //! reads these: subscribing and browsing happen in the Steam client, which UMM opens on the
 //! item's or the game's Workshop page.
 
+pub use super::workshop_collections::{
+    parse_item_id, CollectionAdded, CollectionCheck, CollectionItem, ItemState,
+};
 use crate::{CompiledDef, CoreError, Result, Session};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

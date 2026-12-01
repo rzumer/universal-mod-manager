@@ -9,3 +9,4 @@ pub mod nexus;
 pub mod share;
 pub mod ts;
 pub mod workshop;
+mod workshop_collections;

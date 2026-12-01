@@ -7,6 +7,7 @@ import { renderMain } from "../main.js";
 import { storeBanner, storeCheck, storeRow, storeSearch, storeSelect, storeTab } from "./store.js";
 import { fmtCount } from "./thunderstore.js";
 import { bbcode } from "../richtext.js";
+import { collectionsView } from "./collections.js";
 
 // ----- Workshop tab -----
 
@@ -236,7 +237,8 @@ export function workshopTab(d) {
   const mine = W.subscribedOnly;
   // Searched again only when the search is not the one shown (ticking Subscribed off goes
   // back to it as it was).
-  if (!mine && W.foundKey !== workshopBrowseKey(g.id, q) && W.found !== "loading" && workshopShown(g)) setTimeout(() => loadWorkshopBrowse(false));
+  const collections = W.view === "collections" && !W.base;
+  if (!collections && !mine && W.foundKey !== workshopBrowseKey(g.id, q) && W.found !== "loading" && workshopShown(g)) setTimeout(() => loadWorkshopBrowse(false));
   checkSteamSignIn();
   const pend = W.pending[g.id] || {};
   const playingHere = S.session.phase !== "idle" && S.session.game === g.id;
@@ -357,14 +359,42 @@ export function workshopTab(d) {
         ),
       ),
     );
+  // Items, or collections of them (of the game's own Workshop).
+  const view =
+    !W.base &&
+    h(
+      "div",
+      { class: "seg", role: "group", "aria-label": "Show" },
+      [
+        ["items", "Items"],
+        ["collections", "Collections"],
+      ].map(([v, label]) =>
+        h(
+          "button",
+          {
+            class: W.view === v ? "on" : "",
+            "aria-pressed": String(W.view === v),
+            onclick: () => {
+              if (W.view === v) return;
+              W.view = v;
+              renderMain();
+            },
+          },
+          label,
+        ),
+      ),
+    );
+  const header = [
+    view,
+    which,
+    h("span", { class: "muted small" }, `${W.signedIn === true ? "Signed in to Steam. " : ""}${list?.gameDownloads ? "The game downloads what you subscribe to when it starts." : "Steam downloads what you subscribe to while it runs."}`),
+    // Browsing needs no sign-in; subscribing does, and asks for it then too.
+    W.signedIn !== true && h("button", { class: "link", onclick: () => steamSignIn(g) }, "Sign in to Steam"),
+    h("button", { class: "link", onclick: () => attempt(() => api.openWorkshopPage(g.id, null, W.base)) }, "Open in the Steam client"),
+  ];
+  if (collections) return collectionsView(g, header, playingHere);
   return storeTab({
-    header: [
-      which,
-      h("span", { class: "muted small" }, `${W.signedIn === true ? "Signed in to Steam. " : ""}${list?.gameDownloads ? "The game downloads what you subscribe to when it starts." : "Steam downloads what you subscribe to while it runs."}`),
-      // Browsing needs no sign-in; subscribing does, and asks for it then too.
-      W.signedIn !== true && h("button", { class: "link", onclick: () => steamSignIn(g) }, "Sign in to Steam"),
-      h("button", { class: "link", onclick: () => attempt(() => api.openWorkshopPage(g.id, null, W.base)) }, "Open in the Steam client"),
-    ],
+    header,
     toolbar: [
       storeSearch("Search mods", q, search, mine ? 150 : 400),
         storeSelect(

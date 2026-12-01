@@ -1093,6 +1093,94 @@ pub struct WorkshopItemDto {
     pub gone: bool,
 }
 
+/// A Workshop collection, checked against a profile.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkshopCollectionDto {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub preview_url: Option<String>,
+    pub items: Vec<CollectionItemDto>,
+    /// Items the profile got from it that it no longer holds.
+    pub dropped: Vec<CollectionItemDto>,
+    pub added_before: bool,
+    pub partial: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CollectionItemDto {
+    pub id: String,
+    pub title: Option<String>,
+    pub description: String,
+    pub preview_url: Option<String>,
+    pub file_size: u64,
+    pub subscriptions: u64,
+    /// `on`, `off`, `subscribed`, `missing`, `gone` or `otherGame`.
+    pub state: &'static str,
+    /// Added to the collection since the profile last added it.
+    pub new: bool,
+}
+
+impl From<umm_core::workshop::CollectionItem> for CollectionItemDto {
+    fn from(i: umm_core::workshop::CollectionItem) -> Self {
+        use umm_core::workshop::ItemState;
+        let d = i.details.unwrap_or_default();
+        CollectionItemDto {
+            id: i.id,
+            title: Some(d.title).filter(|t| !t.is_empty()),
+            description: d.description,
+            preview_url: d.preview_url,
+            file_size: d.file_size,
+            subscriptions: d.subscriptions,
+            state: match i.state {
+                ItemState::On => "on",
+                ItemState::Off => "off",
+                ItemState::Subscribed => "subscribed",
+                ItemState::Missing => "missing",
+                ItemState::Gone => "gone",
+                ItemState::OtherGame => "otherGame",
+            },
+            new: i.new,
+        }
+    }
+}
+
+impl From<umm_core::workshop::CollectionCheck> for WorkshopCollectionDto {
+    fn from(c: umm_core::workshop::CollectionCheck) -> Self {
+        WorkshopCollectionDto {
+            id: c.id,
+            title: c.details.title,
+            description: c.details.description,
+            preview_url: c.details.preview_url,
+            items: c.items.into_iter().map(Into::into).collect(),
+            dropped: c.dropped.into_iter().map(Into::into).collect(),
+            added_before: c.added_before,
+            partial: c.partial,
+        }
+    }
+}
+
+/// What adding a collection to a profile did.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CollectionAddedDto {
+    pub added: usize,
+    pub turned_on: usize,
+    pub skipped: usize,
+}
+
+impl From<umm_core::workshop::CollectionAdded> for CollectionAddedDto {
+    fn from(a: umm_core::workshop::CollectionAdded) -> Self {
+        CollectionAddedDto {
+            added: a.added,
+            turned_on: a.turned_on,
+            skipped: a.skipped,
+        }
+    }
+}
+
 impl From<umm_core::workshop::WorkshopList> for WorkshopListDto {
     fn from(w: umm_core::workshop::WorkshopList) -> Self {
         WorkshopListDto {
@@ -1158,6 +1246,8 @@ pub struct WorkshopFoundDto {
     pub time_updated: u64,
     pub tags: Vec<String>,
     pub subscribed: bool,
+    /// For a collection: how many items it holds.
+    pub children: u64,
 }
 
 impl From<umm_core::workshop::WorkshopPage> for WorkshopPageDto {
@@ -1182,6 +1272,7 @@ impl From<umm_core::workshop::WorkshopPage> for WorkshopPageDto {
                     time_updated: i.time_updated,
                     tags: i.tags,
                     subscribed: i.subscribed,
+                    children: i.children,
                 })
                 .collect(),
         }

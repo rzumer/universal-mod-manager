@@ -510,6 +510,24 @@ enum Cmd {
         /// The page of results, from 1
         #[arg(long, default_value_t = 1)]
         page: u32,
+        /// Browse or search collections rather than items
+        #[arg(long)]
+        collections: bool,
+        /// List a collection (its link or id) against the profile
+        #[arg(long)]
+        collection: Option<String>,
+        /// With --collection: add its items to the profile
+        #[arg(long, requires = "collection")]
+        add: bool,
+        /// With --collection: make a new profile with its items, of this name
+        #[arg(long, requires = "collection", conflicts_with = "add")]
+        new_profile: Option<String>,
+        /// With --collection: remove the items it no longer holds from the profile
+        #[arg(long, requires = "collection")]
+        remove_dropped: bool,
+        /// The profile, for --collection
+        #[arg(long, default_value = DEFAULT_PROFILE)]
+        profile: String,
     },
 }
 
@@ -926,26 +944,89 @@ fn run(cli: Cli) -> Result<()> {
         Cmd::Gamebanana(cmd) => gamebanana::run(&s, cmd)?,
         Cmd::Workshop {
             game,
+            collection: Some(collection),
+            add,
+            new_profile,
+            remove_dropped,
+            profile,
+            ..
+        } => {
+            if let Some(name) = new_profile {
+                let a = s.new_profile_from_collection(&game, &name, &collection)?;
+                println!(
+                    "new profile `{name}`: {} item(s) added, {} left out",
+                    a.added, a.skipped
+                );
+                return Ok(());
+            }
+            if add {
+                let a = s.add_workshop_collection(&game, &profile, &collection)?;
+                println!(
+                    "`{profile}`: {} item(s) added, {} turned on, {} left out",
+                    a.added, a.turned_on, a.skipped
+                );
+            }
+            if remove_dropped {
+                let n = s.remove_collection_dropped(&game, &profile, &collection)?;
+                println!("`{profile}`: {n} item(s) the collection no longer holds removed");
+            }
+            let c = s.workshop_collection(&game, &profile, &collection)?;
+            println!("{} ({}): {} item(s)", c.details.title, c.id, c.items.len());
+            if c.partial {
+                eprintln!("note: Steam answered only in part; some titles may be missing");
+            }
+            use umm_core::workshop::ItemState;
+            let show = |i: &umm_core::workshop::CollectionItem| {
+                let state = match i.state {
+                    ItemState::On => "in profile",
+                    ItemState::Off => "in profile, off",
+                    ItemState::Subscribed => "subscribed, not in profile",
+                    ItemState::Missing => "not here",
+                    ItemState::Gone => "removed or private",
+                    ItemState::OtherGame => "another game's",
+                };
+                let title = i
+                    .details
+                    .as_ref()
+                    .map_or("(no details)", |d| d.title.as_str());
+                let new = if i.new { ", new" } else { "" };
+                println!("{:<12} {title}  [{state}{new}]", i.id);
+            };
+            c.items.iter().for_each(show);
+            if !c.dropped.is_empty() {
+                println!("no longer in the collection, still in `{profile}`:");
+                c.dropped.iter().for_each(show);
+            }
+        }
+        Cmd::Workshop {
+            game,
             browse,
             search,
             page,
+            collections,
             ..
-        } if browse || search.is_some() => {
+        } if browse || collections || search.is_some() => {
             let q = umm_core::workshop::WorkshopQuery {
                 text: search.unwrap_or_default(),
                 page,
+                collections,
                 ..Default::default()
             };
             let p = s.workshop_browse(&game, &q, false)?;
             for i in &p.items {
                 println!(
-                    "{:<12} {}{}  [{} subscribers{}]",
+                    "{:<12} {}{}  [{}{} subscribers{}]",
                     i.id,
                     i.title,
                     i.author
                         .as_deref()
                         .map(|a| format!(" by {a}"))
                         .unwrap_or_default(),
+                    if collections {
+                        format!("{} items, ", i.children)
+                    } else {
+                        String::new()
+                    },
                     i.subscriptions,
                     if i.subscribed { ", subscribed" } else { "" }
                 );

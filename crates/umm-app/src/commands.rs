@@ -557,6 +557,64 @@ pub fn open_folder(path: String) -> Res<()> {
         .map_err(|e| e.to_string())
 }
 
+/// A Workshop collection (its id or link), checked against the profile.
+#[tauri::command]
+pub async fn workshop_collection(
+    state: State<'_, AppState>,
+    game: String,
+    profile: String,
+    collection: String,
+) -> Res<crate::dto::WorkshopCollectionDto> {
+    blocking(&state, move |s| {
+        Ok(s.workshop_collection(&game, &profile, &collection)?.into())
+    })
+    .await
+}
+
+/// Adds a Workshop collection's items to the profile.
+#[tauri::command]
+pub async fn add_workshop_collection(
+    state: State<'_, AppState>,
+    game: String,
+    profile: String,
+    collection: String,
+) -> Res<crate::dto::CollectionAddedDto> {
+    blocking(&state, move |s| {
+        Ok(s.add_workshop_collection(&game, &profile, &collection)?
+            .into())
+    })
+    .await
+}
+
+/// A new profile with a Workshop collection's items.
+#[tauri::command]
+pub async fn new_profile_from_collection(
+    state: State<'_, AppState>,
+    game: String,
+    name: String,
+    collection: String,
+) -> Res<crate::dto::CollectionAddedDto> {
+    blocking(&state, move |s| {
+        Ok(s.new_profile_from_collection(&game, &name, &collection)?
+            .into())
+    })
+    .await
+}
+
+/// Removes from the profile the items a collection no longer holds: how many.
+#[tauri::command]
+pub async fn remove_collection_dropped(
+    state: State<'_, AppState>,
+    game: String,
+    profile: String,
+    collection: String,
+) -> Res<usize> {
+    blocking(&state, move |s| {
+        s.remove_collection_dropped(&game, &profile, &collection)
+    })
+    .await
+}
+
 /// A Steam game's subscribed and downloaded Workshop items (`refresh` asks Steam for their
 /// details again; `base`: those of the game its mod loader app runs).
 #[tauri::command]
@@ -579,19 +637,35 @@ pub async fn workshop_available(state: State<'_, AppState>, game: String) -> Res
     blocking(&state, move |s| s.workshop_available(&game)).await
 }
 
-/// A page of the game's Steam Workshop: `sort` is `trend`, `subscribers`, `rating`, `recent`
-/// or `updated`; `text` searches; `base`: the Workshop of the game its mod loader app runs.
-#[tauri::command]
-pub async fn workshop_browse(
-    state: State<'_, AppState>,
-    game: String,
+/// A search of a game's Steam Workshop: `sort` is `trend`, `subscribers`, `rating`, `recent`
+/// or `updated`; `text` searches; `collections` searches collections rather than items.
+#[derive(serde::Deserialize)]
+pub struct WorkshopSearch {
     text: String,
     sort: String,
     tag: Option<String>,
     page: u32,
+    #[serde(default)]
+    collections: bool,
+}
+
+/// A page of the game's Steam Workshop (`base`: the Workshop of the game its mod loader app
+/// runs).
+#[tauri::command]
+pub async fn workshop_browse(
+    state: State<'_, AppState>,
+    game: String,
+    q: WorkshopSearch,
     base: Option<bool>,
 ) -> Res<WorkshopPageDto> {
     use umm_core::workshop::{WorkshopQuery, WorkshopSort};
+    let WorkshopSearch {
+        text,
+        sort,
+        tag,
+        page,
+        collections,
+    } = q;
     let sort = match sort.as_str() {
         "subscribers" => WorkshopSort::MostSubscribed,
         "rating" => WorkshopSort::TopRated,
@@ -604,6 +678,7 @@ pub async fn workshop_browse(
         sort,
         tag: tag.filter(|t| !t.is_empty()),
         page: page.max(1),
+        collections,
     };
     blocking(&state, move |s| {
         Ok(s.workshop_browse(&game, &q, base.unwrap_or(false))?.into())

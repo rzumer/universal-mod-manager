@@ -55,6 +55,13 @@ export const S = {
     // For a game run by a mod loader app (tModLoader): showing the Workshop of the game it
     // runs (Terraria's) rather than the app's own.
     base: false,
+    // "items" or "collections"; the collections search and its results, and the collection
+    // open as a checklist ({ game, collection, data, profile, error }).
+    view: "items",
+    cquery: { text: "", sort: "trend", page: 1 },
+    cfound: null,
+    cfoundKey: null,
+    open: null,
   },
   // Nexus Mods tab: the game's Nexus game, the query and page shown, installed mods' updates,
   // and an install in progress ({ message }).

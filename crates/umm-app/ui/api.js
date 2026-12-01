@@ -100,7 +100,12 @@ export const api = {
   openWorkshopWindow: (game, item, base) => backend.invoke("open_workshop_window", { game, item: item || null, base: !!base }),
   openSteamSignIn: (game) => backend.invoke("open_steam_sign_in", { game }),
   workshopAvailable: (game) => backend.invoke("workshop_available", { game }),
-  workshopBrowse: (game, q, base) => backend.invoke("workshop_browse", { game, text: q.text, sort: q.sort, tag: q.tag || null, page: q.page, base: !!base }),
+  workshopBrowse: (game, q, base, collections) =>
+    backend.invoke("workshop_browse", { game, q: { text: q.text, sort: q.sort, tag: q.tag || null, page: q.page, collections: !!collections }, base: !!base }),
+  workshopCollection: (game, profile, collection) => backend.invoke("workshop_collection", { game, profile, collection }),
+  addWorkshopCollection: (game, profile, collection) => backend.invoke("add_workshop_collection", { game, profile, collection }),
+  newProfileFromCollection: (game, name, collection) => backend.invoke("new_profile_from_collection", { game, name, collection }),
+  removeCollectionDropped: (game, profile, collection) => backend.invoke("remove_collection_dropped", { game, profile, collection }),
   workshopAction: (game, action, item, base) => backend.invoke("workshop_action", { game, action, item: item || null, base: !!base }),
   tsLookup: (game, name) => backend.invoke("ts_lookup", { game, name }),
   tsInstallUnlisted: (game, name, version, profile, choice) =>

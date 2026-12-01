@@ -21,6 +21,22 @@ pub struct Profile {
     /// Extra arguments passed to the game on launch.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub launch_args: Vec<String>,
+    /// The Steam Workshop collections its items were added from, as they were then: to show
+    /// what a collection added or dropped since.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub collections: Vec<CollectionRecord>,
+}
+
+/// A Steam Workshop collection a profile's items were added from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CollectionRecord {
+    /// Its id on the Workshop.
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    /// The items it held when last added, in its order.
+    #[serde(default)]
+    pub items: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -62,6 +78,7 @@ impl Profile {
             name: name.to_string(),
             mods: Vec::new(),
             launch_args: Vec::new(),
+            collections: Vec::new(),
         }
     }
 

@@ -20,6 +20,10 @@ use umm_gamedef::vdf;
 pub const DETAILS_URL: &str =
     "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/";
 
+/// Steam's public endpoint for what Workshop collections hold.
+pub const COLLECTION_URL: &str =
+    "https://api.steampowered.com/ISteamRemoteStorage/GetCollectionDetails/v1/";
+
 /// Items asked about per request.
 const PER_REQUEST: usize = 100;
 
@@ -46,11 +50,18 @@ pub struct WorkshopDetails {
     pub filename: String,
     #[serde(default)]
     pub tags: Vec<String>,
+    /// The game whose Workshop it is on (its Steam app); 0 when not known.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub app_id: u32,
     /// From the item's page, as Steam's details API does not show it (an item it filters out,
     /// as it does some mature ones, for requests not signed in): its title, picture and
     /// description only.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub from_page: bool,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// The `steamapps` folder holding the game's Workshop record: the one above its install
@@ -252,7 +263,7 @@ pub fn read_details(body: &[u8]) -> Option<(BTreeMap<String, WorkshopDetails>, B
                 Some((
                     id,
                     WorkshopDetails {
-                        title: text("title"),
+                        title: text("title").trim().to_string(),
                         description: text("description"),
                         preview_url: Some(text("preview_url"))
                             .filter(|u| u.starts_with("https://")),
@@ -262,6 +273,7 @@ pub fn read_details(body: &[u8]) -> Option<(BTreeMap<String, WorkshopDetails>, B
                         subscriptions: num(&d["subscriptions"]),
                         favorited: num(&d["favorited"]),
                         filename: text("filename"),
+                        app_id: num(&d["consumer_app_id"]) as u32,
                         tags: d["tags"]
                             .as_array()
                             .map(|t| {
@@ -312,6 +324,8 @@ pub struct WorkshopQuery {
     pub tag: Option<String>,
     /// From 1.
     pub page: u32,
+    /// Collections rather than items.
+    pub collections: bool,
 }
 
 /// An item found on the Workshop.
@@ -329,6 +343,8 @@ pub struct WorkshopFound {
     pub tags: Vec<String>,
     /// Subscribed to on this machine, as Steam's record has it.
     pub subscribed: bool,
+    /// For a collection: how many items (and collections) it holds.
+    pub children: u64,
 }
 
 /// A page of the game's Workshop.
@@ -367,7 +383,12 @@ pub fn browse_url(app_id: u32, q: &WorkshopQuery) -> String {
         "textsearch"
     };
     let mut url = format!(
-        "https://steamcommunity.com/workshop/browse/?appid={app_id}&section=readytouseitems&days=-1&numperpage={PER_PAGE}&browsesort={sort}&p={}",
+        "https://steamcommunity.com/workshop/browse/?appid={app_id}&section={}&days=-1&numperpage={PER_PAGE}&browsesort={sort}&p={}",
+        if q.collections {
+            "collections"
+        } else {
+            "readytouseitems"
+        },
         q.page.max(1)
     );
     if !text.is_empty() {
@@ -446,7 +467,7 @@ pub fn read_browse(html: &str) -> Option<WorkshopPage> {
             let id = answer_id(d)?;
             let text = |k: &str| d[k].as_str().unwrap_or_default().to_string();
             Some(WorkshopFound {
-                title: text("title"),
+                title: text("title").trim().to_string(),
                 description: text("short_description"),
                 preview_url: Some(text("preview_url")).filter(|u| u.starts_with("https://")),
                 author: d["creator"].as_str().and_then(|c| authors.get(c).cloned()),
@@ -463,6 +484,7 @@ pub fn read_browse(html: &str) -> Option<WorkshopPage> {
                     })
                     .unwrap_or_default(),
                 subscribed: false,
+                children: num(&d["num_children"]),
                 id,
             })
         })
@@ -546,6 +568,78 @@ pub fn fetch_details(
         }
     }
     (fresh, gone, complete)
+}
+
+/// One of the things a Workshop collection holds: an item, or a collection (which holds more).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollectionChild {
+    pub id: String,
+    pub collection: bool,
+}
+
+/// What each collection in a `GetCollectionDetails` answer holds, in its order, by collection
+/// id. An id that is not a collection (an item, a removed collection) is left out.
+pub fn read_collections(body: &[u8]) -> Option<BTreeMap<String, Vec<CollectionChild>>> {
+    let v: Value = serde_json::from_slice(body).ok()?;
+    let list = v.get("response")?.get("collectiondetails")?.as_array()?;
+    Some(
+        list.iter()
+            .filter(|c| num(&c["result"]) == 1)
+            .filter_map(|c| {
+                let id = answer_id(c)?;
+                let mut children: Vec<(u64, CollectionChild)> = c["children"]
+                    .as_array()?
+                    .iter()
+                    .filter_map(|x| {
+                        Some((
+                            num(&x["sortorder"]),
+                            CollectionChild {
+                                id: answer_id(x)?,
+                                collection: num(&x["filetype"]) == 2,
+                            },
+                        ))
+                    })
+                    .collect();
+                children.sort_by_key(|(order, _)| *order);
+                Some((id, children.into_iter().map(|(_, c)| c).collect()))
+            })
+            .collect(),
+    )
+}
+
+/// What the collections `ids` hold, asked of Steam in batches; `None` when Steam could not be
+/// reached.
+pub fn fetch_collections(
+    http: &dyn Http,
+    ids: &[&str],
+) -> Option<BTreeMap<String, Vec<CollectionChild>>> {
+    let mut out = BTreeMap::new();
+    for chunk in ids.chunks(PER_REQUEST) {
+        let mut body = format!("collectioncount={}", chunk.len());
+        for (i, id) in chunk.iter().enumerate() {
+            body.push_str(&format!("&publishedfileids%5B{i}%5D={id}"));
+        }
+        let answer = http
+            .post(
+                COLLECTION_URL,
+                "application/x-www-form-urlencoded",
+                body.as_bytes(),
+            )
+            .ok()?;
+        out.extend(read_collections(&answer)?);
+    }
+    Some(out)
+}
+
+/// The Workshop item or collection a link names (`...filedetails/?id=123`), or a bare id.
+pub fn parse_item_id(text: &str) -> Option<String> {
+    let t = text.trim();
+    if !t.is_empty() && t.chars().all(|c| c.is_ascii_digit()) {
+        return Some(t.to_string());
+    }
+    let at = t.find("id=")? + 3;
+    let id: String = t[at..].chars().take_while(|c| c.is_ascii_digit()).collect();
+    (!id.is_empty() && t.contains("steamcommunity.com")).then_some(id)
 }
 
 /// What an item's page on Steam's community site says of it.
@@ -813,6 +907,7 @@ mod tests {
             sort: WorkshopSort::TopRated,
             tag: Some("Texture Replacement".into()),
             page: 3,
+            collections: false,
         };
         let url = browse_url(2212330, &q);
         assert!(url.contains("appid=2212330"), "{url}");
@@ -826,6 +921,15 @@ mod tests {
             "{url}"
         );
         assert!(url.contains("&p=3"), "{url}");
+        assert!(url.contains("section=readytouseitems"), "{url}");
+        let url = browse_url(
+            1,
+            &WorkshopQuery {
+                collections: true,
+                ..Default::default()
+            },
+        );
+        assert!(url.contains("section=collections"), "{url}");
         let url = browse_url(
             1,
             &WorkshopQuery {
@@ -837,6 +941,35 @@ mod tests {
             url.contains("browsesort=mostrecent") && url.contains("&p=1"),
             "{url}"
         );
+    }
+
+    #[test]
+    fn reads_what_collections_hold() {
+        let body = br#"{"response":{"result":1,"resultcount":2,"collectiondetails":[
+            {"publishedfileid":"100","result":1,"children":[
+                {"publishedfileid":"3","sortorder":2,"filetype":0},
+                {"publishedfileid":"1","sortorder":0,"filetype":0},
+                {"publishedfileid":"200","sortorder":1,"filetype":2}]},
+            {"publishedfileid":"5","result":9}]}}"#;
+        let c = read_collections(body).unwrap();
+        assert_eq!(c.len(), 1, "an item is not a collection");
+        let ids: Vec<(&str, bool)> = c["100"]
+            .iter()
+            .map(|x| (x.id.as_str(), x.collection))
+            .collect();
+        assert_eq!(ids, [("1", false), ("200", true), ("3", false)]);
+        assert!(read_collections(b"not json").is_none());
+
+        assert_eq!(parse_item_id(" 3848840087 ").as_deref(), Some("3848840087"));
+        assert_eq!(
+            parse_item_id(
+                "https://steamcommunity.com/sharedfiles/filedetails/?id=3848840087&searchtext="
+            )
+            .as_deref(),
+            Some("3848840087")
+        );
+        assert_eq!(parse_item_id("https://example.com/?id=1"), None);
+        assert_eq!(parse_item_id("left 4 dead"), None);
     }
 
     #[test]

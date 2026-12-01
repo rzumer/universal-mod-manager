@@ -422,6 +422,12 @@ function loaderChoice(game) {
   };
 }
 
+// The sample game's Workshop collections, of the sample items.
+const wsCollections = [
+  { id: "3500000001", title: "Cozy Nights", author: "Ann", description: "Lanterns, fog and a quiet sky: everything for [b]calm nights[/b].", previewUrl: null, favorited: 1200, timeUpdated: 1_760_000_000, items: ["3000000000", "3000000001", "3000000004", "3000000044", "3000000045", "3000000009"] },
+  { id: "3500000002", title: "Explorer's Kit", author: "Cy", description: "Map pins and quiet steps for long walks.", previewUrl: null, favorited: 640, timeUpdated: 1_750_000_000, items: ["3000000003", "3000000002", "3000000008"] },
+];
+
 const handlers = {
   startup: () => ({
     dataDir: "C:\\Users\\you\\AppData\\Roaming\\umm",
@@ -489,6 +495,70 @@ More text.` : "",
     return q.get("workshop") !== "none";
   },
   open_workshop_window: () => null,
+  // A sample collection, against the profile: one item removed from the Workshop, one of
+  // another game's, and (after adding it once) one added since and one dropped.
+  workshop_collection: async ({ game, profile, collection }) => {
+    await sleep(500);
+    const id = (collection.match(/\d{5,}/) || [""])[0];
+    const c = wsCollections.find((x) => x.id === id);
+    if (!c) throw `Workshop item ${id || collection} is not a collection (or is no longer shown)`;
+    const prof = profiles[game][profile];
+    const record = (prof.collections || []).find((r) => r.id === c.id);
+    const items = record ? [...c.items, "3000000060"] : c.items;
+    const state = (i) => {
+      const e = prof.mods.find((m) => m.id === `workshop:${i}`);
+      if (e) return e.enabled ? "on" : "off";
+      if (i === "3000000044") return "gone";
+      if (i === "3000000045") return "otherGame";
+      return mockSteam.subscribed.has(i) ? "subscribed" : "missing";
+    };
+    const item = (i) => {
+      const n = Number(i) - 3000000000;
+      return {
+        id: i,
+        title: i === "3000000044" ? null : ["Lantern Lights", "Fog Machine", "Quiet Steps", "Map Pins", "Night Sky"][n % 5] + ` ${n + 1}`,
+        description: "A sample Workshop item.",
+        previewUrl: null,
+        fileSize: 1_200_000,
+        subscriptions: 10000 - n * 100,
+        state: state(i),
+        new: !!record && !record.items.includes(i),
+      };
+    };
+    const dropped = record ? record.items.filter((i) => !items.includes(i) && prof.mods.some((m) => m.id === `workshop:${i}`)) : [];
+    return { id: c.id, title: c.title, description: c.description, previewUrl: null, items: items.map(item), dropped: dropped.map(item), addedBefore: !!record, partial: false };
+  },
+  add_workshop_collection: async ({ game, profile, collection }) => {
+    const c = await handlers.workshop_collection({ game, profile, collection });
+    const prof = profiles[game][profile];
+    const r = { added: 0, turnedOn: 0, skipped: 0 };
+    for (const i of c.items) {
+      if (i.state === "off") {
+        prof.mods.find((m) => m.id === `workshop:${i.id}`).enabled = true;
+        r.turnedOn++;
+      } else if (i.state === "missing" || i.state === "subscribed") {
+        prof.mods.push({ id: `workshop:${i.id}`, enabled: true });
+        r.added++;
+      } else if (i.state !== "on") r.skipped++;
+    }
+    // The collection as added, less one item, which the next listing shows as dropped.
+    prof.collections = [...(prof.collections || []).filter((x) => x.id !== c.id), { id: c.id, title: c.title, items: [...c.items.map((i) => i.id), "3000000061"] }];
+    if (!prof.mods.some((m) => m.id === "workshop:3000000061")) prof.mods.push({ id: "workshop:3000000061", enabled: true });
+    return r;
+  },
+  new_profile_from_collection: async ({ game, name, collection }) => {
+    profiles[game][name] = { mods: [] };
+    return handlers.add_workshop_collection({ game, profile: name, collection });
+  },
+  remove_collection_dropped: async ({ game, profile, collection }) => {
+    const c = await handlers.workshop_collection({ game, profile, collection });
+    const prof = profiles[game][profile];
+    const drop = new Set(c.dropped.map((i) => `workshop:${i.id}`));
+    prof.mods = prof.mods.filter((m) => !drop.has(m.id));
+    const r = prof.collections.find((x) => x.id === c.id);
+    r.items = c.items.map((i) => i.id);
+    return drop.size;
+  },
   // The sign-in page, then (as if the user signed in) the Workshop it goes on to.
   open_steam_sign_in: () => {
     setTimeout(() => emit("steam-window-page"), 300);
@@ -498,9 +568,14 @@ More text.` : "",
     }, 2500);
     return null;
   },
-  // A page of the Workshop: sample items, searched by title, 30 per page of 3.
-  workshop_browse: async ({ text, sort, tag, page }) => {
+  // A page of the Workshop: sample items, searched by title, 30 per page of 3; or with
+  // `collections`, sample collections of them.
+  workshop_browse: async ({ q: { text, sort, tag, page, collections } }) => {
     await sleep(300);
+    if (collections) {
+      const found = wsCollections.filter((c) => !text || c.title.toLowerCase().includes(text.toLowerCase()));
+      return { items: found.map((c) => ({ ...c, children: c.items.length, subscriptions: 0, subscribed: false })), page: 1, totalPages: 1, total: found.length, tags: [] };
+    }
     const all = Array.from({ length: 75 }, (_, n) => ({
       id: String(3000000000 + n),
       title: ["Lantern Lights", "Fog Machine", "Quiet Steps", "Map Pins", "Night Sky"][n % 5] + ` ${n + 1}`,
