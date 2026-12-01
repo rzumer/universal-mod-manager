@@ -64,9 +64,16 @@ export async function newProfile() {
 }
 
 export async function deleteProfile() {
+  // The mods no other profile uses go with it, as removing them from it would.
+  const only = (S.details?.mods || []).filter((m) => m.profiles?.length === 1 && m.profiles[0] === S.profileName);
+  const names = only.map((m) => m.name);
   const ok = await confirmModal(
     `Delete "${S.profileName}"?`,
-    "The profile and its runtime folder (configs the game saved for this profile) are deleted. Its mods stay installed for this game.",
+    `The profile and its runtime folder (configs the game saved for this profile) are deleted. ${
+      names.length
+        ? `So ${names.length === 1 ? "is the mod" : "are the mods"} no other profile uses: ${names.join(", ")}. This cannot be undone.`
+        : "Its mods stay installed, as other profiles use them."
+    }`,
     "Delete profile",
     true,
   );
@@ -123,13 +130,38 @@ export async function afterInstall(m, fresh = true) {
   } else if (m?.placement?.guessed) await placementDialog(m, true);
 }
 
-export async function removeFromStore(m) {
+/// What deleting a Thunderstore package breaks, for its confirmation.
+async function neededBy(m) {
   const dependents = m.thunderstore ? (await attempt(() => api.tsDependents(S.gameId, m.id))) || [] : [];
-  const needed = dependents.length ? ` ${dependents.join(", ")} ${dependents.length === 1 ? "needs" : "need"} it and may stop working.` : "";
-  const ok = await confirmModal(`Delete ${m.name}?`, `Removes the mod from UMM and from every profile. This cannot be undone.${needed}`, "Delete mod", true);
+  return dependents.length ? ` ${dependents.join(", ")} ${dependents.length === 1 ? "needs" : "need"} it and may stop working.` : "";
+}
+
+/// Deletes a mod no profile has from UMM.
+export async function removeFromStore(m) {
+  const ok = await confirmModal(`Delete ${m.name}?`, `No profile uses it. This cannot be undone.${await neededBy(m)}`, "Delete mod", true);
   if (!ok) return;
   await attempt(() => api.removeMod(S.gameId, m.id), `Deleted ${m.name}`);
   await refreshAll();
+}
+
+/// Removes an installed mod from the current profile; when no other profile has it, it is
+/// deleted from UMM, once confirmed. Returns whether anything changed.
+export async function removeFromProfile(m) {
+  const elsewhere = (m.profiles || []).some((p) => p !== S.profileName);
+  if (!elsewhere) {
+    const ok = await confirmModal(
+      `Delete ${m.name}?`,
+      `No other profile uses it, so removing it from this profile deletes it from UMM. This cannot be undone.${await neededBy(m)}`,
+      "Delete mod",
+      true,
+    );
+    if (!ok) return false;
+  }
+  const deleted = await attempt(() => api.removeFromProfile(S.gameId, S.profileName, m.id), null);
+  if (deleted === undefined) return false;
+  if (deleted) toast(`Deleted ${m.name}`, "ok");
+  await refreshAll();
+  return true;
 }
 
 export async function revertNow() {

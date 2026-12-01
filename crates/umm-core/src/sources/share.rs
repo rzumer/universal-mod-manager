@@ -206,7 +206,8 @@ impl Session {
         let installed = match self.ts_install_pinned(id, &wanted, &name, progress) {
             Ok(r) => r,
             Err(e) => {
-                let _ = self.delete_profile(id, &name);
+                // What it installed stays, as other profiles may use it.
+                let _ = self.delete_profile_only(id, &name);
                 return Err(e);
             }
         };

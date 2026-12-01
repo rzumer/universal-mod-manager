@@ -516,7 +516,7 @@ More text.` : "",
   game_details: ({ game }) => ({
     game: status(games[game]),
     profiles: Object.keys(profiles[game]).sort(),
-    mods: mods[game].map((m) => ({ ...m, source: null, importedUnix: 0 })),
+    mods: mods[game].map((m) => ({ ...m, source: null, importedUnix: 0, profiles: Object.keys(profiles[game]).filter((p) => profiles[game][p].mods.some((e) => e.id === m.id)).sort() })),
     dataDir: `C:\\Users\\you\\AppData\\Roaming\\umm\\games\\${game}`,
   }),
   get_profile: ({ game, profile }) => clone(profiles[game][profile]),
@@ -531,7 +531,12 @@ More text.` : "",
     return p;
   },
   delete_profile: ({ game, profile }) => {
+    const only = profiles[game][profile].mods
+      .map((e) => e.id)
+      .filter((id) => mods[game].some((m) => m.id === id) && !Object.values(profiles[game]).some((p) => p.name !== profile && p.mods.some((e) => e.id === id)));
     delete profiles[game][profile];
+    for (const id of only) handlers.remove_mod({ game, id });
+    return only;
   },
   preview_plan: ({ game, profile }) => {
     const on = profiles[game][profile].mods.filter((m) => m.enabled).map((m) => m.id);
@@ -712,6 +717,17 @@ More text.` : "",
   },
   remove_mod: ({ game, id }) => {
     mods[game] = mods[game].filter((m) => m.id !== id);
+    for (const p of Object.values(profiles[game])) p.mods = p.mods.filter((e) => e.id !== id);
+  },
+  remove_from_profile: ({ game, profile, id }) => {
+    const stored = mods[game].some((m) => m.id === id);
+    const elsewhere = Object.values(profiles[game]).some((p) => p.name !== profile && p.mods.some((e) => e.id === id));
+    if (stored && !elsewhere) {
+      handlers.remove_mod({ game, id });
+      return true;
+    }
+    profiles[game][profile].mods = profiles[game][profile].mods.filter((e) => e.id !== id);
+    return false;
   },
   set_install_path: () => {
     throw "The preview cannot pick folders.";

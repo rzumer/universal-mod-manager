@@ -58,6 +58,7 @@ export const api = {
   importMod: (game, path, profile, id) =>
     backend.invoke("import_mod", { game, path, profile, id: id || null }),
   removeMod: (game, id) => backend.invoke("remove_mod", { game, id }),
+  removeFromProfile: (game, profile, id) => backend.invoke("remove_from_profile", { game, profile, id }),
   setInstallPath: (game, path) => backend.invoke("set_install_path", { game, path }),
   launch: (game, profile) => backend.invoke("launch", { game, profile }),
   stopWaiting: () => backend.invoke("stop_waiting"),

@@ -103,10 +103,21 @@ pub async fn game_details(state: State<'_, AppState>, game: String) -> Res<GameD
             .into_iter()
             .find(|g| g.id == game)
             .ok_or_else(|| umm_core::CoreError::UnknownGame(game.clone()))?;
+        let mut in_profiles = s.mod_profiles(&game)?;
         Ok(GameDetails {
             game: g,
             profiles: s.profiles(&game),
-            mods: s.mods(&game)?.into_iter().map(Into::into).collect(),
+            mods: s
+                .mods(&game)?
+                .into_iter()
+                .map(|m| {
+                    let profiles = in_profiles.remove(&m.id).unwrap_or_default();
+                    ModDto {
+                        profiles,
+                        ..m.into()
+                    }
+                })
+                .collect(),
             data_dir: s.game_dir(&game).root().display().to_string(),
         })
     })
@@ -141,7 +152,11 @@ pub async fn create_profile(
 }
 
 #[tauri::command]
-pub async fn delete_profile(state: State<'_, AppState>, game: String, profile: String) -> Res<()> {
+pub async fn delete_profile(
+    state: State<'_, AppState>,
+    game: String,
+    profile: String,
+) -> Res<Vec<String>> {
     blocking(&state, move |s| s.delete_profile(&game, &profile)).await
 }
 
@@ -251,6 +266,17 @@ pub async fn allow_replace(
 #[tauri::command]
 pub async fn remove_mod(state: State<'_, AppState>, game: String, id: String) -> Res<()> {
     blocking(&state, move |s| s.remove_mod(&game, &id)).await
+}
+
+/// Removes a mod from a profile, deleting it when no other profile has it: `true` then.
+#[tauri::command]
+pub async fn remove_from_profile(
+    state: State<'_, AppState>,
+    game: String,
+    profile: String,
+    id: String,
+) -> Res<bool> {
+    blocking(&state, move |s| s.remove_from_profile(&game, &profile, &id)).await
 }
 
 #[tauri::command]

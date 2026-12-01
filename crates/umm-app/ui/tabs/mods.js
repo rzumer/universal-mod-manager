@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { importFrom, removeFromStore } from "../actions.js";
+import { importFrom, removeFromProfile, removeFromStore } from "../actions.js";
 import { depIssuesDialog, depLine, saveProfile } from "../data.js";
 import { fomodDialog } from "../dialogs/fomod.js";
 import { patcherChip, pendingInstall, placementDialog } from "../dialogs/install.js";
@@ -275,11 +275,20 @@ export function modsTab(d) {
         ),
         h(
           "button",
-          { class: "icon-btn", title: "Remove from this profile", "aria-label": "Remove from profile", disabled: playing, onclick: async () => {
-            entries.splice(entries.indexOf(e), 1);
-            renderMain();
-            await saveProfile();
-          } },
+          {
+            class: "icon-btn",
+            title: m && !(m.profiles || []).some((p) => p !== S.profileName) ? "Remove from this profile (no other profile uses it, so it is deleted)" : "Remove from this profile",
+            "aria-label": "Remove from profile",
+            disabled: playing,
+            onclick: async () => {
+              // An installed mod goes through UMM, which deletes it when no other profile has
+              // it; a Workshop item or a mod no longer installed only leaves the list.
+              if (m) return removeFromProfile(m);
+              entries.splice(entries.indexOf(e), 1);
+              renderMain();
+              await saveProfile();
+            },
+          },
           "×",
         ),
       ),
@@ -462,14 +471,20 @@ export function modsTab(d) {
               "li",
               {},
               modIcon(S.gameId, m.id, m.name),
-              h("div", { class: "mod-main" }, h("div", { class: "mod-name" }, m.name), h("div", { class: "mod-meta" }, `${m.id} · ${m.files} files · ${fmtBytes(m.size)}`)),
+              h(
+                "div",
+                { class: "mod-main" },
+                h("div", { class: "mod-name" }, m.name),
+                h("div", { class: "mod-meta" }, `${m.id} · ${m.files} files · ${fmtBytes(m.size)} · ${m.profiles?.length ? `in ${m.profiles.join(", ")}` : "in no profile"}`),
+              ),
               h("div", { class: "row-actions" },
                 h("button", { class: "small", disabled: playing, onclick: async () => {
                   entries.push({ id: m.id, enabled: true });
                   renderMain();
                   await saveProfile();
                 } }, "Add"),
-                h("button", { class: "small ghost danger-text", disabled: playing, onclick: () => removeFromStore(m) }, icon("trash"), "Delete"),
+                // A mod other profiles use goes when the last of them removes it.
+                !m.profiles?.length && h("button", { class: "small ghost danger-text", disabled: playing, onclick: () => removeFromStore(m) }, icon("trash"), "Delete"),
               ),
             ),
           ),

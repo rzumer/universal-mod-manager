@@ -106,6 +106,8 @@ pub struct ModDto {
     pub patcher: Option<String>,
     /// Its WeiDU installer (`setup-<mod>.exe`), when it is a WeiDU mod.
     pub weidu: Option<String>,
+    /// The profiles it is in.
+    pub profiles: Vec<String>,
 }
 
 /// Where a mod's files go; see `umm_store::Placement`.
@@ -221,6 +223,7 @@ impl From<ModMeta> for ModDto {
             version: m.version,
             source: m.source,
             imported_unix: m.imported_unix,
+            profiles: Vec::new(),
         }
     }
 }

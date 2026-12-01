@@ -609,6 +609,45 @@ impl Session {
         Ok(())
     }
 
+    /// Removes a mod from a profile. A stored mod no other profile has is deleted from UMM
+    /// too, as by [`Self::remove_mod`] (`true` then). A Steam Workshop item only leaves the
+    /// profile: its subscription stays.
+    pub fn remove_from_profile(&self, id: &str, profile: &str, mod_id: &str) -> Result<bool> {
+        let game = self.data.game(id);
+        let stored = umm_store::load_mod(&game, mod_id).is_ok();
+        // A profile that cannot be read counts as having it.
+        let elsewhere = umm_store::list_profiles(&game)
+            .iter()
+            .filter(|p| p.as_str() != profile)
+            .any(|p| {
+                umm_store::load_profile(&game, p)
+                    .map_or(true, |p| p.mods.iter().any(|m| m.id == mod_id))
+            });
+        if stored && !elsewhere {
+            self.remove_mod(id, mod_id)?;
+            return Ok(true);
+        }
+        let mut p = self.profile(id, profile)?;
+        p.mods.retain(|m| m.id != mod_id);
+        self.save_profile(id, &p)?;
+        Ok(false)
+    }
+
+    /// The profiles each mod is in, by mod id.
+    pub fn mod_profiles(
+        &self,
+        id: &str,
+    ) -> Result<std::collections::BTreeMap<String, Vec<String>>> {
+        let game = self.data.game(id);
+        let mut out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+        for name in umm_store::list_profiles(&game) {
+            for m in umm_store::load_profile(&game, &name)?.mods {
+                out.entry(m.id).or_default().push(name.clone());
+            }
+        }
+        Ok(out)
+    }
+
     pub fn profile(&self, id: &str, name: &str) -> Result<Profile> {
         Ok(umm_store::load_profile(&self.data.game(id), name)?)
     }
@@ -646,11 +685,39 @@ impl Session {
         Ok(p)
     }
 
+    /// Deletes a profile, as [`Self::delete_profile_only`], and the mods no other profile has
+    /// (see [`Self::mods_only_in`]). Explicit user action only. Returns the ids of the mods
+    /// deleted.
+    pub fn delete_profile(&self, id: &str, name: &str) -> Result<Vec<String>> {
+        let only_here = self.mods_only_in(id, name)?;
+        // Deleting mods needs the game folder restored: refused before anything goes.
+        if !only_here.is_empty() && self.data.game(id).journal_path().exists() {
+            return Err(CoreError::Deployed(id.into()));
+        }
+        self.delete_profile_only(id, name)?;
+        for m in &only_here {
+            self.remove_mod(id, m)?;
+        }
+        Ok(only_here)
+    }
+
+    /// The installed mods `profile` has that no other profile has: what deleting it deletes.
+    /// Steam Workshop items are not installed mods: their subscriptions stay.
+    pub fn mods_only_in(&self, id: &str, profile: &str) -> Result<Vec<String>> {
+        let stored: std::collections::HashSet<String> =
+            self.mods(id)?.into_iter().map(|m| m.id).collect();
+        Ok(self
+            .mod_profiles(id)?
+            .into_iter()
+            .filter(|(m, ps)| stored.contains(m) && ps.len() == 1 && ps[0] == profile)
+            .map(|(m, _)| m)
+            .collect())
+    }
+
     /// Deletes a profile, its runtime folder (configs the game wrote for that profile), its
-    /// copies of mods' settings files and its
-    /// WeiDU install. Explicit user action only. The Default profile and mods in the store
-    /// are kept.
-    pub fn delete_profile(&self, id: &str, name: &str) -> Result<()> {
+    /// copies of mods' settings files and its WeiDU install. The Default profile and mods in
+    /// the store are kept.
+    pub(crate) fn delete_profile_only(&self, id: &str, name: &str) -> Result<()> {
         if name == DEFAULT_PROFILE {
             return Err(CoreError::Invalid(
                 "the Default profile cannot be deleted".into(),
