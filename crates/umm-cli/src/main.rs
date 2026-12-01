@@ -959,6 +959,9 @@ fn run(cli: Cli) -> Result<()> {
                 "{game}: {}",
                 setup_label(c.current, ts, c.own_mods, c.loader_app)
             );
+            if let Some(e) = c.engine {
+                println!("  engine: {}", e.label());
+            }
             if let Some(cm) = &c.community {
                 println!("  Thunderstore community: {cm}");
             }

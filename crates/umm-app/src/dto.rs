@@ -802,6 +802,8 @@ pub struct LoaderChoiceDto {
     pub available: Vec<SetupOption>,
     pub community: Option<String>,
     pub other_loader: Option<String>,
+    /// The engine the game's folder says (`None`: its folder was not found).
+    pub engine: Option<&'static str>,
 }
 
 impl From<LoaderChoice> for LoaderChoiceDto {
@@ -820,6 +822,7 @@ impl From<LoaderChoice> for LoaderChoiceDto {
             ),
             community: c.community,
             other_loader: c.other_loader,
+            engine: c.engine.map(|e| e.label()),
         }
     }
 }

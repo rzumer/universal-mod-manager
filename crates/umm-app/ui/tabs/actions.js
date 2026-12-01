@@ -59,6 +59,7 @@ export function loaderAction(g, playing) {
     c.current === null && h("option", { value: "", selected: true }, c.currentLabel),
   );
   const notes = [
+    c.engine && `Engine: ${c.engine}.`,
     c.community && `Thunderstore community: ${c.community}.`,
     c.otherLoader && `On Thunderstore this game uses ${c.otherLoader}, which UMM does not support yet.`,
   ].filter(Boolean);

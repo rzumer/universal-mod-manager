@@ -376,8 +376,8 @@ const TERRARIA_SETUPS = [
 ];
 // Per game: the setup its definition says (null = a loader no setup covers), and one chosen in UMM.
 const loaders = {
-  "example-unity-game": { defined: "thunderstore", override: null, community: "example-game", otherLoader: null },
-  "example-asi-game": { defined: null, override: null, community: null, otherLoader: null },
+  "example-unity-game": { defined: "thunderstore", override: null, community: "example-game", otherLoader: null, engine: "Unity (Mono)" },
+  "example-asi-game": { defined: null, override: null, community: null, otherLoader: null, engine: "Unknown engine" },
 };
 function loaderChoice(game) {
   const l = loaders[game];
@@ -388,6 +388,7 @@ function loaderChoice(game) {
     available: l.setups || setupOptions([...(l.community ? ["thunderstore"] : []), "bepinex", "generic"]),
     community: l.community,
     otherLoader: l.otherLoader,
+    engine: l.engine ?? null,
   };
 }
 
@@ -821,7 +822,7 @@ More text.` : "",
         community: g.community,
         steamStatus: pair ? { steam: true, workshop: viaLoaderApp ? "profile" : "steam", workshopAvailable: true, baseWorkshop: viaLoaderApp } : undefined,
       };
-      loaders[id] = { defined: setup, override: null, community: g.community, otherLoader: g.otherLoader, setups: pair ? TERRARIA_SETUPS : undefined };
+      loaders[id] = { defined: setup, override: null, community: g.community, otherLoader: g.otherLoader, engine: g.engine, setups: pair ? TERRARIA_SETUPS : undefined };
       mods[id] = [];
       profiles[id] = { Default: { name: "Default", mods: [] } };
       const notes = {
@@ -1262,7 +1263,7 @@ More text.` : "",
     const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     if (games[id]) throw `a game named \`${id}\` already exists`;
     games[id] = { id, name, install: folder, foundVia: "manual", deployed: false, running: false, canLaunch: !!exe, loader: setup === "generic" ? null : "bepinex", inject: null, setup: SETUP_LABELS[setup], community: "lantern-keepers", thunderstore: setup === "thunderstore" };
-    loaders[id] = { defined: setup, community: "lantern-keepers", otherLoader: null };
+    loaders[id] = { defined: setup, community: "lantern-keepers", otherLoader: null, engine: "Unity (Mono)" };
     mods[id] = [];
     profiles[id] = { Default: { name: "Default", mods: [] } };
     const notes = setup === "thunderstore" ? [{ key: "thunderstore", text: "Set up for BepInEx 5: get mods from the Thunderstore tab" }] : [];

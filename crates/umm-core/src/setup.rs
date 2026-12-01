@@ -43,6 +43,8 @@ pub struct LoaderChoice {
     /// The mod loader app the game is or can be set up with (tModLoader), which names that
     /// setup.
     pub loader_app: Option<&'static str>,
+    /// The engine its folder says (`None`: its folder was not found).
+    pub engine: Option<Engine>,
 }
 
 impl Session {
@@ -74,16 +76,20 @@ impl Session {
         TsFit::of(named.or_else(by_app).or_else(by_exe))
     }
 
+    /// The engine the game's folder says, when its folder is found.
+    fn engine(&self, def: &GameDef) -> Option<Engine> {
+        match self.install_path(def) {
+            Ok(Some((root, _))) if root.is_dir() => {
+                Some(umm_gamedef::steam::inspect_folder(&root).engine)
+            }
+            _ => None,
+        }
+    }
+
     /// Whether the game may be a Unity game, what BepInEx needs: from its folder, and when
     /// its folder cannot be found, it may be.
-    fn may_be_unity(&self, def: &GameDef) -> bool {
-        match self.install_path(def) {
-            Ok(Some((root, _))) if root.is_dir() => matches!(
-                umm_gamedef::steam::inspect_folder(&root).engine,
-                Engine::UnityMono | Engine::UnityIl2cpp
-            ),
-            _ => true,
-        }
+    fn may_be_unity(engine: Option<Engine>) -> bool {
+        engine.is_none_or(|e| matches!(e, Engine::UnityMono | Engine::UnityIl2cpp))
     }
 
     pub fn loader_choice(&self, id: &str) -> Result<LoaderChoice> {
@@ -113,6 +119,7 @@ impl Session {
                 other_loader: None,
                 own_mods: base.and_then(|b| umm_gamedef::steam::inspect(&b).own_mods()),
                 loader_app: Some(l.name),
+                engine: self.engine(&def),
             });
         }
         // A game a mod loader app can run (Terraria), when it is installed.
@@ -128,8 +135,9 @@ impl Session {
         }
         // BepInEx is for Unity games, and makes no sense for one whose Thunderstore loader is
         // another. A game set up for it already keeps the choice.
+        let engine = self.engine(&def);
         let bepinex =
-            fit.loader.as_deref().is_none_or(|l| l == BEPINEX_KIND) && self.may_be_unity(&def);
+            fit.loader.as_deref().is_none_or(|l| l == BEPINEX_KIND) && Self::may_be_unity(engine);
         if bepinex || def.setup() == Some(LoaderSetup::Bepinex) {
             available.push(LoaderSetup::Bepinex);
         }
@@ -145,6 +153,7 @@ impl Session {
             other_loader: fit.other_loader,
             own_mods: def.own_mods(),
             loader_app: loader.map(|l| l.name),
+            engine,
         })
     }
 
@@ -233,7 +242,7 @@ impl Session {
             return self.choice(id, installed);
         }
         let fit = self.find_community(&def);
-        if setup == LoaderSetup::Bepinex && !self.may_be_unity(&def) {
+        if setup == LoaderSetup::Bepinex && !Self::may_be_unity(self.engine(&def)) {
             return Err(CoreError::Invalid(format!(
                 "{} is not a Unity game: BepInEx cannot load mods into it",
                 def.name
