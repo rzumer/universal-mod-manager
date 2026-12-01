@@ -72,12 +72,20 @@ fn start(path: &Path) -> std::result::Result<(), String> {
 
 impl Session {
     /// Sets the programs started with the game (full paths, in order; an empty list removes
-    /// them). Each must be a file; the same one twice is kept once.
+    /// them). One added must be a file; one already there is kept even if it has gone (the
+    /// launch says so). The same one twice is kept once.
     pub fn set_helpers(&self, id: &str, helpers: &[String]) -> Result<GameDef> {
+        let before = self
+            .def(id)?
+            .def
+            .launch
+            .map(|l| l.helpers)
+            .unwrap_or_default();
         let mut list: Vec<String> = Vec::new();
         for h in helpers {
             let path = Path::new(h.trim());
-            if !path.is_absolute() || !path.is_file() {
+            let known = before.iter().any(|b| b.eq_ignore_ascii_case(h.trim()));
+            if !known && (!path.is_absolute() || !path.is_file()) {
                 return Err(CoreError::Invalid(format!(
                     "{} is not a program on this computer",
                     path.display()

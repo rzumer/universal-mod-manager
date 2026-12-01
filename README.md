@@ -49,7 +49,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 - **Patches**: xdelta, G3M patches and UndertaleModTool scripts for GameMaker games (merged when two mods patch the same file), patcher programs, and WeiDU mods for the Infinity Engine games.
 - **Frosty mods** (`.fbmod`) for Frostbite games (Mirror's Edge Catalyst, Battlefield, Star Wars Battlefront, Need for Speed...): UMM hands them to Frosty Mod Manager in the profile's order, and it applies them and starts the game. Choose Frosty Mod Manager in the **Actions** tab (or `umm frosty`).
 - **Profiles**: as many as you like, each with its own mods, load order and launch options.
-- **Programs started with the game**: a companion app (BeatLink, for Mirror's Edge Catalyst online), a trainer or a timer, set in the **Actions** tab (or `umm game helpers`). Each one not already running starts just before the game.
+- **Programs started with the game**: a companion app, a trainer or a timer, set in the **Actions** tab (or `umm game helpers`). Each one not already running starts just before the game.
 - **Conflicts**: which mod wins each file, before you launch.
 - **Protected game files**: mods don't replace a game's exe by accident. For a patch that ships a rebuilt one, **Allow...** in the **Files** tab (or `umm allow-replace`) lets that mod replace it; the original comes back when the game closes.
 - **Health checks**, a config editor for mods' settings, and installer buttons on mod sites.

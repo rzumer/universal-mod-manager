@@ -63,7 +63,7 @@ function frostyAction(d, playing) {
       h(
         "p",
         { class: "muted" },
-        "Frosty mods (.fbmod) are applied by Frosty Mod Manager: when a profile has some on, UMM hands them to it, in the profile's order, and it starts the game with them. Open it once and pick the game before the first launch.",
+        "Frosty mods (.fbmod) require Frosty Mod Manager. UMM launches the game with it when needed. Open it once and pick the game before the first launch.",
       ),
       h(
         "p",
@@ -98,11 +98,11 @@ function helpersAction(d, playing) {
     h(
       "div",
       {},
-      h("strong", {}, "Programs started with the game"),
+      h("strong", {}, "Companion programs"),
       h(
         "p",
         { class: "muted" },
-        "A companion app, a trainer or a timer: each one not already running starts just before the game, and stays open after it.",
+        "Start a specific application before the game launches.",
       ),
       helpers.length > 0 &&
         h(

@@ -15,7 +15,7 @@ const mockIcon = (bg, fg) =>
   btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="${bg}"/><path d="M14 46 L28 24 L38 38 L44 30 L52 46 Z" fill="${fg}"/><circle cx="44" cy="20" r="6" fill="${fg}"/></svg>`);
 
 // The programs started with each game ([launch] helpers).
-const helpers = { "example-unity-game": ["C:\\Tools\\BeatLink\\BeatLink.exe"] };
+const helpers = { "example-unity-game": ["C:\\Tools\\LiveSplit\\LiveSplit.exe"] };
 let pickedHelper = 0;
 let frostyExe = null;
 
