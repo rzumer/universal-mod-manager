@@ -170,6 +170,12 @@ impl GameDef {
         kind_of(self).and_then(|k| k.own_mods())
     }
 
+    /// What [`Self::own_mods`] does, in a sentence, when the game has it.
+    pub fn own_help(&self) -> Option<&'static str> {
+        let k = kind_of(self)?;
+        k.own_mods().map(|_| k.own_help())
+    }
+
     /// The mod loader app this definition runs, when it is one (its Steam app is the app's).
     pub fn loader_app(&self) -> Option<LoaderApp> {
         kind_of(self)

@@ -802,6 +802,9 @@ pub struct LoaderChoiceDto {
     pub available: Vec<SetupOption>,
     pub community: Option<String>,
     pub other_loader: Option<String>,
+    /// What the game's own mod support does, which its generic setup uses (`None`: it has none,
+    /// and mod files are copied into the game folder as they are).
+    pub own_help: Option<&'static str>,
     /// The engine the game's folder says (`None`: its folder was not found).
     pub engine: Option<&'static str>,
 }
@@ -822,6 +825,7 @@ impl From<LoaderChoice> for LoaderChoiceDto {
             ),
             community: c.community,
             other_loader: c.other_loader,
+            own_help: c.own_help,
             engine: c.engine.map(|e| e.label()),
         }
     }

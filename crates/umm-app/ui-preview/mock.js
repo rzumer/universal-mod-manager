@@ -391,6 +391,7 @@ function loaderChoice(game) {
     available: l.setups || setupOptions([...(l.community ? ["thunderstore"] : []), "bepinex", "generic"]),
     community: l.community,
     otherLoader: l.otherLoader,
+    ownHelp: l.setups === TERRARIA_SETUPS ? "The game's own mod support: mod files go where the game reads them." : null,
     engine: l.engine ?? null,
   };
 }

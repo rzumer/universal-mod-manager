@@ -147,6 +147,10 @@ impl GameKind for ReEngine {
         Some(NAME.get_or_init(|| umm_gamedef::with_own_pack("REFramework")))
     }
 
+    fn own_help(&self) -> &'static str {
+        "REFramework loads the scripts: import this game's zip from its GitHub releases as a mod. Other mods go where the game reads them."
+    }
+
     fn own_rules(&self, _def: &GameDef) -> Vec<InstallRule> {
         rules()
     }

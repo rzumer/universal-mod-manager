@@ -81,6 +81,12 @@ pub trait GameKind: Sync {
         Some(BUILT_IN_MODS)
     }
 
+    /// What its own mod support does, in a sentence: the help for its generic setup when it
+    /// has [`own_mods`](GameKind::own_mods).
+    fn own_help(&self) -> &'static str {
+        "The game's own mod support: mod files go where the game reads them."
+    }
+
     /// It, recognised in a folder: `label` is the engine to show (see [`Recognised::label`]),
     /// `exe` the one to start it with.
     fn recognised(&self, label: Option<&'static str>, exe: Option<String>) -> Recognised {

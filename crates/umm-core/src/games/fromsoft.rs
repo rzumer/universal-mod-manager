@@ -101,6 +101,10 @@ impl GameKind for FromSoft {
         Some(Me3.name())
     }
 
+    fn own_help(&self) -> &'static str {
+        "me3, installed apart, loads the mods: UMM finds it and starts the game through it."
+    }
+
     fn own_rules(&self, _def: &GameDef) -> Vec<InstallRule> {
         Me3.install_rules(ME3_KIND)
     }

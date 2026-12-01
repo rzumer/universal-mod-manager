@@ -57,6 +57,10 @@ impl GameKind for Stardew {
         Some(NAME.get_or_init(|| umm_gamedef::with_own_pack(Smapi.name())))
     }
 
+    fn own_help(&self) -> &'static str {
+        "SMAPI loads the mods: import its installer (Nexus Mods or smapi.io) as a mod, and UMM starts the game through it."
+    }
+
     fn own_rules(&self, _def: &GameDef) -> Vec<InstallRule> {
         Smapi.install_rules(SMAPI_KIND)
     }

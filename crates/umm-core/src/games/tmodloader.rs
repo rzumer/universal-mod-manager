@@ -351,6 +351,10 @@ impl umm_gamedef::GameKind for TModLoader {
         Some(TML_NAME)
     }
 
+    fn own_help(&self) -> &'static str {
+        "tModLoader, a Steam app of its own, loads the mods in place of the game."
+    }
+
     fn own_rules(&self, def: &umm_gamedef::GameDef) -> Vec<umm_gamedef::InstallRule> {
         tmodloader_rules(def.plugins.as_ref().map_or("", |p| p.folder.as_str()))
     }

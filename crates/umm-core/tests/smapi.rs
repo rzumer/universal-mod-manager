@@ -77,6 +77,8 @@ fn smapi_from_its_installer_runs_the_profiles_mods() {
     assert_eq!(def.loader.as_ref().map(|l| l.kind.as_str()), Some("smapi"));
     assert_eq!(def.setup(), Some(LoaderSetup::Generic));
     assert_eq!(def.setup_label(), "SMAPI with your own pack");
+    let help = s.loader_choice(GAME).unwrap().own_help.unwrap();
+    assert!(help.starts_with("SMAPI loads the mods"), "{help}");
 
     // Without SMAPI, nothing is deployed.
     let err = s

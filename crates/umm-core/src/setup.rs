@@ -40,6 +40,8 @@ pub struct LoaderChoice {
     pub other_loader: Option<String>,
     /// The game's own mod support, which names the generic setup (`None`: files copied in).
     pub own_mods: Option<&'static str>,
+    /// What that own mod support does, in a sentence.
+    pub own_help: Option<&'static str>,
     /// The mod loader app the game is or can be set up with (tModLoader), which names that
     /// setup.
     pub loader_app: Option<&'static str>,
@@ -106,7 +108,7 @@ impl Session {
         // Set up with a mod loader app (tModLoader): that, or the game it runs without it, when
         // that game is installed, named by its own mod support.
         if let Some(l) = def.loader_app() {
-            let base = installed_app(installed, l.base);
+            let base = installed_app(installed, l.base).map(|b| umm_gamedef::steam::inspect(&b));
             let mut available = vec![LoaderSetup::LoaderApp];
             if base.is_some() {
                 available.push(LoaderSetup::Generic);
@@ -117,7 +119,8 @@ impl Session {
                 community: None,
                 ts_loader: None,
                 other_loader: None,
-                own_mods: base.and_then(|b| umm_gamedef::steam::inspect(&b).own_mods()),
+                own_mods: base.as_ref().and_then(|b| b.own_mods()),
+                own_help: base.as_ref().and_then(|b| b.own_help()),
                 loader_app: Some(l.name),
                 engine: self.engine(&def),
             });
@@ -152,6 +155,7 @@ impl Session {
             ts_loader: fit.loader,
             other_loader: fit.other_loader,
             own_mods: def.own_mods(),
+            own_help: def.own_help(),
             loader_app: loader.map(|l| l.name),
             engine,
         })

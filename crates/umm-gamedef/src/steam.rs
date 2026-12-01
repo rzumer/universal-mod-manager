@@ -230,6 +230,13 @@ impl Inspection {
         self.game.as_ref().and_then(|g| g.own_mods)
     }
 
+    /// What [`Self::own_mods`] does, in a sentence, when the game has it.
+    pub fn own_help(&self) -> Option<&'static str> {
+        let g = self.game.as_ref()?;
+        g.own_mods?;
+        Some(crate::kind::kind(g.key)?.own_help())
+    }
+
     /// The mod loader app this folder holds, when it is one (tModLoader's).
     pub fn loader_app(&self) -> Option<crate::LoaderApp> {
         crate::kind::kind(self.game.as_ref()?.key)?.loader_app()
