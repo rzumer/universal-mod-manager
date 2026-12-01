@@ -89,10 +89,10 @@ fn godotml_games_load_mod_zips_from_the_runtime_folder() {
 
     let c = s.loader_choice("potato").unwrap();
     assert_eq!(c.ts_loader.as_deref(), Some("godotml"));
-    s.set_loader("potato", LoaderSetup::Thunderstore).unwrap();
+    s.set_loader("potato", LoaderSetup::Loader).unwrap();
     assert_eq!(
         s.game_def("potato").unwrap().setup_label(),
-        "Godot Mod Loader from Thunderstore"
+        "Godot Mod Loader"
     );
     let page = s.ts_search("potato", &TsQuery::default()).unwrap();
     assert_eq!(
@@ -241,7 +241,7 @@ fn the_hook_pack_stays_with_the_profile() {
     )
     .unwrap();
     s.set_install_path("potato", &root).unwrap();
-    s.set_loader("potato", LoaderSetup::Thunderstore).unwrap();
+    s.set_loader("potato", LoaderSetup::Loader).unwrap();
     s.ts_install(
         "potato",
         &[("Me-Mine".into(), None)],

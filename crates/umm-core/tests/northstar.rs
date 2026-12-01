@@ -86,11 +86,8 @@ fn northstar_runs_its_profile_from_the_runtime_folder() {
 
     let c = s.loader_choice("titan").unwrap();
     assert_eq!(c.ts_loader.as_deref(), Some("northstar"));
-    s.set_loader("titan", LoaderSetup::Thunderstore).unwrap();
-    assert_eq!(
-        s.game_def("titan").unwrap().setup_label(),
-        "Northstar from Thunderstore"
-    );
+    s.set_loader("titan", LoaderSetup::Loader).unwrap();
+    assert_eq!(s.game_def("titan").unwrap().setup_label(), "Northstar");
     let page = s.ts_search("titan", &TsQuery::default()).unwrap();
     assert_eq!(page.loader_name, "Northstar");
 

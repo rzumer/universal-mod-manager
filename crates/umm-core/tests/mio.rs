@@ -82,11 +82,8 @@ fn mio_runs_mods_from_the_runtime_folder() {
 
     let c = s.loader_choice("orbit").unwrap();
     assert_eq!(c.ts_loader.as_deref(), Some("mio"));
-    s.set_loader("orbit", LoaderSetup::Thunderstore).unwrap();
-    assert_eq!(
-        s.game_def("orbit").unwrap().setup_label(),
-        "MIO Mod Loader from Thunderstore"
-    );
+    s.set_loader("orbit", LoaderSetup::Loader).unwrap();
+    assert_eq!(s.game_def("orbit").unwrap().setup_label(), "MIO Mod Loader");
     let page = s.ts_search("orbit", &TsQuery::default()).unwrap();
     assert_eq!(page.loader_name, "MIO Mod Loader");
 

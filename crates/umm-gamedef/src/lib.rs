@@ -35,7 +35,7 @@ pub use loaders::smapi::*;
 pub use loaders::unity_mod_manager::*;
 pub use loaders::{loader_kind, loader_name, min_loader_version, thunderstore_inject, LoaderKind};
 pub use relpath::{RelPath, RelPathError};
-pub use setup::{with_own_pack, Community, LoaderSetup, BUILT_IN_MODS, SET_BY_HAND};
+pub use setup::{Community, LoaderSetup, BUILT_IN_MODS, SET_BY_HAND};
 
 use globset::{GlobBuilder, GlobMatcher, GlobSet, GlobSetBuilder};
 use serde::{Deserialize, Serialize};
@@ -597,8 +597,9 @@ pub fn is_nexus_domain(s: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
 }
 
-/// Loader source meaning "the BepInEx pack installed from Thunderstore", which is stored like
-/// any other Thunderstore package.
+/// Loader source meaning "the loader's pack installed from Thunderstore", which is stored like
+/// any other Thunderstore package, unless the user imports their own (see
+/// [`Loader::own_pack`]).
 pub const THUNDERSTORE_SOURCE: &str = "thunderstore";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -629,6 +630,13 @@ impl Loader {
 
     pub fn from_thunderstore(&self) -> bool {
         self.source.as_deref() == Some(THUNDERSTORE_SOURCE)
+    }
+
+    /// The id of the mod that holds a pack of this loader the user imported: the source's
+    /// (`mod:<id>`), else the loader's kind (`bepinex`). With a loader from Thunderstore, that
+    /// mod replaces Thunderstore's pack when the profile has it on.
+    pub fn own_pack(&self) -> &str {
+        self.source_mod().unwrap_or(&self.kind)
     }
 }
 

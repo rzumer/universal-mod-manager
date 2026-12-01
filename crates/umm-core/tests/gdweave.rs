@@ -86,15 +86,9 @@ fn gdweave_games_run_mods_from_the_runtime_folder() {
 
     let c = s.loader_choice("fishing").unwrap();
     assert_eq!(c.ts_loader.as_deref(), Some("gdweave"));
-    assert_eq!(
-        c.available,
-        [LoaderSetup::Thunderstore, LoaderSetup::Generic]
-    );
-    s.set_loader("fishing", LoaderSetup::Thunderstore).unwrap();
-    assert_eq!(
-        s.game_def("fishing").unwrap().setup_label(),
-        "GDWeave from Thunderstore"
-    );
+    assert_eq!(c.available, [LoaderSetup::Loader, LoaderSetup::Generic]);
+    s.set_loader("fishing", LoaderSetup::Loader).unwrap();
+    assert_eq!(s.game_def("fishing").unwrap().setup_label(), "GDWeave");
 
     let page = s.ts_search("fishing", &TsQuery::default()).unwrap();
     assert_eq!(page.loader_name, "GDWeave");

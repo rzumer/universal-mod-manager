@@ -42,13 +42,6 @@ export async function loadActions() {
   }
 }
 
-export const SETUP_HELP = {
-  thunderstore: "Mods and the mod loader come from Thunderstore.",
-  bepinex: 'BepInEx 5 or 6 through Doorstop, with a pack you import yourself as the mod "bepinex".',
-  generic: "No mod loader: mod files are copied into the game folder as they are.",
-  loader_app: "A separate Steam application acts as the mod loader.",
-};
-
 export function loaderAction(g, playing) {
   const c = S.loader;
   if (!c) return h("div", { class: "action" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Mod loader..."));
@@ -59,6 +52,7 @@ export function loaderAction(g, playing) {
     c.current === null && h("option", { value: "", selected: true }, c.currentLabel),
   );
   const notes = [
+    c.ownPackNote,
     c.engine && `Engine: ${c.engine}.`,
     c.community && `Thunderstore community: ${c.community}.`,
     c.otherLoader && `On Thunderstore this game uses ${c.otherLoader}, which UMM does not support yet.`,
@@ -90,7 +84,7 @@ export function loaderAction(g, playing) {
       "div",
       {},
       h("strong", {}, "Mod loader"),
-      h("p", { class: "muted" }, (c.current === "generic" && c.ownHelp) || SETUP_HELP[c.current] || "Set by hand in this game's game.toml."),
+      h("p", { class: "muted" }, c.help),
       notes.length > 0 && h("p", { class: "muted small" }, notes.join(" ")),
       g.deployed && h("p", { class: "muted small" }, "Restore the game folder before changing it."),
     ),

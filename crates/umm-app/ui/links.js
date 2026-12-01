@@ -61,7 +61,7 @@ export async function handleInstallLink(url) {
   if (!l.games.length) {
     await modal({
       title: `Install ${what}?`,
-      body: h("p", {}, "None of your games that get mods from Thunderstore has this package. Add the game from Steam, or set its mod loader to the one from Thunderstore in the Actions tab."),
+      body: h("p", {}, "None of your games that get mods from Thunderstore has this package. Add the game from Steam, or set it up with its mod loader in the Actions tab."),
       actions: [{ label: "OK", value: true, class: "primary", focus: true }],
     });
     return;

@@ -472,18 +472,13 @@ impl Session {
         Ok(self.link_handler(reg, exe))
     }
 
-    /// Games set up for BepInEx from Thunderstore whose community has the package:
+    /// Games set up with its mod loader from Thunderstore whose community has the package:
     /// `(game id, game name)`. Downloads package lists that are not cached yet.
     pub fn link_games(&self, link: &InstallLink) -> Result<Vec<(String, String)>> {
         let full = link.full_name();
         let mut out = Vec::new();
         for st in self.status()? {
-            if !st
-                .def
-                .loader
-                .as_ref()
-                .is_some_and(|l| l.from_thunderstore())
-            {
+            if st.def.ts_loader().is_none() {
                 continue;
             }
             if let Ok((pkgs, _)) = self.ts_packages(&st.def.id, false) {

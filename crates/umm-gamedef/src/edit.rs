@@ -148,11 +148,11 @@ mod tests {
         );
         assert_eq!(def.detect.steam_app_id, Some(5));
 
-        let own = def.with_setup(LoaderSetup::Bepinex, None).unwrap();
+        let own = def.with_setup(LoaderSetup::Loader, None).unwrap();
         let t2 = set_setup(&t, p, &own).unwrap();
         assert!(t2.contains("# My notes about this game"));
         let back = GameDef::parse_game(&t2, p, "trip").unwrap();
-        assert_eq!(back.setup(), Some(LoaderSetup::Bepinex));
+        assert_eq!(back.setup(), Some(LoaderSetup::Loader));
         assert_eq!(back.detect.path, def.detect.path);
         assert_eq!(back.name, "Trip");
 

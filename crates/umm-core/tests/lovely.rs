@@ -83,15 +83,9 @@ fn lovely_games_run_mods_from_the_runtime_folder() {
 
     let c = s.loader_choice("jokers").unwrap();
     assert_eq!(c.ts_loader.as_deref(), Some("lovely"));
-    assert_eq!(
-        c.available,
-        [LoaderSetup::Thunderstore, LoaderSetup::Generic]
-    );
-    s.set_loader("jokers", LoaderSetup::Thunderstore).unwrap();
-    assert_eq!(
-        s.game_def("jokers").unwrap().setup_label(),
-        "Lovely from Thunderstore"
-    );
+    assert_eq!(c.available, [LoaderSetup::Loader, LoaderSetup::Generic]);
+    s.set_loader("jokers", LoaderSetup::Loader).unwrap();
+    assert_eq!(s.game_def("jokers").unwrap().setup_label(), "Lovely");
 
     let page = s.ts_search("jokers", &TsQuery::default()).unwrap();
     assert_eq!(page.loader_name, "Lovely");

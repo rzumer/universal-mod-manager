@@ -25,7 +25,7 @@ const games = {
     running: false,
     canLaunch: true,
     loader: "bepinex",
-    setup: "BepInEx from Thunderstore",
+    setup: "BepInEx",
     community: "example-game",
     inject: "doorstop",
   },
@@ -364,8 +364,7 @@ const status = (g) => ({
 
 // As LoaderSetup::label names them (umm-gamedef's setup.rs), for a BepInEx game.
 const SETUP_LABELS = {
-  thunderstore: "BepInEx from Thunderstore",
-  bepinex: "BepInEx with your own pack",
+  loader: "BepInEx",
   generic: "Generic (no mod loader)",
   loader_app: "tModLoader",
 };
@@ -379,7 +378,7 @@ const TERRARIA_SETUPS = [
 ];
 // Per game: the setup its definition says (null = a loader no setup covers), and one chosen in UMM.
 const loaders = {
-  "example-unity-game": { defined: "thunderstore", override: null, community: "example-game", otherLoader: null, engine: "Unity (Mono)" },
+  "example-unity-game": { defined: "loader", override: null, community: "example-game", otherLoader: null, engine: "Unity (Mono)" },
   "example-asi-game": { defined: null, override: null, community: null, otherLoader: null, engine: "Unknown engine" },
 };
 function loaderChoice(game) {
@@ -388,10 +387,17 @@ function loaderChoice(game) {
   return {
     current,
     currentLabel: (l.setups || []).find((o) => o.value === current)?.label || SETUP_LABELS[current] || SET_BY_HAND,
-    available: l.setups || setupOptions([...(l.community ? ["thunderstore"] : []), "bepinex", "generic"]),
+    available: l.setups || setupOptions(["loader", "generic"]),
     community: l.community,
     otherLoader: l.otherLoader,
-    ownHelp: l.setups === TERRARIA_SETUPS ? "The game's own mod support: mod files go where the game reads them." : null,
+    help: {
+      loader: l.community
+        ? 'BepInEx and the mods come from Thunderstore. A pack of your own, imported as the mod "bepinex", replaces Thunderstore\'s in profiles that have it on.'
+        : 'BepInEx through Doorstop, with a pack you import as the mod "bepinex".',
+      generic: l.setups === TERRARIA_SETUPS ? "The game's own mod support: mod files go where the game reads them." : "No mod loader: mod files are copied into the game folder as they are.",
+      loader_app: "A separate Steam application acts as the mod loader.",
+    }[current] || "Set by hand in this game's game.toml.",
+    ownPackNote: current === "loader" && !l.community ? 'No pack yet: import one as the mod "bepinex".' : null,
     engine: l.engine ?? null,
   };
 }
@@ -795,8 +801,8 @@ More text.` : "",
     thunderstoreError: null,
     games: [
       { appId: 1001, name: "Example Unity Game", path: String.raw`D:\SteamLibrary\steamapps\common\Example Game`, engine: "Unity (Mono)", definedAs: "example-unity-game", community: "example-game", otherLoader: null, setups: [] },
-      { appId: 1005, name: "Lantern Keepers", path: String.raw`D:\SteamLibrary\steamapps\common\LanternKeepers`, engine: "Unity (Mono)", definedAs: null, community: "lantern-keepers", otherLoader: null, setups: setupOptions(["thunderstore", "bepinex", "generic"]) },
-      { appId: 1006, name: "Moss Garden", path: String.raw`D:\SteamLibrary\steamapps\common\MossGarden`, engine: "Unity (Mono)", definedAs: null, community: null, otherLoader: null, setups: setupOptions(["generic", "bepinex"]) },
+      { appId: 1005, name: "Lantern Keepers", path: String.raw`D:\SteamLibrary\steamapps\common\LanternKeepers`, engine: "Unity (Mono)", definedAs: null, community: "lantern-keepers", otherLoader: null, setups: setupOptions(["loader", "generic"]) },
+      { appId: 1006, name: "Moss Garden", path: String.raw`D:\SteamLibrary\steamapps\common\MossGarden`, engine: "Unity (Mono)", definedAs: null, community: null, otherLoader: null, setups: setupOptions(["generic", "loader"]) },
       { appId: 1002, name: "Brickworks Tycoon", path: String.raw`D:\SteamLibrary\steamapps\common\Brickworks`, engine: "Unity (IL2CPP)", definedAs: null, community: null, otherLoader: "melonloader", setups: setupOptions(["generic"]) },
       { appId: 1007, name: "RV There Yet? — The Extremely Long Road Trip Edition: Director's Cut", path: String.raw`D:\SteamLibrary\steamapps\common\RV There Yet The Extremely Long Road Trip Edition`, engine: "Unreal Engine", definedAs: null, community: null, otherLoader: "shimloader", setups: setupOptions(["generic"]) },
       { appId: 1003, name: "Night Courier", path: String.raw`C:\Program Files (x86)\Steam\steamapps\common\NightCourier`, engine: "Unreal Engine", definedAs: null, community: null, otherLoader: null, setups: setupOptions(["generic"]) },
@@ -830,8 +836,9 @@ More text.` : "",
       mods[id] = [];
       profiles[id] = { Default: { name: "Default", mods: [] } };
       const notes = {
-        thunderstore: [{ key: "thunderstore", text: "Set up for BepInEx 5: get mods from the Thunderstore tab" }],
-        bepinex: [{ key: "bepinex", text: "Set up for BepInEx: import a BepInEx 5.4 or 6 pack with the mod id `bepinex`" }],
+        loader: g.community
+          ? [{ key: "thunderstore", text: "Set up for BepInEx: get mods from the Thunderstore tab. A pack of your own, imported with the mod id `bepinex`, replaces Thunderstore's" }]
+          : [{ key: "bepinex", text: "Set up for BepInEx: import a BepInEx 5.4 or 6 pack with the mod id `bepinex`" }],
         generic: {
           "Unity (Mono)": [{ key: "generic-unity", text: "Unity game, no mod loader: for BepInEx mods, pick one in the Actions tab" }],
           "Unity (IL2CPP)": [{ key: "unity-il2cpp", text: "IL2CPP Unity game, no mod loader: for BepInEx 6 mods, pick one in the Actions tab" }],
@@ -1242,7 +1249,7 @@ More text.` : "",
     l.defined = setup;
     games[game].setup = (l.setups || []).find((o) => o.value === setup)?.label || SETUP_LABELS[setup];
     games[game].loader = ["generic", "loader_app"].includes(setup) ? null : "bepinex";
-    games[game].thunderstore = setup === "thunderstore";
+    games[game].thunderstore = setup === "loader" && !!l.community;
     // Terraria with or without tModLoader: another app's folder and Workshop.
     if (games[game].steamStatus) {
       const viaLoaderApp = setup === "loader_app";
@@ -1258,7 +1265,7 @@ More text.` : "",
     exes: ["LanternKeepers.exe", "Launcher.exe"],
     community: "lantern-keepers",
     otherLoader: null,
-    setups: setupOptions(["thunderstore", "bepinex", "generic"]),
+    setups: setupOptions(["loader", "generic"]),
     steamAppId: null,
     steamName: null,
   }),
@@ -1266,11 +1273,11 @@ More text.` : "",
     if (!name) throw "give the game a name";
     const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     if (games[id]) throw `a game named \`${id}\` already exists`;
-    games[id] = { id, name, install: folder, foundVia: "manual", deployed: false, running: false, canLaunch: !!exe, loader: setup === "generic" ? null : "bepinex", inject: null, setup: SETUP_LABELS[setup], community: "lantern-keepers", thunderstore: setup === "thunderstore" };
+    games[id] = { id, name, install: folder, foundVia: "manual", deployed: false, running: false, canLaunch: !!exe, loader: setup === "generic" ? null : "bepinex", inject: null, setup: SETUP_LABELS[setup], community: "lantern-keepers", thunderstore: setup === "loader" };
     loaders[id] = { defined: setup, community: "lantern-keepers", otherLoader: null, engine: "Unity (Mono)" };
     mods[id] = [];
     profiles[id] = { Default: { name: "Default", mods: [] } };
-    const notes = setup === "thunderstore" ? [{ key: "thunderstore", text: "Set up for BepInEx 5: get mods from the Thunderstore tab" }] : [];
+    const notes = setup === "loader" ? [{ key: "thunderstore", text: "Set up for BepInEx: get mods from the Thunderstore tab. A pack of your own, imported with the mod id `bepinex`, replaces Thunderstore's" }] : [];
     return { appId: 0, ok: true, id, name, message: `Added ${name} (${SETUP_LABELS[setup || "generic"]})`, notes };
   },
 };

@@ -83,11 +83,8 @@ fn rivet_runs_mods_from_the_runtime_folder() {
 
     let c = s.loader_choice("scrap").unwrap();
     assert_eq!(c.ts_loader.as_deref(), Some("rivet"));
-    s.set_loader("scrap", LoaderSetup::Thunderstore).unwrap();
-    assert_eq!(
-        s.game_def("scrap").unwrap().setup_label(),
-        "Rivet from Thunderstore"
-    );
+    s.set_loader("scrap", LoaderSetup::Loader).unwrap();
+    assert_eq!(s.game_def("scrap").unwrap().setup_label(), "Rivet");
     let page = s.ts_search("scrap", &TsQuery::default()).unwrap();
     assert_eq!(page.loader_name, "Rivet");
 

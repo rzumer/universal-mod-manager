@@ -106,15 +106,11 @@ fn melonloader_games_run_mods_from_the_runtime_folder() {
 
     let c = s.loader_choice("melon-quest").unwrap();
     assert_eq!(c.ts_loader.as_deref(), Some("recursive-melonloader"));
-    assert_eq!(
-        c.available,
-        [LoaderSetup::Thunderstore, LoaderSetup::Generic]
-    );
-    s.set_loader("melon-quest", LoaderSetup::Thunderstore)
-        .unwrap();
+    assert_eq!(c.available, [LoaderSetup::Loader, LoaderSetup::Generic]);
+    s.set_loader("melon-quest", LoaderSetup::Loader).unwrap();
     let def = s.game_def("melon-quest").unwrap();
     assert_eq!(def.loader.as_ref().unwrap().kind, "recursive-melonloader");
-    assert_eq!(def.setup_label(), "MelonLoader from Thunderstore");
+    assert_eq!(def.setup_label(), "MelonLoader");
 
     // The package listed for both kinds is still the game's loader.
     let page = s.ts_search("melon-quest", &TsQuery::default()).unwrap();
@@ -174,8 +170,7 @@ fn melonloader_games_run_mods_from_the_runtime_folder() {
 fn a_mod_naming_an_old_melonloader_gets_a_newer_one() {
     let tmp = tempfile::tempdir().unwrap();
     let s = game(&tmp.path().join("data"), &tmp.path().join("game"));
-    s.set_loader("melon-quest", LoaderSetup::Thunderstore)
-        .unwrap();
+    s.set_loader("melon-quest", LoaderSetup::Loader).unwrap();
 
     // The mod names MelonLoader 0.6.6 (which cannot load mods from their own folders); the
     // newest comes instead, as for any dependency.

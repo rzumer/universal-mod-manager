@@ -47,6 +47,12 @@ pub struct LoaderChoice {
     pub loader_app: Option<&'static str>,
     /// The engine its folder says (`None`: its folder was not found).
     pub engine: Option<Engine>,
+    /// Set up with a mod loader: the id of the mod a pack of it the user imports goes by
+    /// (`bepinex`), and whether that mod is installed. With a loader from Thunderstore, it
+    /// replaces Thunderstore's pack in profiles that have it on.
+    pub own_pack: Option<(String, bool)>,
+    /// Set up with a mod loader from Thunderstore (its mods and, by default, its pack).
+    pub thunderstore: bool,
 }
 
 impl Session {
@@ -123,6 +129,8 @@ impl Session {
                 own_help: base.as_ref().and_then(|b| b.own_help()),
                 loader_app: Some(l.name),
                 engine: self.engine(&def),
+                own_pack: None,
+                thunderstore: false,
             });
         }
         // A game a mod loader app can run (Terraria), when it is installed.
@@ -133,16 +141,12 @@ impl Session {
             .filter(|l| installed_app(installed, l.app).is_some());
         let fit = self.find_community(&def);
         let mut available = Vec::new();
-        if fit.community.is_some() {
-            available.push(LoaderSetup::Thunderstore);
-        }
-        // BepInEx is for Unity games, and makes no sense for one whose Thunderstore loader is
-        // another. A game set up for it already keeps the choice.
+        // A mod loader: Thunderstore's, else BepInEx for a Unity game (none for one whose
+        // Thunderstore loader UMM does not support). A game set up with one keeps the choice.
         let engine = self.engine(&def);
-        let bepinex =
-            fit.loader.as_deref().is_none_or(|l| l == BEPINEX_KIND) && Self::may_be_unity(engine);
-        if bepinex || def.setup() == Some(LoaderSetup::Bepinex) {
-            available.push(LoaderSetup::Bepinex);
+        let bepinex = fit.loader.is_none() && Self::may_be_unity(engine);
+        if fit.community.is_some() || bepinex || def.setup() == Some(LoaderSetup::Loader) {
+            available.push(LoaderSetup::Loader);
         }
         available.push(LoaderSetup::Generic);
         if loader.is_some() {
@@ -158,6 +162,16 @@ impl Session {
             own_help: def.own_help(),
             loader_app: loader.map(|l| l.name),
             engine,
+            own_pack: def
+                .loader
+                .as_ref()
+                .filter(|_| def.setup() == Some(LoaderSetup::Loader))
+                .map(|l| {
+                    let pack = l.own_pack().to_string();
+                    let installed = umm_store::load_mod(&self.data.game(id), &pack).is_ok();
+                    (pack, installed)
+                }),
+            thunderstore: def.ts_loader().is_some(),
         })
     }
 
@@ -246,13 +260,12 @@ impl Session {
             return self.choice(id, installed);
         }
         let fit = self.find_community(&def);
-        if setup == LoaderSetup::Bepinex && !Self::may_be_unity(self.engine(&def)) {
-            return Err(CoreError::Invalid(format!(
-                "{} is not a Unity game: BepInEx cannot load mods into it",
-                def.name
-            )));
-        }
-        if setup == LoaderSetup::Thunderstore && fit.community.is_none() {
+        // Off Thunderstore, the loader is BepInEx, for a Unity game.
+        let off_thunderstore = fit.community.is_none() && def.ts_loader().is_none();
+        if setup == LoaderSetup::Loader
+            && off_thunderstore
+            && !Self::may_be_unity(self.engine(&def))
+        {
             return Err(CoreError::Invalid(match &fit.other_loader {
                 Some(other) => format!(
                     "{} uses {} on Thunderstore, which UMM does not support yet",
@@ -260,14 +273,13 @@ impl Session {
                     loader_name(other)
                 ),
                 None => format!(
-                    "{} is not on Thunderstore (or Thunderstore could not be reached)",
+                    "{} is not on Thunderstore (or Thunderstore could not be reached), and it is \
+                     not a Unity game, which BepInEx needs",
                     def.name
                 ),
             }));
         }
-        let community = fit
-            .as_community()
-            .filter(|_| setup == LoaderSetup::Thunderstore);
+        let community = fit.as_community().filter(|_| setup == LoaderSetup::Loader);
         let new = def.with_setup(setup, community)?;
         self.edit_game_file(id, |text, origin| {
             umm_gamedef::edit::set_setup(text, origin, &new)

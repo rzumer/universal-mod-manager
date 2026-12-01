@@ -603,10 +603,10 @@ enum SteamCmd {
 
 #[derive(Clone, Copy, clap::ValueEnum)]
 enum SetupArg {
-    /// BepInEx, with the pack and mods from Thunderstore
-    Thunderstore,
-    /// BepInEx, with a pack you import as the mod `bepinex`
-    Bepinex,
+    /// The game's mod loader on Thunderstore (its pack from there, unless you import your
+    /// own), else BepInEx with a pack you import as the mod `bepinex`
+    #[value(alias = "thunderstore", alias = "bepinex")]
+    Loader,
     /// No mod loader: files are copied as they are
     Generic,
     /// The game's mod loader app on Steam (tModLoader, for Terraria)
@@ -618,8 +618,7 @@ enum SetupArg {
 impl SetupArg {
     fn setup(self) -> Option<LoaderSetup> {
         match self {
-            SetupArg::Thunderstore => Some(LoaderSetup::Thunderstore),
-            SetupArg::Bepinex => Some(LoaderSetup::Bepinex),
+            SetupArg::Loader => Some(LoaderSetup::Loader),
             SetupArg::Generic => Some(LoaderSetup::Generic),
             SetupArg::LoaderApp => Some(LoaderSetup::LoaderApp),
             SetupArg::Default => None,

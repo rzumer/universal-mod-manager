@@ -501,7 +501,8 @@ struct Origin {
 }
 
 /// Drafts a game definition with the given setup. `community` is the game's Thunderstore
-/// community, needed for [`LoaderSetup::Thunderstore`].
+/// community, which makes [`LoaderSetup::Loader`] its loader from there (else BepInEx with a
+/// pack the user imports).
 pub fn draft_definition(
     app: &SteamApp,
     setup: LoaderSetup,
@@ -645,26 +646,27 @@ fn build(
     }
 
     match (setup, found.engine) {
-        (LoaderSetup::Thunderstore, _)
-            if community.is_some_and(|c| c.loader == SHIMLOADER_KIND) =>
-        {
-            notes.push(Note::new(
+        (LoaderSetup::Loader, _) if community.is_some_and(|c| c.loader == SHIMLOADER_KIND) => notes
+            .push(Note::new(
                 "thunderstore",
                 "Set up for Shimloader (UE4SS): get mods from the Thunderstore tab",
+            )),
+        (LoaderSetup::Loader, _) if community.is_some() => {
+            let kind = community.map_or(crate::BEPINEX_KIND, |c| c.loader);
+            notes.push(Note::new(
+                "thunderstore",
+                format!(
+                    "Set up for {}: get mods from the Thunderstore tab. A pack of your own, \
+                     imported with the mod id `{kind}`, replaces Thunderstore's",
+                    crate::loader_name(kind)
+                ),
             ))
         }
-        (LoaderSetup::Thunderstore, _) => notes.push(Note::new(
-            "thunderstore",
-            format!(
-                "Set up for {}: get mods from the Thunderstore tab",
-                crate::loader_name(community.map_or(crate::BEPINEX_KIND, |c| c.loader))
-            ),
-        )),
-        (LoaderSetup::Bepinex, Engine::UnityIl2cpp) => notes.push(Note::new(
+        (LoaderSetup::Loader, Engine::UnityIl2cpp) => notes.push(Note::new(
             "bepinex",
             "Set up for BepInEx: import a BepInEx 6 IL2CPP pack with the mod id `bepinex`",
         )),
-        (LoaderSetup::Bepinex, _) => notes.push(Note::new(
+        (LoaderSetup::Loader, _) => notes.push(Note::new(
             "bepinex",
             "Set up for BepInEx: import a BepInEx 5.4 or 6 pack with the mod id `bepinex`",
         )),
@@ -990,7 +992,7 @@ mod tests {
         assert_eq!(mono.def.detect.marker.as_deref(), Some("MonoQuest.exe"));
 
         let mono_app = apps.iter().find(|a| a.app_id == 1001).unwrap();
-        let own = draft_definition(mono_app, LoaderSetup::Bepinex, None).unwrap();
+        let own = draft_definition(mono_app, LoaderSetup::Loader, None).unwrap();
         assert_eq!(
             own.def.doorstop().unwrap().runtime_dirs,
             ["BepInEx", "dotnet"]
@@ -999,10 +1001,11 @@ mod tests {
             label: "mono-quest",
             loader: "bepinex",
         };
-        let ts = draft_definition(mono_app, LoaderSetup::Thunderstore, Some(quest)).unwrap();
+        let ts = draft_definition(mono_app, LoaderSetup::Loader, Some(quest)).unwrap();
         assert_eq!(ts.def.community(), Some("mono-quest"));
-        assert_eq!(ts.def.setup(), Some(LoaderSetup::Thunderstore));
-        assert!(draft_definition(mono_app, LoaderSetup::Thunderstore, None).is_err());
+        assert_eq!(ts.def.setup(), Some(LoaderSetup::Loader));
+        assert_eq!(ts.def.ts_loader(), Some("bepinex"));
+        assert_eq!(own.def.ts_loader(), None);
 
         let il2cpp = draft_for(&apps, 1002);
         assert_eq!(il2cpp.engine, Engine::UnityIl2cpp);

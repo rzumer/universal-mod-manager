@@ -109,11 +109,8 @@ fn bepisloader_mods_both_processes_from_the_runtime_folder() {
 
     let c = s.loader_choice("reso").unwrap();
     assert_eq!(c.ts_loader.as_deref(), Some("bepisloader"));
-    s.set_loader("reso", LoaderSetup::Thunderstore).unwrap();
-    assert_eq!(
-        s.game_def("reso").unwrap().setup_label(),
-        "BepisLoader from Thunderstore"
-    );
+    s.set_loader("reso", LoaderSetup::Loader).unwrap();
+    assert_eq!(s.game_def("reso").unwrap().setup_label(), "BepisLoader");
     // The banner offers BepisLoader, not its companion (though downloaded more).
     let page = s.ts_search("reso", &TsQuery::default()).unwrap();
     assert_eq!(page.loader_name, "BepisLoader");

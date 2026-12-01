@@ -269,6 +269,85 @@ fn search_install_update_and_deploy() {
 }
 
 #[test]
+fn a_pack_of_your_own_replaces_thunderstores_while_on() {
+    let tmp = tempfile::tempdir().unwrap();
+    let s = game(&tmp.path().join("data"), &tmp.path().join("game"), fake());
+    s.ts_install(
+        "test-quest",
+        &[("Ann-Lantern_Tweaks".into(), None)],
+        DEFAULT_PROFILE,
+        umm_core::PinConflictChoice::Ask,
+        &mut |_| {},
+    )
+    .unwrap();
+    let pack = tmp.path().join("own-pack");
+    fs::create_dir_all(pack.join("BepInEx/core")).unwrap();
+    fs::write(pack.join("winhttp.dll"), "own proxy").unwrap();
+    fs::write(pack.join("BepInEx/core/BepInEx.Preloader.dll"), "own").unwrap();
+    s.import(
+        "test-quest",
+        &pack,
+        umm_core::ImportOptions {
+            id: Some("bepinex".into()),
+            unwrap: false,
+            ..Default::default()
+        },
+        DEFAULT_PROFILE,
+    )
+    .unwrap();
+    let c = s.loader_choice("test-quest").unwrap();
+    assert_eq!(c.own_pack, Some(("bepinex".to_string(), true)));
+
+    // Its files, not Thunderstore's pack's; Thunderstore's mods still deploy, and their
+    // dependency on BepInExPack is met.
+    let plan = s.plan("test-quest", DEFAULT_PROFILE).unwrap();
+    let from = |t: &str| {
+        plan.files
+            .iter()
+            .find(|f| f.target.as_str() == t)
+            .map(|f| f.owner.clone())
+    };
+    assert_eq!(from("winhttp.dll").as_deref(), Some("bepinex"));
+    assert_eq!(
+        from(".doorstop_version"),
+        None,
+        "nothing of Thunderstore's pack"
+    );
+    assert!(from("BepInEx/plugins/Ann-Lantern_Tweaks/LanternTweaks.dll").is_some());
+    let skipped = plan
+        .skipped
+        .iter()
+        .find(|k| k.owner == "bepinex-bepinexpack")
+        .unwrap();
+    assert!(
+        skipped.reason.contains("your own pack"),
+        "{}",
+        skipped.reason
+    );
+    assert!(s
+        .ts_dependency_issues("test-quest", DEFAULT_PROFILE)
+        .unwrap()
+        .is_empty());
+
+    // Turned off, Thunderstore's pack is back.
+    let mut p = s.profile("test-quest", DEFAULT_PROFILE).unwrap();
+    p.mods
+        .iter_mut()
+        .find(|m| m.id == "bepinex")
+        .unwrap()
+        .enabled = false;
+    s.save_profile("test-quest", &p).unwrap();
+    let plan = s.plan("test-quest", DEFAULT_PROFILE).unwrap();
+    let owner = |t: &str| {
+        plan.files
+            .iter()
+            .find(|f| f.target.as_str() == t)
+            .map(|f| f.owner.as_str())
+    };
+    assert_eq!(owner("winhttp.dll"), Some("bepinex-bepinexpack"));
+}
+
+#[test]
 fn a_local_package_zip_is_laid_out_like_a_download() {
     let tmp = tempfile::tempdir().unwrap();
     let s = game(&tmp.path().join("data"), &tmp.path().join("game"), fake());

@@ -74,7 +74,7 @@ export const api = {
   openPackagePage: (game, fullName) => backend.invoke("open_package_page", { game, fullName }),
   quitAnyway: () => backend.invoke("quit_anyway"),
   steamGames: () => backend.invoke("steam_games"),
-  // picks: [{ appId, setup }] where setup is "thunderstore" | "bepinex" | "generic" | null
+  // picks: [{ appId, setup }] where setup is "loader" | "generic" | "loader_app" | null
   addSteamGames: (picks) => backend.invoke("add_steam_games", { picks }),
   loaderChoice: (game) => backend.invoke("loader_choice", { game }),
   setLoader: (game, setup) => backend.invoke("set_loader", { game, setup }),

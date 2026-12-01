@@ -97,10 +97,10 @@ fn unity_mod_manager_runs_from_the_runtime_folder() {
 
     let c = s.loader_choice("rhythm").unwrap();
     assert_eq!(c.ts_loader.as_deref(), Some("umm"));
-    s.set_loader("rhythm", LoaderSetup::Thunderstore).unwrap();
+    s.set_loader("rhythm", LoaderSetup::Loader).unwrap();
     assert_eq!(
         s.game_def("rhythm").unwrap().setup_label(),
-        "Unity Mod Manager from Thunderstore"
+        "Unity Mod Manager"
     );
     let page = s.ts_search("rhythm", &TsQuery::default()).unwrap();
     assert_eq!(page.loader_name, "Unity Mod Manager");
@@ -165,7 +165,7 @@ target = \"\"
     )
     .unwrap();
     s.set_install_path("rhythm", &root).unwrap();
-    s.set_loader("rhythm", LoaderSetup::Thunderstore).unwrap();
+    s.set_loader("rhythm", LoaderSetup::Loader).unwrap();
 
     let r = s
         .ts_install(

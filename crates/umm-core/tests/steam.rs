@@ -75,14 +75,14 @@ fn thunderstore_games_default_to_bepinex_from_thunderstore() {
     let c = list.games.iter().find(|c| c.app.app_id == 4242).unwrap();
     assert_eq!(c.engine, Engine::UnityMono);
     assert_eq!(c.community.as_deref(), Some("test-quest"));
-    assert_eq!(c.default_setup, LoaderSetup::Thunderstore);
+    assert_eq!(c.default_setup, LoaderSetup::Loader);
     let other = list.games.iter().find(|c| c.app.app_id == 7).unwrap();
     assert_eq!(
         other.default_setup,
         LoaderSetup::Generic,
         "not on Thunderstore"
     );
-    assert_eq!(other.setups, [LoaderSetup::Generic, LoaderSetup::Bepinex]);
+    assert_eq!(other.setups, [LoaderSetup::Generic, LoaderSetup::Loader]);
 
     let d = s.add_steam_app(app(&apps, 4242), None).unwrap();
     assert_eq!(d.def.id, "test-quest");
@@ -98,7 +98,7 @@ fn thunderstore_games_default_to_bepinex_from_thunderstore() {
     // Loaded like any other definition, with the Steam ids filled in.
     let def = s.def("test-quest").unwrap();
     assert_eq!(def.def.detect.steam_app_id, Some(4242));
-    assert_eq!(def.def.setup(), Some(LoaderSetup::Thunderstore));
+    assert_eq!(def.def.setup(), Some(LoaderSetup::Loader));
     let list = s.steam_list(apps.clone());
     let c = list.games.iter().find(|c| c.app.app_id == 4242).unwrap();
     assert_eq!(c.defined_as.as_deref(), Some("test-quest"));
@@ -122,12 +122,9 @@ fn thunderstore_games_default_to_bepinex_from_thunderstore() {
         "{text}"
     );
 
-    // Other Unity games start generic, and can be added with BepInEx instead.
+    // Other Unity games start generic.
     let g = s.add_steam_app(app(&apps, 7), None).unwrap();
     assert!(g.def.loader.is_none());
-    assert!(s
-        .add_steam_app(app(&apps, 7), Some(LoaderSetup::Bepinex))
-        .is_err());
 }
 
 #[test]
@@ -154,14 +151,16 @@ fn switching_the_loader_rewrites_only_its_sections() {
         "{text}"
     );
 
-    let c = s.set_loader("test-quest", LoaderSetup::Bepinex).unwrap();
-    assert_eq!(c.current, Some(LoaderSetup::Bepinex));
-    // Back to Thunderstore: the community is found again from the Steam app id.
-    let c = s
-        .set_loader("test-quest", LoaderSetup::Thunderstore)
-        .unwrap();
-    assert_eq!(c.current, Some(LoaderSetup::Thunderstore));
+    // Back to its loader, from Thunderstore: the community is found again from the Steam app
+    // id. A pack of the user's own would go by the mod id `bepinex`, not installed.
+    let c = s.set_loader("test-quest", LoaderSetup::Loader).unwrap();
+    assert_eq!(c.current, Some(LoaderSetup::Loader));
     assert_eq!(c.community.as_deref(), Some("test-quest"));
+    assert_eq!(
+        s.def("test-quest").unwrap().def.ts_loader(),
+        Some("bepinex")
+    );
+    assert_eq!(c.own_pack, Some(("bepinex".to_string(), false)));
     assert!(fs::read_to_string(&file).unwrap().contains("# my own note"));
 
     // A game whose folder is not a Unity game's is not offered BepInEx, nor switched to it.
@@ -172,21 +171,18 @@ fn switching_the_loader_rewrites_only_its_sections() {
     let c = s.loader_choice("other-unity").unwrap();
     assert_eq!(c.available, [LoaderSetup::Generic]);
     assert!(s
-        .set_loader("other-unity", LoaderSetup::Bepinex)
+        .set_loader("other-unity", LoaderSetup::Loader)
         .unwrap_err()
         .to_string()
         .contains("not a Unity game"));
     let unity = tmp.path().join("lib/steamapps/common/OtherUnity");
     s.set_install_path("other-unity", &unity).unwrap();
 
-    // A generic game off Thunderstore cannot pick Thunderstore, but can pick BepInEx.
+    // A Unity game off Thunderstore can pick BepInEx, with a pack of the user's own.
     let c = s.loader_choice("other-unity").unwrap();
-    assert_eq!(c.available, [LoaderSetup::Bepinex, LoaderSetup::Generic]);
-    assert!(s
-        .set_loader("other-unity", LoaderSetup::Thunderstore)
-        .is_err());
-    let c = s.set_loader("other-unity", LoaderSetup::Bepinex).unwrap();
-    assert_eq!(c.current, Some(LoaderSetup::Bepinex));
+    assert_eq!(c.available, [LoaderSetup::Loader, LoaderSetup::Generic]);
+    let c = s.set_loader("other-unity", LoaderSetup::Loader).unwrap();
+    assert_eq!(c.current, Some(LoaderSetup::Loader));
     assert_eq!(
         s.def("other-unity")
             .unwrap()
@@ -260,7 +256,7 @@ fn a_game_can_be_added_manually_from_its_folder() {
     assert_eq!(info.name, "Test Quest (GOG)");
     assert_eq!(info.exes, ["TestQuest.exe"], "uninstaller left out");
     assert_eq!(info.community.as_deref(), Some("test-quest"));
-    assert_eq!(info.setups[0], LoaderSetup::Thunderstore);
+    assert_eq!(info.setups[0], LoaderSetup::Loader);
     assert!(info.steam_app.is_none());
 
     let d = s
@@ -269,7 +265,7 @@ fn a_game_can_be_added_manually_from_its_folder() {
     assert_eq!(d.def.id, "test-quest");
     let st = &s.status().unwrap()[0];
     assert_eq!(st.found_via, Some("manual"));
-    assert_eq!(st.def.setup(), Some(LoaderSetup::Thunderstore));
+    assert_eq!(st.def.setup(), Some(LoaderSetup::Loader));
     let launch = st.def.launch.as_ref().unwrap();
     assert_eq!(launch.exe, "TestQuest.exe");
     assert_eq!(launch.steam_relaunch, umm_gamedef::SteamRelaunch::None);

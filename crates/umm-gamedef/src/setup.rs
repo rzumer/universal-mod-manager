@@ -15,11 +15,13 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LoaderSetup {
-    /// The game's mod loader on Thunderstore (BepInEx through Doorstop, or Shimloader), with
-    /// the loader and the mods installed from Thunderstore.
-    Thunderstore,
-    /// BepInEx (5 or 6) through Doorstop, with a pack the user imports as the mod `bepinex`.
-    Bepinex,
+    /// A mod loader the game's mods are made for: the one its Thunderstore community uses
+    /// (BepInEx through Doorstop, Shimloader, ...), else BepInEx for a Unity game. On
+    /// Thunderstore, its pack and the mods come from there, unless the user imports a pack of
+    /// their own as a mod ([`Loader::own_pack`]), which then replaces Thunderstore's. Off it,
+    /// that pack is the only one. Written `thunderstore` or `bepinex` before the two were one.
+    #[serde(alias = "thunderstore", alias = "bepinex")]
+    Loader,
     /// No loader from Thunderstore or the user: the game's own mod support where it has one
     /// (or the mod loader it comes with, as tModLoader), else mod files copied into the game
     /// folder as they are.
@@ -30,7 +32,7 @@ pub enum LoaderSetup {
     LoaderApp,
 }
 
-/// Mod id of the BepInEx pack in the "BepInEx with your own pack" setup.
+/// Mod id of a BepInEx pack the user imports.
 pub const BEPINEX_PACK_MOD: &str = "bepinex";
 
 /// The name of the generic setup for a game with mod support of its own, when that is not a
@@ -40,31 +42,19 @@ pub const BUILT_IN_MODS: &str = "Built-in mod support";
 /// What a game shows as its setup when its `game.toml` sets a mod loader UMM does not know.
 pub const SET_BY_HAND: &str = "Set by hand in game.toml";
 
-/// The name of a setup whose mod loader the user imports as a mod (BepInEx's pack, SMAPI's
-/// installer): "<loader> with your own pack". A loader UMM installs is "<loader> from
-/// Thunderstore"; one installed apart, which UMM finds, goes by its bare name (me3,
-/// tModLoader).
-pub fn with_own_pack(loader: &str) -> String {
-    format!("{loader} with your own pack")
-}
-
 impl LoaderSetup {
-    /// The setup's name. `ts_loader` is the Thunderstore loader kind it uses or would use;
-    /// the Thunderstore setup is named after it ("Shimloader from Thunderstore"). `own` is the
-    /// game's own mod support (see [`GameDef::own_mods`]), which names the generic setup;
-    /// `loader_app` the mod loader app, which names its setup.
+    /// The setup's name: the mod loader it uses, wherever that comes from (where is for its
+    /// help to say). `loader` is the loader kind the loader setup uses or would use (BepInEx
+    /// when `None`). `own` is the game's own mod support (see [`GameDef::own_mods`]), which
+    /// names the generic setup; `loader_app` the mod loader app, which names its setup.
     pub fn label(
         self,
-        ts_loader: Option<&str>,
+        loader: Option<&str>,
         own: Option<&str>,
         loader_app: Option<&str>,
     ) -> String {
         match self {
-            LoaderSetup::Thunderstore => format!(
-                "{} from Thunderstore",
-                loader_name(ts_loader.unwrap_or(BEPINEX_KIND))
-            ),
-            LoaderSetup::Bepinex => with_own_pack(loader_name(BEPINEX_KIND)),
+            LoaderSetup::Loader => loader_name(loader.unwrap_or(BEPINEX_KIND)).into(),
             LoaderSetup::Generic => own.unwrap_or("Generic (no mod loader)").into(),
             LoaderSetup::LoaderApp => loader_app.unwrap_or("Its mod loader app").into(),
         }
@@ -133,7 +123,7 @@ impl GameDef {
         }
         match &self.loader {
             None => Some(LoaderSetup::Generic),
-            Some(l) if l.from_thunderstore() => Some(LoaderSetup::Thunderstore),
+            Some(l) if l.from_thunderstore() => Some(LoaderSetup::Loader),
             // The loader the game comes with: its generic setup.
             Some(l)
                 if kind_of(self)
@@ -143,7 +133,7 @@ impl GameDef {
                 Some(LoaderSetup::Generic)
             }
             Some(l) if l.kind == BEPINEX_KIND && l.inject == Inject::Doorstop => {
-                Some(LoaderSetup::Bepinex)
+                Some(LoaderSetup::Loader)
             }
             Some(_) => None,
         }
@@ -154,12 +144,13 @@ impl GameDef {
         self.thunderstore.as_ref().map(|t| t.community.as_str())
     }
 
-    /// The loader kind, when the loader comes from Thunderstore.
+    /// The loader kind, when the game uses Thunderstore: set up with a mod loader, in a
+    /// Thunderstore community. Its mods then come from there, and so does its loader's pack
+    /// unless the user imports their own ([`Loader::own_pack`]).
     pub fn ts_loader(&self) -> Option<&str> {
-        self.loader
-            .as_ref()
-            .filter(|l| l.from_thunderstore())
-            .map(|l| l.kind.as_str())
+        self.thunderstore.as_ref()?;
+        let l = self.loader.as_ref()?;
+        (self.setup() == Some(LoaderSetup::Loader)).then_some(l.kind.as_str())
     }
 
     /// The game's own mod support, used without a loader from Thunderstore or the user: a
@@ -197,7 +188,9 @@ impl GameDef {
 
     /// This definition with `setup` applied. Applying the setup it already has changes
     /// nothing, so its own install rules (Unreal's pak rules, say) are kept. `community` is
-    /// needed for [`LoaderSetup::Thunderstore`] unless the definition already uses it.
+    /// what makes [`LoaderSetup::Loader`] the Thunderstore community's loader, with its pack
+    /// from there; without it (and without one already), the loader is BepInEx with a pack the
+    /// user imports.
     pub fn with_setup(
         &self,
         setup: LoaderSetup,
@@ -226,27 +219,23 @@ impl GameDef {
                 kind_of(self).map_or_else(|| vec![rule("**", "")], |k| k.own_rules(self)),
                 None,
             ),
-            LoaderSetup::Bepinex => (
-                Some(Loader {
-                    kind: BEPINEX_KIND.into(),
-                    source: Some(format!("mod:{BEPINEX_PACK_MOD}")),
-                    inject: Inject::Doorstop,
-                }),
-                bepinex_rules(),
-                Some(BEPINEX_CONFIG),
-            ),
             LoaderSetup::LoaderApp => unreachable!("refused above"),
-            LoaderSetup::Thunderstore => {
+            LoaderSetup::Loader => {
                 let current = self.community().zip(self.ts_loader());
-                let (label, kind) = community
-                    .map(|c| (c.label, c.loader))
-                    .or(current)
-                    .ok_or_else(|| {
-                        GameDefError::Unsupported(format!(
-                            "{} is not on Thunderstore, so it cannot use a mod loader from there",
-                            self.name
-                        ))
-                    })?;
+                let Some((label, kind)) = community.map(|c| (c.label, c.loader)).or(current) else {
+                    // Off Thunderstore: BepInEx, with the pack the user imports. A community
+                    // left from an earlier setup would make it Thunderstore's.
+                    d.thunderstore = None;
+                    d.loader = Some(Loader {
+                        kind: BEPINEX_KIND.into(),
+                        source: Some(format!("mod:{BEPINEX_PACK_MOD}")),
+                        inject: Inject::Doorstop,
+                    });
+                    d.install = bepinex_rules();
+                    d.writable.push(BEPINEX_CONFIG.into());
+                    d.validate()?;
+                    return Ok(d);
+                };
                 let known = loader_kind(kind).ok_or_else(|| {
                     GameDefError::Unsupported(format!(
                         "{} uses {} on Thunderstore, which UMM does not support yet",
@@ -333,16 +322,25 @@ target = ""
     #[test]
     fn switching_setups() {
         let d = def();
-        assert!(d.with_setup(LoaderSetup::Thunderstore, None).is_err());
-
-        let ts = d.with_setup(LoaderSetup::Thunderstore, Some(BEP)).unwrap();
-        assert_eq!(ts.setup(), Some(LoaderSetup::Thunderstore));
-        assert_eq!(ts.setup_label(), "BepInEx from Thunderstore");
+        let ts = d.with_setup(LoaderSetup::Loader, Some(BEP)).unwrap();
+        assert_eq!(ts.setup(), Some(LoaderSetup::Loader));
+        assert_eq!(ts.setup_label(), "BepInEx");
         assert_eq!(ts.community(), Some("trip"));
+        assert_eq!(ts.ts_loader(), Some("bepinex"));
         assert!(ts.doorstop().is_some());
-        assert!(ts.loader.as_ref().unwrap().source_mod().is_none());
+        let l = ts.loader.as_ref().unwrap();
+        assert!(l.source_mod().is_none());
+        assert_eq!(
+            l.own_pack(),
+            BEPINEX_PACK_MOD,
+            "a pack of the user's own replaces it"
+        );
 
-        let own = ts.with_setup(LoaderSetup::Bepinex, None).unwrap();
+        // Off Thunderstore: BepInEx, with only the user's pack.
+        let own = d.with_setup(LoaderSetup::Loader, None).unwrap();
+        assert_eq!(own.setup(), Some(LoaderSetup::Loader));
+        assert_eq!(own.setup_label(), "BepInEx");
+        assert_eq!(own.ts_loader(), None);
         assert_eq!(
             own.loader.as_ref().unwrap().source_mod(),
             Some(BEPINEX_PACK_MOD)
@@ -359,6 +357,24 @@ target = ""
         assert!(back.loader.is_none());
         assert_eq!(back.install.len(), 1);
         assert!(back.writable.is_empty());
+
+        // A community left from an earlier setup is dropped with no community to set up with.
+        let left = ts.with_setup(LoaderSetup::Generic, None).unwrap();
+        assert_eq!(left.community(), Some("trip"));
+        let again = left.with_setup(LoaderSetup::Loader, None).unwrap();
+        assert_eq!((again.community(), again.ts_loader()), (None, None));
+    }
+
+    #[test]
+    fn the_old_setup_names_read_as_a_loader() {
+        #[derive(Deserialize)]
+        struct W {
+            s: LoaderSetup,
+        }
+        for old in ["thunderstore", "bepinex", "loader"] {
+            let w: W = toml::from_str(&format!("s = \"{old}\"")).unwrap();
+            assert_eq!(w.s, LoaderSetup::Loader, "{old}");
+        }
     }
 
     #[test]
@@ -367,11 +383,9 @@ target = ""
             label: "trip",
             loader: "shimloader",
         };
-        let ts = def()
-            .with_setup(LoaderSetup::Thunderstore, Some(shim))
-            .unwrap();
-        assert_eq!(ts.setup(), Some(LoaderSetup::Thunderstore));
-        assert_eq!(ts.setup_label(), "Shimloader from Thunderstore");
+        let ts = def().with_setup(LoaderSetup::Loader, Some(shim)).unwrap();
+        assert_eq!(ts.setup(), Some(LoaderSetup::Loader));
+        assert_eq!(ts.setup_label(), "Shimloader");
         assert_eq!(ts.runtime_loader().map(|l| l.name()), Some("Shimloader"));
         assert!(ts.doorstop().is_none());
         let c = ts.compile().unwrap();
@@ -394,7 +408,7 @@ target = ""
         assert!(c.is_writable(&RelPath::parse("shimloader/cfg/Engine.ini").unwrap()));
 
         // The same community with BepInEx changes the loader and its config folder.
-        let bep = ts.with_setup(LoaderSetup::Thunderstore, Some(BEP)).unwrap();
+        let bep = ts.with_setup(LoaderSetup::Loader, Some(BEP)).unwrap();
         assert_eq!(bep.ts_loader(), Some("bepinex"));
         assert_eq!(bep.writable, [BEPINEX_CONFIG]);
 
@@ -403,7 +417,7 @@ target = ""
             loader: "gdpatch",
         };
         let err = def()
-            .with_setup(LoaderSetup::Thunderstore, Some(other))
+            .with_setup(LoaderSetup::Loader, Some(other))
             .unwrap_err();
         assert!(err.to_string().contains("gdpatch"), "{err}");
     }
@@ -418,10 +432,8 @@ target = ""
                 label: "trip",
                 loader,
             };
-            let ts = def()
-                .with_setup(LoaderSetup::Thunderstore, Some(c))
-                .unwrap();
-            assert_eq!(ts.setup_label(), "MelonLoader from Thunderstore");
+            let ts = def().with_setup(LoaderSetup::Loader, Some(c)).unwrap();
+            assert_eq!(ts.setup_label(), "MelonLoader");
             assert_eq!(ts.runtime_loader().map(|l| l.name()), Some("MelonLoader"));
             let c = ts.compile().unwrap();
             let map = |p: &str| {
@@ -443,10 +455,8 @@ target = ""
             label: "balatro",
             loader: "lovely",
         };
-        let ts = def()
-            .with_setup(LoaderSetup::Thunderstore, Some(c))
-            .unwrap();
-        assert_eq!(ts.setup_label(), "Lovely from Thunderstore");
+        let ts = def().with_setup(LoaderSetup::Loader, Some(c)).unwrap();
+        assert_eq!(ts.setup_label(), "Lovely");
         assert_eq!(ts.runtime_loader().map(|l| l.name()), Some("Lovely"));
         let c = ts.compile().unwrap();
         let map = |p: &str| {
@@ -473,6 +483,6 @@ target = ""
         ));
         let ok = format!("{text}\n[thunderstore]\ncommunity = \"trip\"\n");
         let d = GameDef::parse_game(&ok, Path::new("game.toml"), "trip").unwrap();
-        assert_eq!(d.setup(), Some(LoaderSetup::Thunderstore));
+        assert_eq!(d.setup(), Some(LoaderSetup::Loader));
     }
 }

@@ -605,7 +605,12 @@ impl Session {
     fn placeable(&self, game_id: &str, mod_id: &str) -> Result<(CompiledDef, ModMeta)> {
         let def = self.def(game_id)?;
         let meta = umm_store::load_mod(&self.data.game(game_id), mod_id)?;
-        let loader = def.def.loader.as_ref().and_then(|l| l.source_mod());
+        let loader = def
+            .def
+            .loader
+            .as_ref()
+            .filter(|_| def.def.setup() == Some(umm_gamedef::LoaderSetup::Loader))
+            .map(|l| l.own_pack());
         if meta.layout != umm_store::Layout::Raw || meta.thunderstore.is_some() {
             return Err(CoreError::Invalid(format!(
                 "{} is laid out by its package; its files cannot be moved",

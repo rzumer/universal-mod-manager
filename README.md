@@ -65,7 +65,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 4. Turn mods on or off and drag them to set their order in the **Mods** tab.
 5. Press **Launch**. Play. When the game closes, the game folder is clean again.
 
-For a game whose mods need a loader, the **Actions** tab sets it up: from Thunderstore, with your own BepInEx pack, or the loader the game is known to use (SMAPI for Stardew Valley, me3 for FromSoftware's games, which you install from [its releases](https://github.com/garyttierney/me3/releases)).
+For a game whose mods need a loader, the **Actions** tab sets it up: its loader on Thunderstore (with Thunderstore's pack, or a pack of your own imported as a mod, which replaces it), BepInEx with your own pack for another Unity game, or the loader the game is known to use (SMAPI for Stardew Valley, me3 for FromSoftware's games, which you install from [its releases](https://github.com/garyttierney/me3/releases)).
 
 ## Command line
 

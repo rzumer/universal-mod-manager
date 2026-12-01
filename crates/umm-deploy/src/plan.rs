@@ -125,12 +125,21 @@ pub fn build_plan(
     profile: &Profile,
     root: Option<&Path>,
 ) -> Result<Plan, DeployError> {
-    let loader = def
-        .def
-        .loader
-        .as_ref()
-        .and_then(|l| l.source_mod())
-        .map(str::to_string);
+    // The loader's pack the user imported, laid out like the game folder. Without Thunderstore
+    // it is the only pack, always deployed; with it, it replaces Thunderstore's pack when the
+    // profile has it on.
+    let ts = def.def.ts_loader().is_some();
+    let loader = def.def.loader.as_ref().and_then(|l| {
+        let own = l.own_pack();
+        match l.source_mod() {
+            _ if ts => profile
+                .enabled()
+                .any(|e| e.id == own)
+                .then(|| own.to_string()),
+            Some(id) => Some(id.to_string()),
+            None => None,
+        }
+    });
     // Each mod, the version the profile is pinned to (`None`: its latest), and whether it is
     // laid out like the game folder.
     let mut sources: Vec<(String, Option<String>, bool)> = Vec::new();
@@ -154,19 +163,25 @@ pub fn build_plan(
             Err(e) => return Err(e.into()),
         };
         let files_root = dir.join("files");
-        if meta.thunderstore.is_some()
-            && !def
-                .def
-                .loader
-                .as_ref()
-                .is_some_and(|l| l.from_thunderstore())
-        {
-            // Laid out for BepInEx from Thunderstore; meaningless in any other setup.
+        if meta.thunderstore.is_some() && !ts {
+            // Laid out for the game's loader from Thunderstore; meaningless in any other setup.
             skipped.push(Skipped {
                 owner: id.clone(),
                 file: "(all files)".into(),
-                reason: "installed from Thunderstore; needs the BepInEx from Thunderstore setup"
+                reason: "installed from Thunderstore; needs the game's mod loader from there"
                     .into(),
+            });
+            continue;
+        }
+        let ts_pack = meta
+            .thunderstore
+            .as_ref()
+            .is_some_and(|t| t.loader && !umm_gamedef::is_companion_loader(&t.full_name));
+        if let Some(own) = loader.as_ref().filter(|_| ts && ts_pack) {
+            skipped.push(Skipped {
+                owner: id.clone(),
+                file: "(all files)".into(),
+                reason: format!("replaced by your own pack, the mod `{own}`"),
             });
             continue;
         }

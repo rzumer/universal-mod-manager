@@ -54,7 +54,7 @@ impl GameDto {
                 None => "Loader from the game definition".into(),
             },
             community: s.def.community().map(str::to_string),
-            thunderstore: loader.is_some_and(|l| l.from_thunderstore()),
+            thunderstore: s.def.ts_loader().is_some(),
             steam: s.def.detect.steam_app_id.is_some(),
             workshop: s.def.detect.steam_app_id.map(
                 |_| match umm_core::workshop::workshop_control(&s.def) {
@@ -807,10 +807,53 @@ pub struct LoaderChoiceDto {
     pub own_help: Option<&'static str>,
     /// The engine the game's folder says (`None`: its folder was not found).
     pub engine: Option<&'static str>,
+    /// What the setup in effect does, and where its mod loader comes from.
+    pub help: String,
+    /// About the pack of the loader the user imports, when there is something to say.
+    pub own_pack_note: Option<String>,
+}
+
+/// What the setup in effect does, and where its mod loader comes from.
+fn setup_help(c: &LoaderChoice) -> String {
+    let pack = c.own_pack.as_ref().map_or("bepinex", |(id, _)| id.as_str());
+    match c.current {
+        Some(LoaderSetup::Loader) => {
+            let name = LoaderSetup::Loader.label(c.ts_loader.as_deref(), None, None);
+            if c.thunderstore {
+                format!(
+                    "{name} and the mods come from Thunderstore. A pack of your own, imported as \
+                     the mod \"{pack}\", replaces Thunderstore's in profiles that have it on."
+                )
+            } else {
+                format!("{name} through Doorstop, with a pack you import as the mod \"{pack}\".")
+            }
+        }
+        Some(LoaderSetup::Generic) => c
+            .own_help
+            .unwrap_or("No mod loader: mod files are copied into the game folder as they are.")
+            .into(),
+        Some(LoaderSetup::LoaderApp) => {
+            "A separate Steam application acts as the mod loader.".into()
+        }
+        None => "Set by hand in this game's game.toml.".into(),
+    }
+}
+
+/// Whether the user's own loader pack is in, when that matters.
+fn own_pack_note(c: &LoaderChoice) -> Option<String> {
+    let (pack, installed) = c.own_pack.as_ref()?;
+    match (c.thunderstore, installed) {
+        (true, true) => Some(format!(
+            "Your own pack \"{pack}\" is installed: Thunderstore's is left out where it is on."
+        )),
+        (false, false) => Some(format!("No pack yet: import one as the mod \"{pack}\".")),
+        _ => None,
+    }
 }
 
 impl From<LoaderChoice> for LoaderChoiceDto {
     fn from(c: LoaderChoice) -> Self {
+        let (help, own_pack_note) = (setup_help(&c), own_pack_note(&c));
         LoaderChoiceDto {
             current: c.current,
             current_label: c
@@ -825,6 +868,8 @@ impl From<LoaderChoice> for LoaderChoiceDto {
             ),
             community: c.community,
             other_loader: c.other_loader,
+            help,
+            own_pack_note,
             own_help: c.own_help,
             engine: c.engine.map(|e| e.label()),
         }

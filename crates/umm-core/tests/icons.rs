@@ -133,7 +133,7 @@ fn an_older_thunderstore_install_gets_its_listed_icon() {
         b"schema = 1\nname = \"Jokers\"\n[detect]\nsteam_app_id = 6262\n[launch]\nexe = \"Jokers.exe\"\n[[install]]\nmatch = \"**\"\ntarget = \"\"\n",
     );
     s.set_install_path("jokers", &root).unwrap();
-    s.set_loader("jokers", LoaderSetup::Thunderstore).unwrap();
+    s.set_loader("jokers", LoaderSetup::Loader).unwrap();
     s.ts_install(
         "jokers",
         &[("Me-Mine".into(), None)],

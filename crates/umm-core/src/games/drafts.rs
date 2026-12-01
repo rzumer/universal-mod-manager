@@ -42,7 +42,7 @@ fn paradox_games_are_set_up_for_their_user_folder() {
     let back = GameDef::parse_game(&text, Path::new("game.toml"), "ck3").unwrap();
     assert_eq!(back.paradox, d.def.paradox);
     let again = back
-        .with_setup(LoaderSetup::Bepinex, None)
+        .with_setup(LoaderSetup::Loader, None)
         .unwrap()
         .with_setup(LoaderSetup::Generic, None)
         .unwrap();
@@ -89,10 +89,9 @@ fn tmodloader_mods_go_to_its_mods_folder_and_terraria_points_to_it() {
         )
     );
     let back = GameDef::parse_game(&to_toml(&d), Path::new("game.toml"), "tml").unwrap();
-    // Set up again (the loader changed back to generic), the rules are the same.
-    let again = back.with_setup(LoaderSetup::Thunderstore, None).err();
-    assert!(again.is_some());
-    assert_eq!(back.install.len(), 2);
+    // Set up again with its own setup, the rules are the same.
+    let again = back.with_setup(LoaderSetup::Generic, None).unwrap();
+    assert_eq!((back.install.len(), again.install.len()), (2, 2));
     let c = back.compile().unwrap();
     let map = |p: &str| {
         c.map_mod_file("m", &umm_gamedef::RelPath::parse(p).unwrap())
@@ -179,7 +178,7 @@ fn factorio_mods_go_to_its_user_folder_unless_it_keeps_its_own() {
     assert_eq!(back.plugins, d.def.plugins);
     // Back to generic from another setup: the same rules.
     let again = back
-        .with_setup(LoaderSetup::Bepinex, None)
+        .with_setup(LoaderSetup::Loader, None)
         .unwrap()
         .with_setup(LoaderSetup::Generic, None)
         .unwrap();
@@ -253,7 +252,7 @@ fn divinity_original_sin_2_mods_go_to_its_user_folder() {
     let back = GameDef::parse_game(&text, Path::new("game.toml"), "dos2").unwrap();
     assert_eq!(back.larian, d.def.larian);
     let again = back
-        .with_setup(LoaderSetup::Bepinex, None)
+        .with_setup(LoaderSetup::Loader, None)
         .unwrap()
         .with_setup(LoaderSetup::Generic, None)
         .unwrap();
@@ -301,7 +300,7 @@ fn baldurs_gate_3_mods_go_to_its_user_folder() {
     assert_eq!(back.larian, d.def.larian);
     // Back to generic from another setup: the same rules.
     let again = back
-        .with_setup(LoaderSetup::Bepinex, None)
+        .with_setup(LoaderSetup::Loader, None)
         .unwrap()
         .with_setup(LoaderSetup::Generic, None)
         .unwrap();
@@ -393,7 +392,7 @@ fn kenshi_mods_get_a_folder_each_and_are_listed_in_its_mods_cfg() {
     let back = GameDef::parse_game(&to_toml(&d), Path::new("game.toml"), "kenshi").unwrap();
     assert_eq!(back.plugins, d.def.plugins);
     let again = back
-        .with_setup(LoaderSetup::Bepinex, None)
+        .with_setup(LoaderSetup::Loader, None)
         .unwrap()
         .with_setup(LoaderSetup::Generic, None)
         .unwrap();
@@ -431,7 +430,7 @@ fn bannerlord_modules_get_a_folder_each() {
     let back = GameDef::parse_game(&to_toml(&d), Path::new("game.toml"), "mb2").unwrap();
     assert_eq!(back.bannerlord, d.def.bannerlord);
     let again = back
-        .with_setup(LoaderSetup::Bepinex, None)
+        .with_setup(LoaderSetup::Loader, None)
         .unwrap()
         .with_setup(LoaderSetup::Generic, None)
         .unwrap();
@@ -647,7 +646,7 @@ fn bethesda_games_get_their_plugin_list_and_data_folder_rules() {
     // Set to generic again from another setup, the rules come back.
     let other = d
         .def
-        .with_setup(LoaderSetup::Bepinex, None)
+        .with_setup(LoaderSetup::Loader, None)
         .unwrap()
         .with_setup(LoaderSetup::Generic, None)
         .unwrap();

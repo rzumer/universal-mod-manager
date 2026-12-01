@@ -106,18 +106,15 @@ fn shimloader_games_run_mods_from_the_runtime_folder() {
     // Thunderstore's loader for the game is offered; BepInEx is not.
     let c = s.loader_choice("trip").unwrap();
     assert_eq!(c.ts_loader.as_deref(), Some("shimloader"));
-    assert_eq!(
-        c.available,
-        [LoaderSetup::Thunderstore, LoaderSetup::Generic]
-    );
-    s.set_loader("trip", LoaderSetup::Thunderstore).unwrap();
+    assert_eq!(c.available, [LoaderSetup::Loader, LoaderSetup::Generic]);
+    s.set_loader("trip", LoaderSetup::Loader).unwrap();
     let def = s.game_def("trip").unwrap();
     let loader = def.loader.as_ref().unwrap();
     assert_eq!(
         (loader.kind.as_str(), def.community()),
         ("shimloader", Some("trip"))
     );
-    assert_eq!(def.setup_label(), "Shimloader from Thunderstore");
+    assert_eq!(def.setup_label(), "Shimloader");
 
     let page = s.ts_search("trip", &TsQuery::default()).unwrap();
     assert_eq!(page.loader_name, "Shimloader");

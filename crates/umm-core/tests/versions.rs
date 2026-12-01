@@ -92,7 +92,7 @@ fn session(tmp: &std::path::Path) -> Session {
     )
     .unwrap();
     s.set_install_path(GAME, &root).unwrap();
-    s.set_loader(GAME, LoaderSetup::Thunderstore).unwrap();
+    s.set_loader(GAME, LoaderSetup::Loader).unwrap();
     s
 }
 

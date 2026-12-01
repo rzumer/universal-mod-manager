@@ -74,13 +74,15 @@ pub(crate) fn check(def: &GameDef, files: &[PlannedFile], ds: &DoorstopLoader) -
         .copied()
         .find(|b| find(b.target()).is_some())
     else {
-        let how = if def.loader.as_ref().is_some_and(|l| l.from_thunderstore()) {
+        let own = def.loader.as_ref().map_or(BEPINEX_KIND, |l| l.own_pack());
+        let how = if def.ts_loader().is_some() {
             format!(
-                "install the {} from the Thunderstore tab (it also comes with any mod that needs it)",
+                "install the {} from the Thunderstore tab (it also comes with any mod that needs \
+                 it), or import your own as the mod `{own}`",
                 ds.name
             )
         } else {
-            format!("import a {} as the mod `bepinex`", ds.name)
+            format!("import a {} as the mod `{own}`", ds.name)
         };
         return Err(CoreError::Invalid(format!(
             "the profile has no {}; {how}",

@@ -3,9 +3,7 @@
 use crate::{CoreError, Result, Session};
 use umm_gamedef::steam::{draft_from, inspect, installed_games, to_toml, Inspection};
 pub use umm_gamedef::steam::{Draft, Engine, Note, SteamApp};
-use umm_gamedef::{
-    loader_app_for, loader_app_of, Community, GameDef, LoaderApp, LoaderSetup, BEPINEX_KIND,
-};
+use umm_gamedef::{loader_app_for, loader_app_of, Community, GameDef, LoaderApp, LoaderSetup};
 use umm_sources::thunderstore::ecosystem::SteamMatch;
 use umm_sources::thunderstore::Ecosystem;
 
@@ -75,22 +73,17 @@ pub struct SteamList {
 }
 
 /// The setups a game can be added with, the default first. Games whose Thunderstore loader
-/// UMM supports (`ts_loader`) get it by default; everything else starts generic. BepInEx
-/// with your own pack suits Unity games and Thunderstore's BepInEx games.
+/// UMM supports (`ts_loader`) get it by default; everything else starts generic, and a Unity
+/// game can take BepInEx with a pack the user imports.
 pub(crate) fn setups_for(engine: Engine, ts_loader: Option<&str>) -> Vec<LoaderSetup> {
     let unity = matches!(engine, Engine::UnityMono | Engine::UnityIl2cpp);
-    let mut setups = vec![if ts_loader.is_some() {
-        LoaderSetup::Thunderstore
+    if ts_loader.is_some() {
+        vec![LoaderSetup::Loader, LoaderSetup::Generic]
+    } else if unity {
+        vec![LoaderSetup::Generic, LoaderSetup::Loader]
     } else {
-        LoaderSetup::Generic
-    }];
-    if ts_loader.map_or(unity, |k| k == BEPINEX_KIND) {
-        setups.push(LoaderSetup::Bepinex);
+        vec![LoaderSetup::Generic]
     }
-    if !setups.contains(&LoaderSetup::Generic) {
-        setups.push(LoaderSetup::Generic);
-    }
-    setups
 }
 
 /// `loader`: the mod loader app that can run this game, when it is installed (tModLoader,

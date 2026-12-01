@@ -146,7 +146,7 @@ impl Session {
     fn ts_game(&self, id: &str) -> Result<(GameDef, String, Arc<Ecosystem>)> {
         let def = self.def(id)?.def;
         let community = match (&def.loader, def.community()) {
-            (Some(l), Some(c)) if l.from_thunderstore() => c.to_string(),
+            (Some(_), Some(c)) if def.ts_loader().is_some() => c.to_string(),
             _ => {
                 return Err(CoreError::Invalid(format!(
                 "{} is not set up with a mod loader from Thunderstore; change its mod loader first",
@@ -1166,7 +1166,7 @@ impl Session {
     /// from Thunderstore.
     pub fn ts_dependency_issues(&self, id: &str, profile: &str) -> Result<Vec<DepIssue>> {
         let def = self.def(id)?.def;
-        if !def.loader.as_ref().is_some_and(|l| l.from_thunderstore()) {
+        if def.ts_loader().is_none() {
             return Ok(Vec::new());
         }
         let game = self.data.game(id);
@@ -1197,11 +1197,13 @@ impl Session {
                         .get(&name.to_lowercase())
                         .is_some_and(|s| s.latest.loader))
         };
+        // A pack of the user's own, on in the profile, counts too.
+        let own = def.loader.as_ref().map(|l| l.own_pack());
         let has_loader = stored.iter().any(|s| {
             s.latest.loader
                 && !umm_gamedef::is_companion_loader(&s.latest.full_name)
                 && entry(&s.mod_id).is_some_and(|e| e.enabled)
-        });
+        }) || own.and_then(entry).is_some_and(|e| e.enabled);
         let mut issues = Vec::new();
         for e in prof.mods.iter().filter(|e| e.enabled) {
             let Some(s) = stored.iter().find(|s| s.mod_id == e.id) else {

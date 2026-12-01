@@ -467,8 +467,8 @@ impl Session {
             .def
             .loader
             .as_ref()
-            .and_then(|l| l.source_mod())
-            .is_some_and(|l| opts.id.as_deref() == Some(l));
+            .filter(|_| def.def.setup() == Some(LoaderSetup::Loader))
+            .is_some_and(|l| opts.id.as_deref() == Some(l.own_pack()));
         let place = opts.unwrap && opts.layout == umm_store::Layout::Raw && !is_loader;
         let previous_meta = opts
             .id
@@ -542,7 +542,7 @@ impl Session {
         Ok(meta)
     }
 
-    /// For a game set up for BepInEx from Thunderstore, a `.zip` with a `manifest.json` is
+    /// For a game set up with its mod loader from Thunderstore, a `.zip` with a `manifest.json` is
     /// laid out the way Thunderstore packages are. `None` for anything else.
     #[allow(clippy::type_complexity)]
     fn thunderstore_layout(
@@ -556,7 +556,7 @@ impl Session {
             std::collections::BTreeMap<String, Vec<u8>>,
         )>,
     > {
-        let ts = def.loader.as_ref().is_some_and(|l| l.from_thunderstore());
+        let ts = def.ts_loader().is_some();
         let zip = src
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("zip"));

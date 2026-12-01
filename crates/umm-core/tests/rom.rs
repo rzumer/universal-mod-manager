@@ -84,10 +84,10 @@ fn return_of_modding_runs_mods_from_the_runtime_folder() {
 
     let c = s.loader_choice("hell").unwrap();
     assert_eq!(c.ts_loader.as_deref(), Some("return-of-modding"));
-    s.set_loader("hell", LoaderSetup::Thunderstore).unwrap();
+    s.set_loader("hell", LoaderSetup::Loader).unwrap();
     assert_eq!(
         s.game_def("hell").unwrap().setup_label(),
-        "Return of Modding from Thunderstore"
+        "Return of Modding"
     );
     let page = s.ts_search("hell", &TsQuery::default()).unwrap();
     assert_eq!(page.loader_name, "Return of Modding");
