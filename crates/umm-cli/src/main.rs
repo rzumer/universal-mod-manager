@@ -473,6 +473,9 @@ enum Cmd {
         /// Its FrostyModManager.exe
         exe: Option<PathBuf>,
     },
+    /// Download a third-party program UMM uses (`weidu`, `me3` or `frosty`), checked against its
+    /// pinned checksum
+    DownloadTool { tool: String },
     /// Check a game's install, deployment state and installed mods
     Doctor {
         game: String,
@@ -1417,10 +1420,27 @@ fn run(cli: Cli) -> Result<()> {
             match s.frosty_exe() {
                 Some(p) => println!("{}", p.display()),
                 None => println!(
-                    "Frosty Mod Manager not chosen: `umm frosty <path of {}>`",
+                    "Frosty Mod Manager not chosen: `umm frosty <path of {}>`, or \
+                     `umm download-tool frosty`",
                     umm_core::FROSTY_EXE
                 ),
             }
+        }
+        Cmd::DownloadTool { tool } => {
+            let t = umm_core::Tool::from_id(&tool).with_context(|| {
+                format!("no tool `{tool}`: UMM downloads `weidu`, `me3` and `frosty`")
+            })?;
+            let offer = s
+                .tool_offer(t)
+                .with_context(|| format!("UMM cannot download {tool} for this system"))?;
+            if !offer.installed {
+                println!(
+                    "Downloading {} {} ({} bytes, {}, from {})",
+                    offer.name, offer.version, offer.size, offer.licence, offer.source
+                );
+            }
+            let exe = s.download_tool(t, &mut |_| {})?;
+            println!("{} is at {}", offer.name, exe.display());
         }
         Cmd::MoveData { folder } => {
             let folder = std::path::absolute(&folder).context("reading the folder's path")?;
@@ -1449,6 +1469,14 @@ fn run(cli: Cli) -> Result<()> {
                     }
                     Some(umm_core::Fix::ImportLoader(id)) => {
                         format!("import it with `umm import {game} <file or folder> --id {id}`")
+                    }
+                    Some(umm_core::Fix::DownloadTool(t)) if t.downloadable() => format!(
+                        "download it with `umm download-tool {}`, or get it from {}",
+                        t.id(),
+                        t.releases_page()
+                    ),
+                    Some(umm_core::Fix::DownloadTool(t)) => {
+                        format!("get it from {}", t.releases_page())
                     }
                     // The folder is in the message.
                     Some(umm_core::Fix::RestoreSubscriptions) => {

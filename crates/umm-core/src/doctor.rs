@@ -32,6 +32,9 @@ pub enum Fix {
     /// Undoing the Workshop subscription changes a session left (see
     /// [`crate::subscriptions`]): UMM's app does, signed in to Steam.
     RestoreSubscriptions,
+    /// Getting a program the game needs: from its releases page, or downloaded by UMM where
+    /// it has a build for this system.
+    DownloadTool(crate::Tool),
 }
 
 #[derive(Debug, Clone)]
@@ -269,6 +272,42 @@ pub(crate) fn run(s: &Session, id: &str, files: Verify) -> Result<Vec<Finding>> 
                 ));
             }
         }
+    }
+    if def
+        .def
+        .loader
+        .as_ref()
+        .is_some_and(|l| l.kind == umm_gamedef::ME3_KIND)
+        && crate::loaders::me3::find_me3(s.data.root()).is_none()
+    {
+        out.push(fixed(
+            Level::Warn,
+            "me3 is needed to start the game with its mods, and is not installed",
+            Fix::DownloadTool(crate::Tool::Me3),
+        ));
+    }
+    // WeiDU, for a WeiDU mod that comes without its installer.
+    let no_installer = mods.iter().any(|m| {
+        crate::patching::weidu::weidu_layout(m.files.keys().map(String::as_str))
+            .is_some_and(|l| !l.has_setup)
+    });
+    if no_installer && s.weidu_exe(&def).is_none() {
+        out.push(fixed(
+            Level::Warn,
+            "WeiDU is needed for a mod that comes without its installer, and is not here",
+            Fix::DownloadTool(crate::Tool::Weidu),
+        ));
+    }
+    // Frosty Mod Manager, which applies Frosty mods.
+    let frosty_mods = mods
+        .iter()
+        .any(|m| m.files.keys().any(|f| crate::is_fbmod(f)));
+    if frosty_mods && s.frosty_exe().is_none() {
+        out.push(fixed(
+            Level::Warn,
+            "Frosty Mod Manager is needed for the Frosty mods, and is not here",
+            Fix::DownloadTool(crate::Tool::Frosty),
+        ));
     }
     if let Some(loader) = def.def.loader.as_ref().and_then(|l| l.source_mod()) {
         if !mods.iter().any(|m| m.id == loader) {

@@ -127,6 +127,10 @@ pub async fn game_details(state: State<'_, AppState>, game: String) -> Res<GameD
                 .unwrap_or_default(),
             frosty_mods: s.has_frosty_mods(&game)?,
             frosty_exe: s.frosty_exe().map(|p| p.display().to_string()),
+            tools: umm_core::Tool::ALL
+                .into_iter()
+                .map(|t| (t.id(), t.into()))
+                .collect(),
         })
     })
     .await
@@ -296,6 +300,12 @@ pub async fn set_install_path(state: State<'_, AppState>, game: String, path: St
 #[tauri::command]
 pub async fn set_frosty_exe(state: State<'_, AppState>, path: String) -> Res<()> {
     blocking(&state, move |s| s.set_frosty_exe(Path::new(&path))).await
+}
+
+/// Opens Frosty Mod Manager, for its first run, where it asks for the game.
+#[tauri::command]
+pub async fn open_frosty(state: State<'_, AppState>) -> Res<()> {
+    blocking(&state, move |s| s.open_frosty()).await
 }
 
 /// Sets the programs started with the game (full paths, in order): the list kept.

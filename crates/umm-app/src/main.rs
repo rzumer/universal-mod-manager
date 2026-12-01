@@ -14,6 +14,7 @@ mod patcher;
 mod steam;
 #[cfg(test)]
 mod tests;
+mod tools;
 mod update;
 mod window;
 
@@ -39,6 +40,7 @@ macro_rules! umm_handlers {
             commands::set_install_path,
             commands::set_helpers,
             commands::set_frosty_exe,
+            commands::open_frosty,
             commands::launch,
             commands::stop_waiting,
             commands::skip_downloads,
@@ -129,6 +131,8 @@ macro_rules! umm_handlers {
             crate::patcher::set_weidu_exe,
             crate::patcher::weidu_components,
             crate::patcher::set_weidu_choice,
+            crate::tools::tool_offer,
+            crate::tools::download_tool,
             crate::fomod::fomod_apply,
             crate::fomod::mod_image,
             crate::steam::store_games,

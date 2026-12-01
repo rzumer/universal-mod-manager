@@ -10,7 +10,7 @@ mod doorstop;
 mod gdweave;
 mod godotml;
 mod lovely;
-mod me3;
+pub(crate) mod me3;
 mod melonloader;
 mod mio;
 mod northstar;

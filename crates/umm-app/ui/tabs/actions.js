@@ -5,6 +5,7 @@ import { S, attempt } from "../state.js";
 import { confirmModal } from "../modals.js";
 import { refreshAll } from "../data.js";
 import { renderMain } from "../main.js";
+import { toolActions } from "../tools.js";
 
 // ----- Actions tab -----
 
@@ -68,12 +69,16 @@ function frostyAction(d, playing) {
       h(
         "p",
         { class: "muted small" },
-        d.frostyExe || "FrostyModManager.exe not chosen yet.",
-        " ",
-        h("button", { class: "link", onclick: () => attempt(() => api.openWebPage("https://github.com/CadeEvs/FrostyToolsuite/releases")) }, "Get Frosty", icon("external")),
+        d.frostyExe || "Not here yet: get it, or use one you have.",
+        d.frostyExe && " ",
+        d.frostyExe && h("button", { class: "link", disabled: playing, onclick: () => attempt(() => api.openFrosty()) }, "Open it"),
       ),
     ),
-    h("button", { disabled: playing, onclick: choose }, d.frostyExe ? "Change..." : "Choose..."),
+    h(
+      "div",
+      { class: "row" },
+      d.frostyExe ? h("button", { disabled: playing, onclick: choose }, "Change...") : d.tools?.frosty && toolActions(d.tools.frosty, refreshAll),
+    ),
   );
 }
 

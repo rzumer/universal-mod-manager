@@ -17,6 +17,7 @@ mod setup;
 mod sources;
 mod steam;
 pub mod subscriptions;
+mod tools;
 pub mod update;
 
 // Used by path from outside: `umm_core::workshop::...`, `umm_core::vcdiff::...`.
@@ -64,6 +65,7 @@ pub use sources::ts::{
     TsInstallReport, TsItem, TsLookup, TsPage, TsQuery, TsSort, TsVersionChoice,
 };
 pub use steam::{Draft, Engine, Note, SteamApp, SteamCandidate, SteamList};
+pub use tools::{Tool, ToolOffer};
 pub use umm_deploy::{
     Conflict, DeployError, Faults, Journal, Method as DeployMethod, Op as DeployOp, Plan,
     RevertReport, Skipped,

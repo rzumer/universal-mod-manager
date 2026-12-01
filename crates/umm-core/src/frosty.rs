@@ -9,6 +9,7 @@
 //! Frosty applies a pack's mods in order, a later one's change to a resource replacing an
 //! earlier one's: the profile's order, where a mod lower in the list wins.
 
+use crate::tools::{Asset, Pinned};
 use crate::{CoreError, Result, Session};
 use serde_json::{Map, Value};
 use std::fs;
@@ -248,17 +249,58 @@ fn sync_mods(dir: &Path, mods: &[FrostyMod]) -> Result<()> {
     Ok(())
 }
 
+/// The release UMM downloads when asked (github.com/CadeEvs/FrostyToolsuite, CC BY-NC-ND 4.0).
+/// GitHub gives no checksum for it: this one was taken from the download. The copy UMM keeps
+/// has a mods folder of its own, next to its exe; its settings are Frosty's usual ones.
+pub(crate) const FROSTY: Pinned = Pinned {
+    id: "frosty",
+    name: "Frosty Mod Manager",
+    repo: "CadeEvs/FrostyToolsuite",
+    release: "v1.0.6.3",
+    version: "1.0.6.3",
+    licence: "CC BY-NC-ND 4.0",
+    asset: if cfg!(windows) {
+        Some(Asset {
+            file: "FrostyModManager.zip",
+            sha256: "c7cf94239bcfeb9203330debe7c68c8a02c07bb24df44dde8d69ace934c69b19",
+            size: 83_316_582,
+        })
+    } else {
+        None
+    },
+    exe: FROSTY_EXE,
+};
+
 /// The file that keeps where Frosty Mod Manager is.
 fn frosty_tool(data_root: &Path) -> PathBuf {
     data_root.join("tools").join("frosty.txt")
 }
 
 impl Session {
-    /// Where Frosty Mod Manager is, when the user has said.
+    /// Where Frosty Mod Manager is: the one the user chose, else the one UMM downloaded.
     pub fn frosty_exe(&self) -> Option<PathBuf> {
-        let text = fs::read_to_string(frosty_tool(self.data.root())).ok()?;
-        let path = PathBuf::from(text.trim());
-        path.is_file().then_some(path)
+        fs::read_to_string(frosty_tool(self.data.root()))
+            .ok()
+            .map(|text| PathBuf::from(text.trim()))
+            .filter(|path| path.is_file())
+            .or_else(|| FROSTY.installed(self.data.root()))
+    }
+
+    /// Opens Frosty Mod Manager, for its first run, where it asks for the game.
+    pub fn open_frosty(&self) -> Result<()> {
+        let exe = self.frosty_exe().ok_or_else(|| {
+            CoreError::Invalid("Frosty Mod Manager is not chosen or downloaded".into())
+        })?;
+        let mut cmd = std::process::Command::new(&exe);
+        if let Some(dir) = exe.parent() {
+            cmd.current_dir(dir);
+        }
+        cmd.stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| CoreError::Invalid(format!("could not open Frosty Mod Manager: {e}")))?;
+        Ok(())
     }
 
     /// Keeps where Frosty Mod Manager (`FrostyModManager.exe`) is, for Frosty mods.
@@ -358,8 +400,8 @@ impl Session {
     ) -> Result<FrostyLaunch> {
         let exe = self.frosty_exe().ok_or_else(|| {
             CoreError::Invalid(
-                "Frosty mods are applied by Frosty Mod Manager: choose its FrostyModManager.exe \
-                 in the Actions tab first"
+                "Frosty mods are applied by Frosty Mod Manager: download it or choose its \
+                 FrostyModManager.exe in the Actions tab first"
                     .into(),
             )
         })?;
@@ -516,11 +558,32 @@ mod tests {
             .unwrap_err();
         assert!(err.to_string().contains("Actions tab"), "{err}");
 
+        // The Health tab says what is missing, with the way to get it.
+        let needs_frosty = |s: &Session| {
+            s.doctor(GAME, crate::Verify::Sizes)
+                .unwrap()
+                .into_iter()
+                .any(|f| f.fix == Some(crate::Fix::DownloadTool(crate::Tool::Frosty)))
+        };
+        assert!(needs_frosty(&s));
+
+        // The copy UMM downloaded serves, until the user chooses another.
+        let downloaded = s
+            .data
+            .root()
+            .join("tools/frosty/1.0.6.3/FrostyModManager")
+            .join(FROSTY_EXE);
+        fs::create_dir_all(downloaded.parent().unwrap()).unwrap();
+        fs::write(&downloaded, b"MZ").unwrap();
+        assert_eq!(s.frosty_exe(), Some(downloaded.clone()));
+        assert!(!needs_frosty(&s));
+
         let frosty = tmp.path().join("FrostyToolsuite");
         fs::create_dir_all(&frosty).unwrap();
         fs::write(frosty.join(FROSTY_EXE), b"MZ").unwrap();
         assert!(s.set_frosty_exe(&frosty.join("Other.exe")).is_err());
         s.set_frosty_exe(&frosty.join(FROSTY_EXE)).unwrap();
+        assert_eq!(s.frosty_exe(), Some(frosty.join(FROSTY_EXE)));
         fs::create_dir_all(config.parent().unwrap()).unwrap();
         fs::write(
             &config,

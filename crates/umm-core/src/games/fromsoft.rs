@@ -83,7 +83,8 @@ impl GameKind for FromSoft {
         Shape {
             notes: vec![Note::new(
                 "me3",
-                "Needs me3 (Mod Engine 3): install it from github.com/garyttierney/me3/releases. \
+                "Needs me3 (Mod Engine 3): download it from the Health tab (Windows), or install \
+                 it from github.com/garyttierney/me3/releases. \
                  Mods stay with the profile, not in the game folder; me3 keeps the game offline",
             )],
             install: Me3.install_rules(ME3_KIND),

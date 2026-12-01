@@ -47,7 +47,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 - **Games' own mod lists**, written while mods are deployed and put back afterwards: Bethesda plugin lists (Morrowind to Starfield), Paradox launchers, Baldur's Gate 3 and Divinity: Original Sin 2, Bannerlord, XCOM 2, Factorio, tModLoader, RimWorld, Oxygen Not Included, Kenshi, Left 4 Dead and Left 4 Dead 2.
 - **Loose files where the game reads them**: Unreal paks, Cyberpunk 2077 archives and scripts, The Witcher 3 mod and DLC folders, and more.
 - **Patches**: xdelta, G3M patches and UndertaleModTool scripts for GameMaker games (merged when two mods patch the same file), patcher programs, and WeiDU mods for the Infinity Engine games.
-- **Frosty mods** (`.fbmod`) for Frostbite games (Mirror's Edge Catalyst, Battlefield, Star Wars Battlefront, Need for Speed...): UMM hands them to Frosty Mod Manager in the profile's order, and it applies them and starts the game. Choose Frosty Mod Manager in the **Actions** tab (or `umm frosty`).
+- **Frosty mods** (`.fbmod`) for Frostbite games (Mirror's Edge Catalyst, Battlefield, Star Wars Battlefront, Need for Speed...): UMM hands them to Frosty Mod Manager in the profile's order, and it applies them and starts the game. Download Frosty Mod Manager or choose your own in the **Actions** tab (or `umm download-tool frosty`, `umm frosty`).
 - **Profiles**: as many as you like, each with its own mods, load order and launch options.
 - **Programs started with the game**: a companion app, a trainer or a timer, set in the **Actions** tab (or `umm game helpers`). Each one not already running starts just before the game.
 - **Conflicts**: which mod wins each file, before you launch.
@@ -67,7 +67,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 4. Turn mods on or off and drag them to set their order in the **Mods** tab.
 5. Press **Launch**. Play. When the game closes, the game folder is clean again.
 
-For a game whose mods need a loader, the **Actions** tab sets it up: its loader on Thunderstore (with Thunderstore's pack, or a pack of your own imported as a mod, which replaces it), BepInEx with your own pack for another Unity game, or the loader the game is known to use (SMAPI for Stardew Valley, me3 for FromSoftware's games, which you install from [its releases](https://github.com/garyttierney/me3/releases)).
+For a game whose mods need a loader, the **Actions** tab sets it up: its loader on Thunderstore (with Thunderstore's pack, or a pack of your own imported as a mod, which replaces it), BepInEx with your own pack for another Unity game, or the loader the game is known to use (SMAPI for Stardew Valley, me3 for FromSoftware's games, which UMM downloads on Windows from **Download** in the Health tab, or which you install from [its releases](https://github.com/garyttierney/me3/releases)). WeiDU mods that come without their installer get WeiDU the same way, from a button in the Mods tab. Programs UMM downloads are pinned releases, checked against their checksums and kept in the data folder's `tools` folder.
 
 ## Command line
 

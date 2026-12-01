@@ -149,6 +149,18 @@ function mockConfigView(path) {
     : c.text;
   return { file: { ...c.file }, text, sections: c.sections ? structuredClone(c.sections) : null };
 }
+// Programs UMM downloads when asked, as `tool_offer` describes them.
+const toolOffers = {
+  weidu: { name: "WeiDU", version: "251", size: 2_322_613, licence: "GPL-2.0", source: "https://github.com/WeiDUorg/weidu" },
+  me3: { name: "me3", version: "0.13.0", size: 7_402_971, licence: "Apache-2.0 or MIT", source: "https://github.com/garyttierney/me3" },
+  frosty: { name: "Frosty Mod Manager", version: "1.0.6.3", size: 83_316_582, licence: "CC BY-NC-ND 4.0", source: "https://github.com/CadeEvs/FrostyToolsuite" },
+};
+const toolsDownloaded = new Set();
+// The tools as the game's details give them, for the buttons that get them.
+const tools = Object.fromEntries(
+  Object.entries(toolOffers).map(([id, o]) => [id, { id, name: o.name, page: `${o.source}/releases`, download: true, choose: id !== "me3" }]),
+);
+
 const weiduState = {
   state: "needsChoices",
   // `?noweidu`: a mod comes without its installer, and no WeiDU is at hand.
@@ -530,7 +542,9 @@ More text.` : "",
     // `?frosty` previews a game with Frosty mods.
     frostyMods: q.has("frosty"),
     frostyExe: frostyExe,
+    tools,
   }),
+  open_frosty: () => null,
   set_frosty_exe: ({ path }) => {
     frostyExe = path;
   },
@@ -676,6 +690,19 @@ More text.` : "",
     weiduState.needsWeidu = false;
     return null;
   },
+  tool_offer: ({ id }) => {
+    const o = toolOffers[id];
+    return o ? { ...o, installed: toolsDownloaded.has(id) } : null;
+  },
+  download_tool: async ({ id }) => {
+    await sleep(1200);
+    // `?tooldownloadfails`: the download does not match its checksum.
+    if (q.has("tooldownloadfails")) throw `the ${toolOffers[id].name} download does not match its checksum (got 00, expected a5); try again`;
+    toolsDownloaded.add(id);
+    if (id === "weidu") weiduState.needsWeidu = false;
+    if (id === "frosty") frostyExe = "C:\\Users\\you\\AppData\\Roaming\\umm\\tools\\frosty\\1.0.6.3\\FrostyModManager\\FrostyModManager.exe";
+    return null;
+  },
   run_weidu: async () => {
     await sleep(1200);
     Object.assign(weiduState, {
@@ -817,6 +844,10 @@ More text.` : "",
         : { level: "ok", message: "Nothing deployed" },
       { level: "info", message: `2 files quarantined (changed while deployed): ${data}\\quarantine`, fix: { kind: "openFolder", path: `${data}\\quarantine` } },
       { level: "ok", message: `${n}/${n} mods intact (${verify ? "contents" : "sizes"} checked)` },
+      // `?nome3`: the game runs through me3, which is not installed.
+      ...(q.has("nome3") && !toolsDownloaded.has("me3") ? [{ level: "warn", message: "me3 is needed to start the game with its mods, and is not installed", fix: { kind: "downloadTool", tool: tools.me3 } }] : []),
+      ...(q.has("weidu") && weiduState.needsWeidu ? [{ level: "warn", message: "WeiDU is needed for a mod that comes without its installer, and is not here", fix: { kind: "downloadTool", tool: tools.weidu } }] : []),
+      ...(q.has("frosty") && !frostyExe ? [{ level: "warn", message: "Frosty Mod Manager is needed for the Frosty mods, and is not here", fix: { kind: "downloadTool", tool: tools.frosty } }] : []),
       ...(subsPending.has(game) ? [{ level: "warn", message: "Workshop subscriptions from a session not restored: 1 subscribed, 2 unsubscribed", fix: { kind: "restoreSubscriptions" } }] : []),
     ];
   },

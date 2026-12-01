@@ -1,10 +1,12 @@
-//! me3: found where its installer puts it (or on the `PATH`), and started in place of the
+//! me3: found where its installer puts it (or on the `PATH`, or the copy UMM downloaded on
+//! Windows when asked: its portable build), and started in place of the
 //! game with the profile UMM writes in the runtime folder, which names the profile's loose
 //! files and DLLs there. It starts the game itself (through Proton on Linux, which it finds in
 //! Steam), so it runs the same way on both systems.
 
 use super::{Injection, LoaderIntegration, RuntimePaths, Started};
 use crate::launch::native_path;
+use crate::tools::{Asset, Pinned};
 use crate::{CoreError, Result, Session};
 use std::path::{Path, PathBuf};
 use umm_deploy::Plan;
@@ -23,9 +25,30 @@ pub(crate) struct Me3Start {
     pub exe: PathBuf,
 }
 
+/// The release UMM downloads when asked: the portable build, on Windows only (on Linux its
+/// installer also sets up the Windows parts me3 runs through Proton).
+pub(crate) const ME3: Pinned = Pinned {
+    id: "me3",
+    name: "me3",
+    repo: "garyttierney/me3",
+    release: "v0.13.0",
+    version: "0.13.0",
+    licence: "Apache-2.0 or MIT",
+    asset: if cfg!(windows) {
+        Some(Asset {
+            file: "me3-windows-amd64.zip",
+            sha256: "a8b693c574106f20532ab1e8b58b2452f37370679b938a884fe75f87f9b68c2b",
+            size: 7_402_971,
+        })
+    } else {
+        None
+    },
+    exe: "me3.exe",
+};
+
 /// Where me3 is: `UMM_ME3` when set (a copy kept elsewhere); else on the `PATH`, where its
-/// installer adds it; else where its installer puts it.
-pub(crate) fn find_me3() -> Option<PathBuf> {
+/// installer adds it; else where its installer puts it; else the copy UMM downloaded.
+pub(crate) fn find_me3(data_root: &Path) -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("UMM_ME3") {
         let p = PathBuf::from(p);
         return p.is_file().then_some(p);
@@ -43,14 +66,31 @@ pub(crate) fn find_me3() -> Option<PathBuf> {
     } else {
         dirs::home_dir().map(|h| h.join(".local/bin/me3"))
     };
-    on_path.into_iter().chain(installed).find(|p| p.is_file())
+    on_path
+        .into_iter()
+        .chain(installed)
+        .find(|p| p.is_file())
+        .or_else(|| ME3.installed(data_root))
+}
+
+/// Why a launch cannot go ahead without me3, and how to get it.
+pub(crate) fn me3_missing() -> String {
+    if ME3.asset.is_some() {
+        "me3 is not installed: download it from the Health tab, or install it from \
+         github.com/garyttierney/me3/releases"
+            .into()
+    } else {
+        "me3 is not installed: install it from github.com/garyttierney/me3/releases \
+         (installer.sh)"
+            .into()
+    }
 }
 
 impl LoaderIntegration for Me3 {
     /// Errors when me3 is not installed, or does not support the game.
     fn prepare(
         &self,
-        _s: &Session,
+        s: &Session,
         def: &CompiledDef,
         _plan: &mut Plan,
         root: &Path,
@@ -61,11 +101,7 @@ impl LoaderIntegration for Me3 {
                 def.def.name
             ))
         })?;
-        let program = find_me3().ok_or_else(|| {
-            CoreError::Invalid(
-                "me3 is not installed: install it from github.com/garyttierney/me3/releases (me3_installer.exe on Windows, installer.sh on Linux)".into(),
-            )
-        })?;
+        let program = find_me3(s.data.root()).ok_or_else(|| CoreError::Invalid(me3_missing()))?;
         let exe = def
             .def
             .launch

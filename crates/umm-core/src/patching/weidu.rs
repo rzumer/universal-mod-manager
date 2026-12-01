@@ -14,6 +14,7 @@
 //! change.
 
 use crate::patching::patcher::PatchedFile;
+use crate::tools::{Asset, Pinned};
 use crate::{CoreError, Result, Session};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -120,7 +121,58 @@ fn chosen(mods: &[(ModMeta, String)], r: &Record) -> Vec<(ModMeta, String)> {
         .collect()
 }
 
-/// Where UMM keeps WeiDU for mods that come without their installer.
+const fn weidu_asset(file: &'static str, sha256: &'static str, size: u64) -> Option<Asset> {
+    Some(Asset { file, sha256, size })
+}
+
+/// This system's build of WeiDU (Windows' runs on ARM too).
+#[cfg(windows)]
+const WEIDU_ASSET: Option<Asset> = weidu_asset(
+    "WeiDU-Windows-251.zip",
+    "a54c6198d6ebed8139793fcacb225500d563657c23fc775b840383f9750493d8",
+    2_322_613,
+);
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+const WEIDU_ASSET: Option<Asset> = weidu_asset(
+    "WeiDU-Linux-251.zip",
+    "3e1a34ec5d6e934b1d4a34541a1312d0170b120c6efe903a732415acde3bd3c0",
+    2_723_764,
+);
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+const WEIDU_ASSET: Option<Asset> = weidu_asset(
+    "WeiDU-Mac-251.zip",
+    "f387eae88aca0d48842708a6a255f6cf6dabe58fc7370cb4521f1661b3a7bc1e",
+    2_180_042,
+);
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const WEIDU_ASSET: Option<Asset> = weidu_asset(
+    "WeiDU-Mac-ARM-251.zip",
+    "ba050f5a02f56865667adee7ec1c525a34313928182301081b5ec278c29096be",
+    2_436_465,
+);
+#[cfg(not(any(
+    windows,
+    all(target_os = "linux", target_arch = "x86_64"),
+    all(
+        target_os = "macos",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ),
+)))]
+const WEIDU_ASSET: Option<Asset> = None;
+
+/// The release of WeiDU UMM downloads when asked (github.com/WeiDUorg/weidu, GPL-2.0).
+pub(crate) const WEIDU_RELEASE: Pinned = Pinned {
+    id: "weidu",
+    name: "WeiDU",
+    repo: "WeiDUorg/weidu",
+    release: "v251.00",
+    version: "251",
+    licence: "GPL-2.0",
+    asset: WEIDU_ASSET,
+    exe: if cfg!(windows) { "weidu.exe" } else { "weidu" },
+};
+
+/// Where UMM keeps the WeiDU the user gave it, for mods that come without their installer.
 fn weidu_tool(data_root: &Path) -> PathBuf {
     data_root.join("tools").join("weidu.exe")
 }
@@ -348,11 +400,15 @@ impl Session {
     }
 
     /// WeiDU itself, for mods that come without their installer: the copy the user gave UMM,
-    /// else another WeiDU mod's installer (each is WeiDU renamed).
-    fn weidu_exe(&self, def: &CompiledDef) -> Option<PathBuf> {
+    /// else the one UMM downloaded, else another WeiDU mod's installer (each is WeiDU
+    /// renamed).
+    pub(crate) fn weidu_exe(&self, def: &CompiledDef) -> Option<PathBuf> {
         let tool = weidu_tool(self.data.root());
         if tool.is_file() {
             return Some(tool);
+        }
+        if let Some(exe) = WEIDU_RELEASE.installed(self.data.root()) {
+            return Some(exe);
         }
         let game = self.data.game(&def.def.id);
         umm_store::list_mods(&game).ok()?.into_iter().find_map(|m| {
@@ -614,7 +670,7 @@ impl Session {
             }
             let Some(exe) = self.weidu_exe(def) else {
                 return Err(quiet(CoreError::Invalid(format!(
-                    "{} comes without WeiDU's installer ({setup}): give UMM weidu.exe, from weidu.org",
+                    "{} comes without WeiDU's installer ({setup}): download WeiDU, or give UMM weidu.exe",
                     m.name
                 ))));
             };

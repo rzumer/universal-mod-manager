@@ -241,6 +241,8 @@ pub struct GameDetails {
     pub frosty_mods: bool,
     /// Where Frosty Mod Manager is, when chosen.
     pub frosty_exe: Option<String>,
+    /// The tools UMM can get (WeiDU, me3, Frosty Mod Manager), by id.
+    pub tools: std::collections::BTreeMap<&'static str, crate::tools::ToolDto>,
 }
 
 #[derive(Serialize)]
@@ -672,9 +674,17 @@ pub struct FindingDto {
 pub enum FixDto {
     Revert,
     SetGameFolder,
-    OpenFolder { path: String },
-    ImportLoader { id: String },
+    OpenFolder {
+        path: String,
+    },
+    ImportLoader {
+        id: String,
+    },
     RestoreSubscriptions,
+    /// Getting a program the game needs (`tool`).
+    DownloadTool {
+        tool: crate::tools::ToolDto,
+    },
 }
 
 impl From<Finding> for FindingDto {
@@ -695,6 +705,7 @@ impl From<Finding> for FindingDto {
                 },
                 Fix::ImportLoader(id) => FixDto::ImportLoader { id },
                 Fix::RestoreSubscriptions => FixDto::RestoreSubscriptions,
+                Fix::DownloadTool(t) => FixDto::DownloadTool { tool: t.into() },
             }),
         }
     }

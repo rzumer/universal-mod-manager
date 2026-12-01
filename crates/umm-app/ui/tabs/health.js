@@ -6,6 +6,7 @@ import { $, h } from "../dom.js";
 import { phaseLabel } from "../panel.js";
 import { modal } from "../modals.js";
 import { S, attempt, toast } from "../state.js";
+import { toolActions } from "../tools.js";
 
 // ----- Health tab: the current or last session, then the doctor checks -----
 
@@ -104,6 +105,11 @@ function fixButton(fix) {
       return h("button", { class: "small ghost", onclick: () => attempt(() => api.openFolder(fix.path)) }, "Open folder");
     case "importLoader":
       return h("button", { class: "small", onclick: () => importLoader(fix.id) }, "Import...");
+    case "downloadTool":
+      return toolActions(fix.tool, async () => {
+        await refreshAll();
+        await loadHealth();
+      });
     case "restoreSubscriptions":
       return h("button", { class: "small", onclick: restoreSubscriptions, disabled: playing }, "Restore now");
     default:

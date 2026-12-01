@@ -1,9 +1,10 @@
 import { api } from "../api.js";
 import { launch } from "../session.js";
-import { $, h, icon, plural } from "../dom.js";
+import { $, h, plural } from "../dom.js";
 import { modal } from "../modals.js";
 import { S, attempt } from "../state.js";
 import { renderMain } from "../main.js";
+import { toolActions } from "../tools.js";
 
 // ----- WeiDU mods -----
 
@@ -40,10 +41,8 @@ export function weiduPanel(entries, byId, playing) {
   const ready = st && unchosen < (st.mods || []).length && !st.needsWeidu;
   const firstRun = st && st.state === "notRun";
   const still = st && unchosen > 0 && st.state !== "needsChoices" ? ` ${plural(unchosen, "mod")} still to choose.` : "";
-  const getWeidu = async () => {
-    const p = await attempt(() => api.pickPath("exe"));
-    if (!p) return;
-    if ((await attempt(() => api.setWeiduExe(p), "WeiDU saved")) === undefined) return;
+  // WeiDU got: the status is read again.
+  const weiduReady = async () => {
     S.weidu.gen = -1;
     renderMain();
   };
@@ -66,13 +65,8 @@ export function weiduPanel(entries, byId, playing) {
       h(
         "div",
         { class: "weidu-need" },
-        h("span", {}, "A mod here comes without WeiDU's installer. Download WeiDU for Windows, unpack it, and give UMM its weidu.exe: UMM uses it for every mod that needs it."),
-        h(
-          "div",
-          { class: "row" },
-          h("button", { class: "link", onclick: () => attempt(() => api.openWebPage("https://github.com/WeiDUorg/weidu/releases")) }, "Get WeiDU", icon("external")),
-          h("button", { class: "small", onclick: getWeidu }, "Choose weidu.exe..."),
-        ),
+        h("span", {}, "A mod here comes without WeiDU's installer. Get WeiDU, or use a weidu.exe you have: either serves every mod that needs it."),
+        S.details?.tools?.weidu && toolActions(S.details.tools.weidu, weiduReady),
       ),
     st?.mods?.length > 0 &&
       h(

@@ -337,6 +337,7 @@ tr:has(> td > button) > td { vertical-align: middle; }
 .findings .error .badge { background: var(--danger-soft); color: var(--danger); }
 .actions-grid { display: flex; flex-direction: column; gap: 8px; }
 .action { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.action > .row { display: flex; gap: 8px; align-items: center; flex: none; }
 
 /* ---------- feedback ---------- */
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.8s linear infinite; display: inline-block; }
@@ -513,6 +514,7 @@ button.ts-name:hover svg, button.ts-name:focus-visible svg { opacity: 1; fill: v
 .weidu-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .weidu-mods { margin: 8px 0 0; font-size: 12.5px; }
 .weidu-need { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 12.5px; }
+.weidu-need .row { display: flex; gap: 6px; align-items: center; }
 .weidu-mods li { margin: 2px 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .weidu-component-list { max-height: 55vh; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; }
 .weidu-component { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; cursor: pointer; }
@@ -586,3 +588,4 @@ label.check.setting-check { margin: 0; }
 :root[data-density="compact"] .findings li { padding: 5px 10px; }
 :root[data-density="compact"] .action,
 :root[data-density="compact"] .setting-row { padding: 8px 12px; }
+.fix-pair { display: inline-flex; align-items: center; gap: 10px; flex: none; }
