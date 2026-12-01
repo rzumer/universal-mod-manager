@@ -29,6 +29,7 @@ macro_rules! umm_handlers {
             commands::save_profile,
             commands::create_profile,
             commands::delete_profile,
+            commands::rename_profile,
             commands::preview_plan,
             commands::pick_path,
             commands::import_mod,

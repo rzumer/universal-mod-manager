@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { changeInstall, deleteProfile, newProfile } from "./actions.js";
+import { changeInstall, deleteProfile, newProfile, renameProfile } from "./actions.js";
 import { launch } from "./session.js";
 import { loadGame, loadHealth, loadPlan, workshopShown } from "./data.js";
 import { h, icon } from "./dom.js";
@@ -81,8 +81,8 @@ export function header(d) {
           { class: "profile-row" },
           h("label", { class: "inline" }, "Profile", profileSelect),
           h("button", { class: "ghost small", onclick: newProfile, disabled: playing }, "New"),
-          S.profileName !== "Default" &&
-            h("button", { class: "ghost small", onclick: deleteProfile, disabled: playing }, "Delete"),
+          h("button", { class: "ghost small", onclick: renameProfile, disabled: playing }, "Rename"),
+          d.profiles.length > 1 && h("button", { class: "ghost small", onclick: deleteProfile, disabled: playing }, "Delete"),
         ),
         playing
           ? h(

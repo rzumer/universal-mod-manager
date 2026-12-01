@@ -760,6 +760,16 @@ enum ProfileCmd {
     },
     /// Import an r2modman profile code or .r2z file into a new profile
     Import { game: String, code_or_file: String },
+    /// List the game's profiles
+    List { game: String },
+    /// Rename a profile, with its configs and copies of mods' settings files
+    Rename {
+        game: String,
+        from: String,
+        to: String,
+    },
+    /// Delete a profile, and the mods no other profile has (a game keeps at least one)
+    Delete { game: String, profile: String },
 }
 
 fn main() {
@@ -772,6 +782,10 @@ fn main() {
             .contains("or its folder was not found; set the game's folder")
         {
             eprintln!("hint: `umm game set-path <game> <folder>`");
+        }
+        // Commands use the Default profile unless told another, which a game may not have.
+        if e.to_string().contains("profile `Default` not found") {
+            eprintln!("hint: this game has no Default profile: name one with --profile (`umm profile list <game>`)");
         }
         std::process::exit(1);
     }
@@ -1647,6 +1661,22 @@ fn profile_cmd(s: &Session, cmd: ProfileCmd) -> Result<()> {
                 std::fs::write(&path, &e.r2z)
                     .with_context(|| format!("writing {}", path.display()))?;
                 println!("saved {}", path.display());
+            }
+        }
+        ProfileCmd::List { game } => {
+            for p in s.profiles(&game) {
+                println!("{p}");
+            }
+        }
+        ProfileCmd::Rename { game, from, to } => {
+            let p = s.rename_profile(&game, &from, &to)?;
+            println!("renamed `{from}` to `{}`", p.name);
+        }
+        ProfileCmd::Delete { game, profile } => {
+            let gone = s.delete_profile(&game, &profile)?;
+            println!("deleted `{profile}`");
+            if !gone.is_empty() {
+                println!("deleted the mods only it had: {}", gone.join(", "));
             }
         }
         ProfileCmd::Import { game, code_or_file } => {

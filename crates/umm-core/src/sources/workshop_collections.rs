@@ -235,7 +235,7 @@ impl Session {
             )));
         }
         // Checked before the profile exists, so a collection that cannot be listed leaves none.
-        let check = self.workshop_collection(id, umm_store::DEFAULT_PROFILE, collection)?;
+        let check = self.workshop_collection(id, &self.main_profile(id), collection)?;
         let mut prof = self.create_profile(id, name, None)?;
         let fresh = CollectionCheck {
             items: check

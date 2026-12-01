@@ -381,7 +381,7 @@ impl Session {
             out.push(GameStatus {
                 deployed: game.journal_path().exists(),
                 mod_count: profile_mod_counts
-                    .get(DEFAULT_PROFILE)
+                    .get(&umm_store::main_profile(&game))
                     .copied()
                     .unwrap_or(0),
                 profile_mod_counts,
@@ -664,9 +664,14 @@ impl Session {
         self.prune_versions(id)
     }
 
-    /// Profile names; `Default` is always present.
+    /// Profile names: `Default` alone for a game without any saved.
     pub fn profiles(&self, id: &str) -> Vec<String> {
         umm_store::list_profiles(&self.data.game(id))
+    }
+
+    /// The profile shown first: Default when the game has it, else the first by name.
+    pub fn main_profile(&self, id: &str) -> String {
+        umm_store::main_profile(&self.data.game(id))
     }
 
     /// Creates a profile, optionally copying another profile's mod list and launch arguments.
@@ -684,8 +689,71 @@ impl Session {
             Some(src) => self.profile(id, src)?,
             None => Profile::new(name),
         };
+        // The Default profile of a game without any saved stays, saved as it is.
+        let game = self.data.game(id);
+        if !umm_store::profile_saved(&game, DEFAULT_PROFILE)
+            && self.profiles(id) == [DEFAULT_PROFILE]
+        {
+            self.save_profile(id, &Profile::new(DEFAULT_PROFILE))?;
+        }
         p.name = name.to_string();
         self.save_profile(id, &p)?;
+        Ok(p)
+    }
+
+    /// Renames a profile, with what UMM keeps for it: its runtime folder (configs the game
+    /// wrote), its copies of mods' settings files and its WeiDU install. Refused while the game
+    /// runs or is deployed with it, and for a name another profile has.
+    pub fn rename_profile(&self, id: &str, from: &str, to: &str) -> Result<Profile> {
+        let to = to.trim();
+        if to.is_empty() {
+            return Err(CoreError::Invalid("a profile needs a name".into()));
+        }
+        if to == from {
+            return self.profile(id, from);
+        }
+        // Another profile's name; only the case of its own may change.
+        if self
+            .profiles(id)
+            .iter()
+            .any(|p| p.eq_ignore_ascii_case(to) && !p.eq_ignore_ascii_case(from))
+        {
+            return Err(CoreError::Invalid(format!(
+                "a profile named `{to}` already exists"
+            )));
+        }
+        let def = self.def(id)?;
+        self.ensure_not_running(&def.def)?;
+        let game = self.data.game(id);
+        let _lock = GameLock::acquire(&game)?;
+        if let Ok(Some(j)) = Journal::load(&game.journal_path()) {
+            if j.profile == from {
+                return Err(CoreError::Deployed(id.into()));
+            }
+        }
+        let mut p = umm_store::load_profile(&game, from)?;
+        let saved = umm_store::profile_saved(&game, from);
+        p.name = to.to_string();
+        // Checks the new name makes a file name.
+        game.ensure()?;
+        umm_store::save_profile(&game, &p).map_err(|e| match e {
+            umm_store::StoreError::InvalidId(_) => CoreError::Invalid(format!(
+                "`{to}` cannot be a profile's name (it must be a file name)"
+            )),
+            e => e.into(),
+        })?;
+        let old = game.profiles_dir().join(format!("{from}.toml"));
+        // A change of case only: the file just saved is the old one on Windows.
+        if saved && !from.eq_ignore_ascii_case(to) {
+            fs::remove_file(&old).ctx(|| format!("removing {}", old.display()))?;
+        }
+        for (a, b) in [
+            (game.runtime_dir(from), game.runtime_dir(to)),
+            (game.settings_dir(from), game.settings_dir(to)),
+        ] {
+            move_dir(&a, &b)?;
+        }
+        weidu::rename_profile(&game, from, to).ctx(|| format!("moving {from}'s WeiDU install"))?;
         Ok(p)
     }
 
@@ -719,12 +787,12 @@ impl Session {
     }
 
     /// Deletes a profile, its runtime folder (configs the game wrote for that profile), its
-    /// copies of mods' settings files and its WeiDU install. The Default profile and mods in
-    /// the store are kept.
+    /// copies of mods' settings files and its WeiDU install. Mods in the store are kept. A
+    /// game's last profile is not deleted.
     pub(crate) fn delete_profile_only(&self, id: &str, name: &str) -> Result<()> {
-        if name == DEFAULT_PROFILE {
+        if self.profiles(id).len() <= 1 {
             return Err(CoreError::Invalid(
-                "the Default profile cannot be deleted".into(),
+                "a game's only profile cannot be deleted: create another first".into(),
             ));
         }
         let game = self.data.game(id);
@@ -877,6 +945,36 @@ pub(crate) fn not_through_proton(name: &str) -> CoreError {
 }
 
 /// Whether a file is a Windows program (it starts as one: `MZ`), whatever its name.
+/// Moves a folder of a profile's to its new name, when it has one. A change of case alone
+/// goes through another name, as Windows takes the two for the same folder.
+pub(crate) fn move_dir(from: &Path, to: &Path) -> Result<()> {
+    if !from.exists() || from == to {
+        return Ok(());
+    }
+    let same = from
+        .to_string_lossy()
+        .eq_ignore_ascii_case(&to.to_string_lossy());
+    if to.exists() && !same {
+        return Err(CoreError::Invalid(format!(
+            "{} is in the way; move it aside first",
+            to.display()
+        )));
+    }
+    if let Some(parent) = to.parent() {
+        fs::create_dir_all(parent).ctx(|| format!("creating {}", parent.display()))?;
+    }
+    if same {
+        let mut step = from.as_os_str().to_owned();
+        step.push(".renaming");
+        let step = PathBuf::from(step);
+        fs::rename(from, &step).ctx(|| format!("moving {}", from.display()))?;
+        fs::rename(&step, to).ctx(|| format!("moving {}", step.display()))?;
+    } else {
+        fs::rename(from, to).ctx(|| format!("moving {}", from.display()))?;
+    }
+    Ok(())
+}
+
 pub(crate) fn is_windows_program(path: &Path) -> bool {
     use std::io::Read;
     let mut magic = [0u8; 2];

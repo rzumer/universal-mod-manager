@@ -30,6 +30,7 @@ export const api = {
   createProfile: (game, name, copyFrom) =>
     backend.invoke("create_profile", { game, name, copyFrom }),
   deleteProfile: (game, profile) => backend.invoke("delete_profile", { game, profile }),
+  renameProfile: (game, profile, name) => backend.invoke("rename_profile", { game, profile, name }),
   previewPlan: (game, profile) => backend.invoke("preview_plan", { game, profile }),
   pickPath: (kind) => backend.invoke("pick_path", { kind }),
   fomodView: (game, id, choices, target) => backend.invoke("fomod_view", { game, id, choices, target }),

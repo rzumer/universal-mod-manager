@@ -80,7 +80,8 @@ export async function loadGame() {
   if (!d) return;
   S.details = d;
   if (S.tab === "workshop" && !workshopShown(d.game)) S.tab = "mods";
-  if (!d.profiles.includes(S.profileName)) S.profileName = "Default";
+  // The profile shown is gone (deleted, renamed): Default when the game has it, else its first.
+  if (!d.profiles.includes(S.profileName)) S.profileName = d.profiles.includes("Default") ? "Default" : d.profiles[0];
   S.profile = await attempt(() => api.getProfile(S.gameId, S.profileName));
   // The sidebar counts the mods on in the profile shown.
   refreshModCounts();

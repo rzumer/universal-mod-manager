@@ -638,7 +638,16 @@ More text.` : "",
     profiles[game][name] = p;
     return p;
   },
+  rename_profile: ({ game, profile, name }) => {
+    if (Object.keys(profiles[game]).some((p) => p !== profile && p.toLowerCase() === name.toLowerCase())) throw `a profile named \`${name}\` already exists`;
+    const p = profiles[game][profile];
+    delete profiles[game][profile];
+    p.name = name;
+    profiles[game][name] = p;
+    return clone(p);
+  },
   delete_profile: ({ game, profile }) => {
+    if (Object.keys(profiles[game]).length <= 1) throw "a game's only profile cannot be deleted: create another first";
     const only = profiles[game][profile].mods
       .map((e) => e.id)
       .filter((id) => mods[game].some((m) => m.id === id) && !Object.values(profiles[game]).some((p) => p.name !== profile && p.mods.some((e) => e.id === id)));

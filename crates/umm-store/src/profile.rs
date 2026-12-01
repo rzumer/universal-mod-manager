@@ -123,11 +123,12 @@ fn profile_path(game: &GameDir, name: &str) -> Result<PathBuf> {
     Ok(game.profiles_dir().join(format!("{name}.toml")))
 }
 
-/// Loads a profile. The default profile always exists, even before it is first saved.
+/// Loads a profile. A game without any profile saved has the Default profile, empty, until
+/// one is.
 pub fn load_profile(game: &GameDir, name: &str) -> Result<Profile> {
     let p = profile_path(game, name)?;
     if !p.exists() {
-        if name == DEFAULT_PROFILE {
+        if name == DEFAULT_PROFILE && saved_profiles(game).is_empty() {
             return Ok(Profile::new(name));
         }
         return Err(StoreError::ProfileNotFound(name.to_string()));
@@ -135,11 +136,40 @@ pub fn load_profile(game: &GameDir, name: &str) -> Result<Profile> {
     read_toml(&p)
 }
 
+/// Whether a profile of this name is saved (the Default profile of a game without any is
+/// not, until it is first saved).
+pub fn profile_saved(game: &GameDir, name: &str) -> bool {
+    profile_path(game, name).is_ok_and(|p| p.is_file())
+}
+
 pub fn save_profile(game: &GameDir, profile: &Profile) -> Result<()> {
     write_toml(&profile_path(game, &profile.name)?, profile)
 }
 
+/// The game's profiles, by name: the Default profile alone for a game without any saved.
 pub fn list_profiles(game: &GameDir) -> Vec<String> {
+    let mut names = saved_profiles(game);
+    if names.is_empty() {
+        names.push(DEFAULT_PROFILE.to_string());
+    }
+    names
+}
+
+/// The profile shown first: Default when the game has it, else the first by name.
+pub fn main_profile(game: &GameDir) -> String {
+    let names = list_profiles(game);
+    if names.iter().any(|n| n == DEFAULT_PROFILE) {
+        DEFAULT_PROFILE.to_string()
+    } else {
+        names
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| DEFAULT_PROFILE.into())
+    }
+}
+
+/// The profiles saved, by name.
+fn saved_profiles(game: &GameDir) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(game.profiles_dir())
         .map(|rd| {
             rd.filter_map(|e| e.ok())
@@ -150,9 +180,6 @@ pub fn list_profiles(game: &GameDir) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default();
-    if !names.iter().any(|n| n == DEFAULT_PROFILE) {
-        names.push(DEFAULT_PROFILE.to_string());
-    }
     names.sort();
     names
 }

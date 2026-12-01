@@ -69,17 +69,50 @@ export async function deleteProfile() {
   const names = only.map((m) => m.name);
   const ok = await confirmModal(
     `Delete "${S.profileName}"?`,
-    `The profile and its runtime folder (configs the game saved for this profile) are deleted. ${
-      names.length
-        ? `So ${names.length === 1 ? "is the mod" : "are the mods"} no other profile uses: ${names.join(", ")}. This cannot be undone.`
-        : "Its mods stay installed, as other profiles use them."
-    }`,
+    `The profile and its runtime folder will be deleted. Any mods not used by other profiles will also be deleted.`,
     "Delete profile",
     true,
   );
   if (!ok) return;
-  await attempt(() => api.deleteProfile(S.gameId, S.profileName), "Profile deleted");
-  S.profileName = "Default";
+  if ((await attempt(() => api.deleteProfile(S.gameId, S.profileName), "Profile deleted")) === undefined) return;
+  // Default when the game still has it, else its first (see loadGame).
+  S.profileName = "";
+  await loadGame();
+}
+
+/// Renames the profile shown, with what UMM keeps for it (its configs, its copies of mods'
+/// settings files).
+export async function renameProfile() {
+  const from = S.profileName;
+  const taken = new Set((S.details?.profiles || []).filter((p) => p !== from).map((p) => p.toLowerCase()));
+  const input = h("input", { type: "text", value: from, "aria-label": "Name" });
+  const hint = h("span", { class: "field-hint", hidden: true }, "A profile has this name already.");
+  const done = modal({
+    title: `Rename "${from}"`,
+    body: h("label", { class: "field" }, h("span", {}, "Name"), input, hint),
+    actions: [
+      { label: "Cancel", value: null, class: "ghost" },
+      { label: "Rename", value: "rename", class: "primary" },
+    ],
+  });
+  const rename = $("#modal-root .primary");
+  const check = () => {
+    const name = input.value.trim();
+    const clash = taken.has(name.toLowerCase());
+    hint.hidden = !clash;
+    rename.disabled = !name || clash || name === from;
+  };
+  check();
+  input.addEventListener("input", check);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !rename.disabled) rename.click();
+  });
+  setTimeout(() => input.select());
+  if ((await done) !== "rename") return;
+  const name = input.value.trim();
+  const p = await attempt(() => api.renameProfile(S.gameId, from, name), `Renamed to ${name}`);
+  if (!p) return;
+  S.profileName = p.name;
   await loadGame();
 }
 

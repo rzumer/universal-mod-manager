@@ -172,6 +172,17 @@ pub async fn delete_profile(
     blocking(&state, move |s| s.delete_profile(&game, &profile)).await
 }
 
+/// Renames a profile, with what UMM keeps for it.
+#[tauri::command]
+pub async fn rename_profile(
+    state: State<'_, AppState>,
+    game: String,
+    profile: String,
+    name: String,
+) -> Res<Profile> {
+    blocking(&state, move |s| s.rename_profile(&game, &profile, &name)).await
+}
+
 #[tauri::command]
 pub async fn preview_plan(
     state: State<'_, AppState>,

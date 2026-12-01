@@ -257,6 +257,15 @@ pub(crate) fn forget_profile(game: &GameDir, profile: &str) -> std::io::Result<(
     }
 }
 
+/// Moves a renamed profile's WeiDU install to its new name.
+pub(crate) fn rename_profile(game: &GameDir, from: &str, to: &str) -> std::io::Result<()> {
+    let (a, b) = (record_dir(game, from), record_dir(game, to));
+    if !a.exists() || a == b {
+        return Ok(());
+    }
+    crate::move_dir(&a, &b).map_err(|e| std::io::Error::other(e.to_string()))
+}
+
 /// Forgets a deleted mod in every profile's WeiDU install: its components, and the install
 /// itself, which held what it changed (installed again without it at the next launch; gone
 /// when it was the profile's only WeiDU mod).
