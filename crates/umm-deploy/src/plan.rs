@@ -102,6 +102,14 @@ pub struct ProtectedFile {
     pub allowed: bool,
 }
 
+/// Why a Frosty mod's files are not placed in the game folder.
+pub const FROSTY_REASON: &str = "a Frosty mod: Frosty Mod Manager applies it as the game starts";
+
+/// Whether a mod's file is a Frosty mod (`.fbmod`), by its name.
+pub fn is_fbmod(name: &str) -> bool {
+    name.to_ascii_lowercase().ends_with(".fbmod")
+}
+
 #[derive(Debug, Clone)]
 pub struct Skipped {
     pub owner: String,
@@ -241,6 +249,7 @@ pub fn build_plan(
                 }
             }
         }
+        let has_fbmod = meta.files.keys().any(|f| is_fbmod(f));
         for (file, placed) in items {
             let rec = &meta.files[file];
             let rel = RelPath::parse(file)?;
@@ -249,6 +258,11 @@ pub fn build_plan(
                 file: file.clone(),
                 reason: reason.to_string(),
             };
+            // A Frosty mod and its resources: Frosty Mod Manager applies them as the game starts.
+            if is_fbmod(file) || (has_fbmod && file.to_ascii_lowercase().ends_with(".archive")) {
+                skipped.push(skip(FROSTY_REASON));
+                continue;
+            }
             let target = if identity {
                 Some(placed)
             } else {

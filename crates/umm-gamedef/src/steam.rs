@@ -653,6 +653,14 @@ fn build(
             "GameMaker: mods replace game files or patch them (.xdelta, .g3mpatch, .csx) while \
              deployed; clashing patches are merged with G3MTool, downloaded when first needed",
         )),
+        Engine::Other("Frostbite") if found.game.is_none() && setup == LoaderSetup::Generic => {
+            notes.push(Note::new(
+                "frostbite",
+                "Frostbite game: Frosty mods (.fbmod) are applied by Frosty Mod Manager, which UMM \
+                 starts in place of the game (choose it in the Actions tab); other mod files keep \
+                 their paths in the game folder",
+            ))
+        }
         Engine::Unknown | Engine::Other(_)
             if found.game.is_none() && setup == LoaderSetup::Generic =>
         {
@@ -1005,6 +1013,10 @@ mod tests {
             assert_eq!(found.engine.label(), *engine, "{files:?}");
             let d =
                 draft_manual(root, "Game", "game.exe", &found, LoaderSetup::Generic, None).unwrap();
+            if *engine == "Frostbite" {
+                assert!(d.notes.iter().any(|n| n.key == "frostbite"));
+                continue;
+            }
             let note = d.notes.iter().find(|n| n.key == "unknown-engine").unwrap();
             if found.engine != Engine::Unknown {
                 assert_eq!(

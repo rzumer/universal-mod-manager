@@ -237,6 +237,10 @@ pub struct GameDetails {
     pub data_dir: String,
     /// The programs started with the game, by full path.
     pub helpers: Vec<String>,
+    /// Whether one of the game's mods is a Frosty mod (`.fbmod`).
+    pub frosty_mods: bool,
+    /// Where Frosty Mod Manager is, when chosen.
+    pub frosty_exe: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -464,6 +468,11 @@ pub enum SessionEvent {
         game_files: usize,
         runtime: Option<SyncDto>,
     },
+    /// Frosty Mod Manager applies the Frosty mods, as its pack `pack`, and starts the game.
+    Frosty {
+        game: String,
+        pack: String,
+    },
     /// One of the programs started with the game: `started`, `running` (already), or
     /// `failed`, with why.
     Helper {
@@ -586,6 +595,7 @@ impl SessionEvent {
                 game_files,
                 runtime: runtime.map(Into::into),
             },
+            LaunchEvent::Frosty { pack } => SessionEvent::Frosty { game, pack },
             LaunchEvent::Helper { name, start } => {
                 let (status, error) = match start {
                     HelperStart::Started => ("started", None),

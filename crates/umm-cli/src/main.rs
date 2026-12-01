@@ -227,6 +227,9 @@ fn launch(s: &Session, game: &str, profile: &str) -> Result<()> {
                 }
             }
         }
+        LaunchEvent::Frosty { pack } => {
+            println!("Frosty Mod Manager applies the Frosty mods (its pack `{pack}`) and starts the game")
+        }
         LaunchEvent::Helper { name, start } => match start {
             HelperStart::Started => println!("started {name}"),
             HelperStart::AlreadyRunning => println!("{name} is already running"),
@@ -463,6 +466,12 @@ enum Cmd {
     MoveData {
         /// Where to: the data goes in it, or in a `umm` folder inside it if it has files
         folder: PathBuf,
+    },
+    /// Show or set where Frosty Mod Manager is: it applies Frosty mods (.fbmod) for
+    /// Frostbite games and starts the game with them
+    Frosty {
+        /// Its FrostyModManager.exe
+        exe: Option<PathBuf>,
     },
     /// Check a game's install, deployment state and installed mods
     Doctor {
@@ -1398,6 +1407,19 @@ fn run(cli: Cli) -> Result<()> {
             }
             if failed {
                 bail!("some games were not added");
+            }
+        }
+        Cmd::Frosty { exe } => {
+            if let Some(exe) = exe {
+                let exe = std::path::absolute(&exe).unwrap_or(exe);
+                s.set_frosty_exe(&exe)?;
+            }
+            match s.frosty_exe() {
+                Some(p) => println!("{}", p.display()),
+                None => println!(
+                    "Frosty Mod Manager not chosen: `umm frosty <path of {}>`",
+                    umm_core::FROSTY_EXE
+                ),
             }
         }
         Cmd::MoveData { folder } => {

@@ -17,6 +17,7 @@ const mockIcon = (bg, fg) =>
 // The programs started with each game ([launch] helpers).
 const helpers = { "example-unity-game": ["C:\\Tools\\BeatLink\\BeatLink.exe"] };
 let pickedHelper = 0;
+let frostyExe = null;
 
 // Whether the Actions tab is showing.
 const onActions = () => !!document.querySelector(".helpers-action");
@@ -526,7 +527,13 @@ More text.` : "",
     mods: mods[game].map((m) => ({ ...m, source: null, importedUnix: 0, profiles: Object.keys(profiles[game]).filter((p) => profiles[game][p].mods.some((e) => e.id === m.id)).sort() })),
     dataDir: `C:\\Users\\you\\AppData\\Roaming\\umm\\games\\${game}`,
     helpers: clone(helpers[game] || []),
+    // `?frosty` previews a game with Frosty mods.
+    frostyMods: q.has("frosty"),
+    frostyExe: frostyExe,
   }),
+  set_frosty_exe: ({ path }) => {
+    frostyExe = path;
+  },
   set_helpers: ({ game, helpers: list }) => {
     helpers[game] = [...new Set(list)];
     return clone(helpers[game]);

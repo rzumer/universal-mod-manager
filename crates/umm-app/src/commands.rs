@@ -125,6 +125,8 @@ pub async fn game_details(state: State<'_, AppState>, game: String) -> Res<GameD
                 .launch
                 .map(|l| l.helpers)
                 .unwrap_or_default(),
+            frosty_mods: s.has_frosty_mods(&game)?,
+            frosty_exe: s.frosty_exe().map(|p| p.display().to_string()),
         })
     })
     .await
@@ -288,6 +290,12 @@ pub async fn remove_from_profile(
 #[tauri::command]
 pub async fn set_install_path(state: State<'_, AppState>, game: String, path: String) -> Res<()> {
     blocking(&state, move |s| s.set_install_path(&game, Path::new(&path))).await
+}
+
+/// Keeps where Frosty Mod Manager is, for Frosty mods.
+#[tauri::command]
+pub async fn set_frosty_exe(state: State<'_, AppState>, path: String) -> Res<()> {
+    blocking(&state, move |s| s.set_frosty_exe(Path::new(&path))).await
 }
 
 /// Sets the programs started with the game (full paths, in order): the list kept.

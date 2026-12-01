@@ -62,6 +62,7 @@ export const api = {
   removeFromProfile: (game, profile, id) => backend.invoke("remove_from_profile", { game, profile, id }),
   setInstallPath: (game, path) => backend.invoke("set_install_path", { game, path }),
   setHelpers: (game, helpers) => backend.invoke("set_helpers", { game, helpers }),
+  setFrostyExe: (path) => backend.invoke("set_frosty_exe", { path }),
   launch: (game, profile) => backend.invoke("launch", { game, profile }),
   stopWaiting: () => backend.invoke("stop_waiting"),
   skipDownloads: () => backend.invoke("skip_downloads"),

@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { deleteAllData, revertNow } from "../actions.js";
-import { h, action } from "../dom.js";
+import { h, action, icon } from "../dom.js";
 import { S, attempt } from "../state.js";
 import { confirmModal } from "../modals.js";
 import { refreshAll } from "../data.js";
@@ -18,6 +18,7 @@ export function actionsTab(d) {
       "div",
       { class: "actions-grid" },
       loaderAction(g, playing),
+      (d.frostyMods || S.loader?.engine === "Frostbite") && frostyAction(d, playing),
       g.canLaunch && helpersAction(d, playing),
       action("Restore the game folder", "Undo a deployment left in place (after a crash or interrupted deployment).", "Restore now", revertNow, !g.deployed || playing),
       action("Open UMM's data for this game", "Mods, profiles, backups and runtime folders.", "Open folder", () => attempt(() => api.openFolder(d.dataDir)), false),
@@ -41,6 +42,39 @@ export async function loadActions() {
     S.loader = { ...c, game };
     if (S.tab === "actions") renderMain();
   }
+}
+
+/// Frosty Mod Manager, which applies Frosty mods (.fbmod) and starts the game with them.
+function frostyAction(d, playing) {
+  const choose = async () => {
+    const p = await attempt(() => api.pickPath("exe"));
+    if (!p) return;
+    if ((await attempt(() => api.setFrostyExe(p), "Frosty Mod Manager chosen")) === undefined) return;
+    d.frostyExe = p;
+    renderMain();
+  };
+  return h(
+    "div",
+    { class: "action" },
+    h(
+      "div",
+      {},
+      h("strong", {}, "Frosty Mod Manager"),
+      h(
+        "p",
+        { class: "muted" },
+        "Frosty mods (.fbmod) are applied by Frosty Mod Manager: when a profile has some on, UMM hands them to it, in the profile's order, and it starts the game with them. Open it once and pick the game before the first launch.",
+      ),
+      h(
+        "p",
+        { class: "muted small" },
+        d.frostyExe || "FrostyModManager.exe not chosen yet.",
+        " ",
+        h("button", { class: "link", onclick: () => attempt(() => api.openWebPage("https://github.com/CadeEvs/FrostyToolsuite/releases")) }, "Get Frosty", icon("external")),
+      ),
+    ),
+    h("button", { disabled: playing, onclick: choose }, d.frostyExe ? "Change..." : "Choose..."),
+  );
 }
 
 /// The programs started with the game: a companion app, a trainer, a timer.

@@ -3,6 +3,7 @@
 mod config;
 mod doctor;
 mod fomod;
+mod frosty;
 mod games;
 mod icons;
 mod launch;
@@ -27,6 +28,7 @@ pub use sources::workshop;
 pub use config::{ConfigChange, ConfigEntry, ConfigFile, ConfigSection, ConfigView};
 pub use doctor::{Finding, Fix, Level};
 pub use fomod::{FomodGroupView, FomodOptionView, FomodStepView, FomodView};
+pub use frosty::{is_fbmod, read_fbmod, FbmodHeader, FROSTY_EXE};
 pub use games::plugins::{IniPreview, PluginEntry, PluginList};
 pub use launch::{HelperStart, LaunchEvent, LaunchOutcome};
 pub use manual::{FolderInfo, StoreCandidate};

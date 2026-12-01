@@ -67,6 +67,10 @@ export function onSession(e) {
     case "preparing":
       logLine(e.message);
       break;
+    case "frosty":
+      S.session.loader = "Frosty Mod Manager";
+      logLine(`Frosty Mod Manager applies the Frosty mods (its pack "${e.pack}") and starts the game`);
+      break;
     case "helper":
       if (e.status === "started") logLine(`Started ${e.name}`);
       else if (e.status === "running") logLine(`${e.name} is already running`);

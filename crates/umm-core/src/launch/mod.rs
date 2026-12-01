@@ -64,6 +64,11 @@ pub enum LaunchEvent {
     Started {
         pid: u32,
     },
+    /// Frosty Mod Manager applies the profile's Frosty mods, as its pack `pack`, and starts
+    /// the game.
+    Frosty {
+        pack: String,
+    },
     /// Launched through Steam; waiting for the game's process to appear.
     WaitingForGame,
     GameDetected,
@@ -481,6 +486,38 @@ impl Session {
             spec.args
                 .extend(g.launch_args(self, &def, &profile, &journal));
         }
+        // Frosty mods: Frosty Mod Manager applies them and starts the game, then closes.
+        let frosty = if proton && !self.frosty_mods(id, &profile).is_empty() {
+            Err(CoreError::Invalid(
+                "Frosty mods are applied by Frosty Mod Manager, which UMM cannot run under \
+                 Proton yet"
+                    .into(),
+            ))
+        } else {
+            self.prepare_frosty(&def.def, &profile)
+        };
+        let frosty = match frosty {
+            Ok(f) => f,
+            Err(e) => {
+                self.revert(id, false, &mut Faults::none())?;
+                self.end_subscriptions(id, reborrow(&mut steam), on_event);
+                return Err(e);
+            }
+        };
+        if let Some(f) = &frosty {
+            // A Steam game: Frosty starts it through Steam, which must be running for that.
+            if def_launch
+                .launch
+                .as_ref()
+                .is_some_and(|l| l.steam_relaunch != SteamRelaunch::None)
+            {
+                ensure_steam(find_steam());
+            }
+            on_event(LaunchEvent::Frosty {
+                pack: f.pack.clone(),
+            });
+            spec = frosty_spec(&def_launch, &profile, f);
+        }
 
         let event = |e| match e {
             umm_launch::Event::Started { pid } => LaunchEvent::Started { pid },
@@ -498,6 +535,10 @@ impl Session {
         // Publishers' launchers already open: one the launch starts is told from them.
         let launchers_before = umm_launch::launcher_pids().unwrap_or_default();
         let outcome = umm_launch::run(&spec, stop, &mut |e| on_event(event(e)));
+        // Frosty has closed once the run is over (it is followed with the game).
+        if let Some(f) = &frosty {
+            f.restore.put_back();
+        }
         let mut outcome = match outcome {
             Ok(o) => o,
             Err(e) => {
@@ -576,6 +617,25 @@ impl Session {
             played: outcome.duration,
             revert: report,
         })
+    }
+}
+
+/// Runs Frosty Mod Manager in place of the game: `-launch <pack>`, then the game's arguments.
+/// It looks for its mods folder from where it runs. Followed until the game and it have exited.
+fn frosty_spec(def: &GameDef, profile: &Profile, f: &crate::frosty::FrostyLaunch) -> LaunchSpec {
+    let mut args = vec!["-launch".to_string(), f.pack.clone()];
+    if let Some(l) = &def.launch {
+        args.extend(l.args.iter().cloned());
+    }
+    args.extend(profile.launch_args.iter().cloned());
+    let mut names = def.process_names();
+    names.push(crate::frosty::FROSTY_EXE.to_string());
+    LaunchSpec {
+        program: f.exe.clone(),
+        args,
+        env: Vec::new(),
+        cwd: f.exe.parent().map(Path::to_path_buf),
+        tracking: Tracking::names(names),
     }
 }
 
