@@ -335,7 +335,7 @@ impl umm_gamedef::GameKind for Larian {
         let g = larian_game(root)?;
         Some(umm_gamedef::Recognised {
             key: "larian",
-            label: Some("Divinity Engine (Larian)"),
+            label: Some("Divinity Engine"),
             exe: Some(g.exe.to_string()),
             own_mods: Some(umm_gamedef::BUILT_IN_MODS),
         })

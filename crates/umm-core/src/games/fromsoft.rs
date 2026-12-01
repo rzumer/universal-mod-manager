@@ -72,7 +72,7 @@ impl GameKind for FromSoft {
         let g = ME3_GAMES.iter().find(|g| has_file_ci(root, g.exe))?;
         Some(Recognised {
             key: "fromsoft",
-            label: Some("FromSoftware"),
+            label: Some("Custom engine (FromSoftware)"),
             exe: Some(g.exe.to_string()),
             own_mods: Some("me3"),
         })

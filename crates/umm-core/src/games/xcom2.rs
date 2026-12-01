@@ -134,7 +134,7 @@ impl umm_gamedef::GameKind for Xcom2 {
         };
         Some(umm_gamedef::Recognised {
             key: "xcom2",
-            label: Some("Unreal Engine 3 (XCOM 2)"),
+            label: Some("Unreal Engine 3"),
             exe: Some(exe.to_string()),
             own_mods: Some(umm_gamedef::BUILT_IN_MODS),
         })

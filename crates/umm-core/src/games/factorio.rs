@@ -250,7 +250,7 @@ impl umm_gamedef::GameKind for Factorio {
         (root.join(FACTORIO_EXE).is_file() && root.join("data/base/info.json").is_file()).then(
             || umm_gamedef::Recognised {
                 key: "factorio",
-                label: Some("Factorio (Wube)"),
+                label: Some("Custom engine (Wube Software)"),
                 exe: Some(FACTORIO_EXE.to_string()),
                 own_mods: Some(umm_gamedef::BUILT_IN_MODS),
             },

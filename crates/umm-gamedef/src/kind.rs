@@ -18,7 +18,9 @@ use std::sync::OnceLock;
 pub struct Recognised {
     /// The [`GameKind::key`] of the game it is.
     pub key: &'static str,
-    /// What to show as its engine, in place of the one its files say (`None`: that one).
+    /// What to show as its engine, in place of the one its files say (`None`: that one): the
+    /// engine's name, with a variant in brackets (`REDengine 4`), or `Custom engine (Studio)`
+    /// for one without a public name.
     pub label: Option<&'static str>,
     /// The exe to start it with (relative to its folder), in place of the largest.
     pub exe: Option<String>,

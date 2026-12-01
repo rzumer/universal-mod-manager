@@ -391,7 +391,7 @@ impl umm_gamedef::GameKind for Bannerlord {
         (has_file_ci(root, BANNERLORD_EXE) && has_file_ci(root, "Modules/Native/SubModule.xml"))
             .then(|| umm_gamedef::Recognised {
                 key: "bannerlord",
-                label: Some("TaleWorlds Engine (Bannerlord)"),
+                label: Some("TaleWorlds Engine"),
                 exe: Some(BANNERLORD_EXE.to_string()),
                 own_mods: Some(umm_gamedef::BUILT_IN_MODS),
             })
