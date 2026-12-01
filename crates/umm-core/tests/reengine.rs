@@ -40,6 +40,7 @@ fn reframework_and_its_mods_go_where_the_game_reads_them() {
         .unwrap();
     assert_eq!(d.def.launch.as_ref().unwrap().exe, "MonsterHunterRise.exe");
     assert!(d.notes.iter().any(|n| n.key == "reframework"));
+    assert_eq!(d.def.setup_label(), "REFramework with your own pack");
     let game = d.def.id.clone();
 
     // REFramework's zip: its proxy and the VR runtimes to leave out.

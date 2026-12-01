@@ -141,8 +141,10 @@ impl GameKind for ReEngine {
             })
     }
 
+    /// REFramework, which the user imports as a mod.
     fn own_mods(&self) -> Option<&'static str> {
-        Some("REFramework")
+        static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        Some(NAME.get_or_init(|| umm_gamedef::with_own_pack("REFramework")))
     }
 
     fn own_rules(&self, _def: &GameDef) -> Vec<InstallRule> {

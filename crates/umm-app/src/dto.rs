@@ -813,7 +813,7 @@ impl From<LoaderChoice> for LoaderChoiceDto {
             current_label: c
                 .current
                 .map(|s| s.label(c.ts_loader.as_deref(), c.own_mods, c.loader_app))
-                .unwrap_or_else(|| "Set by hand in game.toml".into()),
+                .unwrap_or_else(|| umm_core::SET_BY_HAND.into()),
             available: options(
                 &c.available,
                 c.ts_loader.as_deref(),

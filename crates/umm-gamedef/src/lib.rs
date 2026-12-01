@@ -35,7 +35,7 @@ pub use loaders::smapi::*;
 pub use loaders::unity_mod_manager::*;
 pub use loaders::{loader_kind, loader_name, min_loader_version, thunderstore_inject, LoaderKind};
 pub use relpath::{RelPath, RelPathError};
-pub use setup::{Community, LoaderSetup, BUILT_IN_MODS};
+pub use setup::{with_own_pack, Community, LoaderSetup, BUILT_IN_MODS, SET_BY_HAND};
 
 use globset::{GlobBuilder, GlobMatcher, GlobSet, GlobSetBuilder};
 use serde::{Deserialize, Serialize};

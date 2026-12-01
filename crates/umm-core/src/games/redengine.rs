@@ -166,10 +166,6 @@ impl GameKind for Cyberpunk {
         is(def, &[CYBERPUNK_EXE], CYBERPUNK_APP)
     }
 
-    fn own_mods(&self) -> Option<&'static str> {
-        None
-    }
-
     fn own_rules(&self, _def: &GameDef) -> Vec<InstallRule> {
         cyberpunk_rules()
     }
@@ -202,10 +198,6 @@ impl GameKind for Witcher3 {
 
     fn applies(&self, def: &GameDef) -> bool {
         is(def, WITCHER_EXES, WITCHER_APP)
-    }
-
-    fn own_mods(&self) -> Option<&'static str> {
-        None
     }
 
     fn own_rules(&self, _def: &GameDef) -> Vec<InstallRule> {

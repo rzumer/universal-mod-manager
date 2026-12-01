@@ -370,6 +370,7 @@ const SETUP_LABELS = {
   loader_app: "tModLoader",
 };
 const BUILT_IN_MODS = "Built-in mod support";
+const SET_BY_HAND = "Set by hand in game.toml";
 const setupOptions = (values) => values.map((value) => ({ value, label: SETUP_LABELS[value] }));
 // Terraria's: with tModLoader (a Steam app of its own), or with its own resource packs.
 const TERRARIA_SETUPS = [
@@ -386,7 +387,7 @@ function loaderChoice(game) {
   const current = l.defined;
   return {
     current,
-    currentLabel: (l.setups || []).find((o) => o.value === current)?.label || SETUP_LABELS[current] || "Set by hand in game.toml",
+    currentLabel: (l.setups || []).find((o) => o.value === current)?.label || SETUP_LABELS[current] || SET_BY_HAND,
     available: l.setups || setupOptions([...(l.community ? ["thunderstore"] : []), "bepinex", "generic"]),
     community: l.community,
     otherLoader: l.otherLoader,

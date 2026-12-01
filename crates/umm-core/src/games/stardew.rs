@@ -51,8 +51,10 @@ impl GameKind for Stardew {
             || def.detect.steam_app_id == Some(STEAM_APP)
     }
 
+    /// SMAPI, which the user imports as a mod.
     fn own_mods(&self) -> Option<&'static str> {
-        Some(Smapi.name())
+        static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        Some(NAME.get_or_init(|| umm_gamedef::with_own_pack(Smapi.name())))
     }
 
     fn own_rules(&self, _def: &GameDef) -> Vec<InstallRule> {

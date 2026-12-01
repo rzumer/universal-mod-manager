@@ -42,6 +42,7 @@ fn cyberpunk_mods_go_where_the_game_reads_them() {
     );
     let game = d.def.id.clone();
     assert!(d.notes.iter().any(|n| n.key == "cyberpunk"));
+    assert_eq!(d.def.setup_label(), umm_gamedef::BUILT_IN_MODS);
 
     import(
         &s,
@@ -92,6 +93,7 @@ fn witcher_mods_keep_their_own_folder_in_mods() {
         .unwrap();
     let game = d.def.id.clone();
     assert!(d.notes.iter().any(|n| n.key == "witcher3"));
+    assert_eq!(d.def.setup_label(), umm_gamedef::BUILT_IN_MODS);
 
     // A wrapper folder, then the mod's own: only the wrapper goes.
     import(

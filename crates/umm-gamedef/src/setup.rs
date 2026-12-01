@@ -37,6 +37,17 @@ pub const BEPINEX_PACK_MOD: &str = "bepinex";
 /// loader with a name.
 pub const BUILT_IN_MODS: &str = "Built-in mod support";
 
+/// What a game shows as its setup when its `game.toml` sets a mod loader UMM does not know.
+pub const SET_BY_HAND: &str = "Set by hand in game.toml";
+
+/// The name of a setup whose mod loader the user imports as a mod (BepInEx's pack, SMAPI's
+/// installer): "<loader> with your own pack". A loader UMM installs is "<loader> from
+/// Thunderstore"; one installed apart, which UMM finds, goes by its bare name (me3,
+/// tModLoader).
+pub fn with_own_pack(loader: &str) -> String {
+    format!("{loader} with your own pack")
+}
+
 impl LoaderSetup {
     /// The setup's name. `ts_loader` is the Thunderstore loader kind it uses or would use;
     /// the Thunderstore setup is named after it ("Shimloader from Thunderstore"). `own` is the
@@ -53,7 +64,7 @@ impl LoaderSetup {
                 "{} from Thunderstore",
                 loader_name(ts_loader.unwrap_or(BEPINEX_KIND))
             ),
-            LoaderSetup::Bepinex => "BepInEx with your own pack".into(),
+            LoaderSetup::Bepinex => with_own_pack(loader_name(BEPINEX_KIND)),
             LoaderSetup::Generic => own.unwrap_or("Generic (no mod loader)").into(),
             LoaderSetup::LoaderApp => loader_app.unwrap_or("Its mod loader app").into(),
         }
@@ -171,7 +182,9 @@ impl GameDef {
         let app = self.loader_app().map(|l| l.name);
         match (self.setup(), &self.loader) {
             (Some(s), _) => s.label(self.ts_loader(), self.own_mods(), app),
-            (None, Some(l)) => loader_name(&l.kind).to_string(),
+            (None, Some(l)) => loader_kind(&l.kind)
+                .map_or(SET_BY_HAND, |k| k.name())
+                .into(),
             (None, None) => LoaderSetup::Generic.label(None, self.own_mods(), app),
         }
     }
@@ -287,6 +300,20 @@ target = ""
 
     fn def() -> GameDef {
         GameDef::parse_game(UNREAL, Path::new("game.toml"), "trip").unwrap()
+    }
+
+    #[test]
+    fn a_loader_set_by_hand_shows_its_name_when_umm_knows_it() {
+        let with = |kind: &str| {
+            let mut d = def();
+            d.loader = Some(Loader {
+                kind: kind.into(),
+                ..crate::me3_loader()
+            });
+            d.setup_label()
+        };
+        assert_eq!(with("melonloader"), "MelonLoader");
+        assert_eq!(with("asi"), SET_BY_HAND);
     }
 
     #[test]

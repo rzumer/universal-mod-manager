@@ -84,7 +84,7 @@ pub use umm_store::{
     Profile, ProfileEntry, StoreError, Verify, DEFAULT_PROFILE,
 };
 
-pub use umm_gamedef::LoaderSetup;
+pub use umm_gamedef::{LoaderSetup, SET_BY_HAND};
 pub use umm_sources::net::{Http, UreqHttp};
 pub use umm_sources::thunderstore::Ecosystem;
 pub use umm_sources::{Site, SourceError};
