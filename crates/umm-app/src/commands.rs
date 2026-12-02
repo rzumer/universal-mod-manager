@@ -28,8 +28,10 @@ where
     .map_err(|e| e.to_string())?
 }
 
-fn recovery_results(s: &Session) -> Vec<RecoveryDto> {
-    s.recover_all(false)
+/// Reverts interrupted deployments, but that of `playing`, the game being played now: its
+/// session restores the folder itself.
+fn recovery_results(s: &Session, playing: Option<&str>) -> Vec<RecoveryDto> {
+    s.recover_all_but(false, playing)
         .into_iter()
         .map(|(game, r)| match r {
             Ok(Some(rep)) => RecoveryDto {
@@ -56,13 +58,18 @@ fn recovery_results(s: &Session) -> Vec<RecoveryDto> {
 
 /// Called once when the window loads: reverts interrupted deployments (games still running are
 /// skipped and reported) and lists invalid game definitions.
+///
+/// Loaded again (its WebView2 process died, see [`crate::webview`]), the window finds the game
+/// being played, if any, which the session goes on with.
 #[tauri::command]
 pub async fn startup(state: State<'_, AppState>) -> Res<StartupDto> {
-    blocking(&state, |s| {
+    let playing = state.active.lock().ok().and_then(|a| a.clone());
+    blocking(&state, move |s| {
         let (_, errors) = s.defs();
         Ok(StartupDto {
             data_dir: s.data().root().display().to_string(),
-            recovery: recovery_results(s),
+            recovery: recovery_results(s, playing.as_deref()),
+            playing,
             def_errors: errors.into_iter().map(|e| e.to_string()).collect(),
             upgraded: s.data().upgraded().map(|u| crate::dto::UpgradeDto {
                 from: u.from,
@@ -77,7 +84,8 @@ pub async fn startup(state: State<'_, AppState>) -> Res<StartupDto> {
 
 #[tauri::command]
 pub async fn recover_all(state: State<'_, AppState>) -> Res<Vec<RecoveryDto>> {
-    blocking(&state, |s| Ok(recovery_results(s))).await
+    let playing = state.active.lock().ok().and_then(|a| a.clone());
+    blocking(&state, move |s| Ok(recovery_results(s, playing.as_deref()))).await
 }
 
 fn game_dtos(s: &Session) -> Result<Vec<GameDto>, umm_core::CoreError> {

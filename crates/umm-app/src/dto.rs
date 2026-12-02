@@ -729,6 +729,8 @@ pub struct StartupDto {
     /// The data folder was upgraded from an older format as UMM opened it: what changed, and
     /// where its records from before are.
     pub upgraded: Option<UpgradeDto>,
+    /// The game being played (the window was loaded again during its session).
+    pub playing: Option<String>,
 }
 
 #[derive(Serialize)]

@@ -88,6 +88,44 @@ pub enum LaunchError {
 
 const POLL: Duration = Duration::from_millis(250);
 
+/// How long following the game's processes may keep failing before the session gives up on
+/// it: a system short of memory refuses to list processes for a while ("the paging file is
+/// too small", os error 1455) while the game goes on running.
+const TOLERATED: Duration = Duration::from_secs(120);
+
+/// Answers from a check that may fail for a while: `None` (not known) while it does, and
+/// its error only once failures have lasted their allowance.
+struct Lenient {
+    failing_since: Option<Instant>,
+    tolerated: Duration,
+}
+
+impl Lenient {
+    fn new(tolerated: Duration) -> Self {
+        Lenient {
+            failing_since: None,
+            tolerated,
+        }
+    }
+
+    fn check<T>(&mut self, r: io::Result<T>) -> io::Result<Option<T>> {
+        match r {
+            Ok(v) => {
+                self.failing_since = None;
+                Ok(Some(v))
+            }
+            Err(e) => {
+                let since = *self.failing_since.get_or_insert_with(Instant::now);
+                if since.elapsed() >= self.tolerated {
+                    Err(e)
+                } else {
+                    Ok(None)
+                }
+            }
+        }
+    }
+}
+
 /// Starts the game and blocks until it has exited. `stop` is polled while waiting; when it
 /// returns true the call returns at once with `abandoned` set and the game left running.
 pub fn run(
@@ -160,6 +198,8 @@ fn run_job(
     let mut exit_code = None;
     let mut root_gone = false;
     let mut launcher_seen = false;
+    // A listing refused for a while (the system short of memory) leaves it as it was.
+    let (mut ids_ok, mut names_ok) = (Lenient::new(TOLERATED), Lenient::new(TOLERATED));
     loop {
         if !root_gone {
             if let Ok(Some(status)) = child.try_wait() {
@@ -167,25 +207,31 @@ fn run_job(
                 root_gone = true;
             }
         }
-        let ids = job.process_ids().map_err(LaunchError::Track)?;
-        if ids.is_empty() {
-            break;
-        }
-        // What is left, by name. A publisher's launcher the game started (a redirect) is in
-        // the job, and may stay in the tray long after the game has gone: once nothing else
-        // is left, the session is over (the caller decides whether to wait for a relaunch).
-        let left: Vec<String> = processes()
+        if let Some(ids) = ids_ok
+            .check(job.process_ids())
             .map_err(LaunchError::Track)?
-            .into_iter()
-            .filter(|(pid, _)| ids.contains(pid))
-            .map(|(_, n)| n)
-            .collect();
-        let launchers = left.iter().filter(|n| is_launcher(n)).count();
-        launcher_seen |= launchers > 0;
-        // Every process named (one exiting meanwhile has no name), and the one UMM started
-        // gone (a game's own exe may be called `Launcher.exe`).
-        if root_gone && launchers == left.len() && left.len() == ids.len() {
-            break;
+        {
+            if ids.is_empty() {
+                break;
+            }
+            // What is left, by name. A publisher's launcher the game started (a redirect) is
+            // in the job, and may stay in the tray long after the game has gone: once nothing
+            // else is left, the session is over (the caller decides whether to wait for a
+            // relaunch).
+            if let Some(procs) = names_ok.check(processes()).map_err(LaunchError::Track)? {
+                let left: Vec<String> = procs
+                    .into_iter()
+                    .filter(|(pid, _)| ids.contains(pid))
+                    .map(|(_, n)| n)
+                    .collect();
+                let launchers = left.iter().filter(|n| is_launcher(n)).count();
+                launcher_seen |= launchers > 0;
+                // Every process named (one exiting meanwhile has no name), and the one UMM
+                // started gone (a game's own exe may be called `Launcher.exe`).
+                if root_gone && launchers == left.len() && left.len() == ids.len() {
+                    break;
+                }
+            }
         }
         if stop() {
             return Ok(Outcome {
@@ -266,9 +312,31 @@ fn wait_names(
     stop: &dyn Fn() -> bool,
     on_event: &mut dyn FnMut(Event),
 ) -> io::Result<Outcome> {
+    wait_running(
+        &mut || is_any_running(names),
+        TOLERATED,
+        appear_timeout,
+        grace,
+        stop,
+        on_event,
+    )
+}
+
+/// [`wait_names`], with `running` saying whether the game runs. A check that fails for less
+/// than `tolerated` is taken as no news: before the game appears it has not; after, it still
+/// runs.
+fn wait_running(
+    running: &mut dyn FnMut() -> io::Result<bool>,
+    tolerated: Duration,
+    appear_timeout: Duration,
+    grace: Duration,
+    stop: &dyn Fn() -> bool,
+    on_event: &mut dyn FnMut(Event),
+) -> io::Result<Outcome> {
+    let mut ok = Lenient::new(tolerated);
     on_event(Event::WaitingForProcess);
     let t0 = Instant::now();
-    while !is_any_running(names)? {
+    while ok.check(running())? != Some(true) {
         if t0.elapsed() >= appear_timeout {
             return Ok(Outcome::default());
         }
@@ -283,7 +351,7 @@ fn wait_names(
     on_event(Event::ProcessDetected);
     let mut last_seen = Instant::now();
     while last_seen.elapsed() < grace {
-        if is_any_running(names)? {
+        if ok.check(running())? != Some(false) {
             last_seen = Instant::now();
         }
         if stop() {
@@ -387,8 +455,19 @@ pub fn await_relaunch(
     let is_game = |n: &str| names.iter().any(|g| g.eq_ignore_ascii_case(n));
     let t0 = Instant::now();
     let mut announced = false;
+    let mut ok = Lenient::new(TOLERATED);
     loop {
-        let procs = processes()?;
+        // Not listed for now (the system short of memory): asked again.
+        let Some(procs) = ok.check(processes())? else {
+            if stop() {
+                return Ok(Some(Outcome {
+                    abandoned: true,
+                    ..Default::default()
+                }));
+            }
+            sleep(POLL);
+            continue;
+        };
         if procs.iter().any(|(_, n)| is_game(n)) {
             break;
         }
@@ -424,7 +503,8 @@ pub fn await_relaunch(
     let started = Instant::now();
     let mut last_seen = Instant::now();
     while last_seen.elapsed() < relaunch.grace {
-        if is_any_running(names)? {
+        // Not known for now: still running.
+        if ok.check(is_any_running(names))? != Some(false) {
             last_seen = Instant::now();
         }
         if stop() {
@@ -468,12 +548,24 @@ pub fn await_app(
     const NOTICE: Duration = Duration::from_secs(2);
     let mut again: Option<Outcome> = None;
     let mut quick = quick;
+    let mut ok = Lenient::new(TOLERATED);
     loop {
         let idle = Instant::now();
         let mut announced = false;
         loop {
-            if is_any_running(names)? {
-                break;
+            match ok.check(is_any_running(names))? {
+                Some(true) => break,
+                Some(false) => {}
+                // Not known for now (the system short of memory): asked again.
+                None => {
+                    if stop() {
+                        let mut o = again.unwrap_or_default();
+                        o.abandoned = true;
+                        return Ok(Some(o));
+                    }
+                    sleep(POLL);
+                    continue;
+                }
             }
             let held = app_running() == Some(true);
             let over = if held {
@@ -499,7 +591,7 @@ pub fn await_app(
         let started = Instant::now();
         let mut last_seen = Instant::now();
         while last_seen.elapsed() < relaunch.grace {
-            if is_any_running(names)? {
+            if ok.check(is_any_running(names))? != Some(false) {
                 last_seen = Instant::now();
             }
             if stop() {
@@ -583,6 +675,60 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
+
+    fn refused() -> io::Error {
+        io::Error::other("The paging file is too small for this operation to complete")
+    }
+
+    #[test]
+    fn a_check_failing_for_a_while_is_no_news() {
+        let mut ok = Lenient::new(Duration::from_millis(200));
+        assert_eq!(ok.check(Ok(1)).unwrap(), Some(1));
+        assert_eq!(ok.check::<u8>(Err(refused())).unwrap(), None);
+        // An answer in between starts the allowance again.
+        assert_eq!(ok.check(Ok(2)).unwrap(), Some(2));
+        assert_eq!(ok.check::<u8>(Err(refused())).unwrap(), None);
+        sleep(Duration::from_millis(250));
+        assert!(ok.check::<u8>(Err(refused())).is_err());
+    }
+
+    #[test]
+    fn a_game_is_followed_through_listings_refused_for_a_while() {
+        // Not yet, refused, running, refused twice (still running), then gone.
+        let mut answers = vec![
+            Ok(false),
+            Err(refused()),
+            Ok(true),
+            Err(refused()),
+            Err(refused()),
+            Ok(false),
+        ]
+        .into_iter();
+        let mut events = Vec::new();
+        let out = wait_running(
+            &mut || answers.next().unwrap_or(Ok(false)),
+            Duration::from_secs(60),
+            Duration::from_secs(60),
+            Duration::from_millis(600),
+            &|| false,
+            &mut |e| events.push(e),
+        )
+        .unwrap();
+        assert!(out.appeared && !out.abandoned);
+        assert_eq!(events, [Event::WaitingForProcess, Event::ProcessDetected]);
+
+        // Refused for longer than allowed: the session says so.
+        let err = wait_running(
+            &mut || Err(refused()),
+            Duration::from_millis(100),
+            Duration::from_secs(60),
+            Duration::from_secs(1),
+            &|| false,
+            &mut |_| {},
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("paging file"), "{err}");
+    }
 
     /// Run by [`StandIn`]: a game process that runs for `UMM_STAND_IN_MS`, then exits.
     #[test]

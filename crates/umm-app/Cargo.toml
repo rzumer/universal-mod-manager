@@ -24,6 +24,10 @@ rfd = { version = "0.18", default-features = false, features = ["common-controls
 serde.workspace = true
 serde_json.workspace = true
 
+# The main window's WebView2, to load its page again when its process dies (Tauri's own).
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }
 tempfile.workspace = true

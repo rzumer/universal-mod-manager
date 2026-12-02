@@ -77,6 +77,7 @@ fn setup(exe: &str) -> Fx {
         pending_link: Arc::new(Mutex::new(None)),
         nexus_download: Arc::new(Mutex::new(None)),
         update: Arc::new(Mutex::new(None)),
+        window_lost: Arc::new(AtomicBool::new(false)),
     };
     let app = mock_builder()
         .manage(state)

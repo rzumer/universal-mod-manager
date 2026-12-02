@@ -895,9 +895,19 @@ impl Session {
         &self,
         discard_if_game_missing: bool,
     ) -> Vec<(String, Result<Option<RevertReport>>)> {
+        self.recover_all_but(discard_if_game_missing, None)
+    }
+
+    /// [`Self::recover_all`], but for `playing`, a game whose session is going on.
+    pub fn recover_all_but(
+        &self,
+        discard_if_game_missing: bool,
+        playing: Option<&str>,
+    ) -> Vec<(String, Result<Option<RevertReport>>)> {
         self.data
             .games_with_data()
             .into_iter()
+            .filter(|id| Some(id.as_str()) != playing)
             .filter(|id| self.data.game(id).journal_path().exists())
             .map(|id| {
                 let r = self.revert(&id, discard_if_game_missing, &mut Faults::none());

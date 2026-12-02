@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { importPaths } from "./actions.js";
-import { onSession } from "./session.js";
+import { logLine, onSession } from "./session.js";
 import { loadGames, refreshAll, refreshStatus } from "./data.js";
 import { $, h, action } from "./dom.js";
 import { renderSidebar } from "./sidebar.js";
@@ -88,6 +88,12 @@ async function main() {
   renderMain();
   S.startup = await attempt(api.startup);
   if (S.startup) showStartup(S.startup);
+  // Loaded again while a game is played (the window's page had died): its session goes on.
+  if (S.startup?.playing) {
+    S.session = { game: S.startup.playing, phase: "running", log: [] };
+    S.gameId = S.startup.playing;
+    logLine("UMM's window was loaded again while the game runs; UMM restores its folder when it exits");
+  }
   await refreshAll();
   // Started from a Thunderstore install link.
   const link = await attempt(api.takePendingLink);

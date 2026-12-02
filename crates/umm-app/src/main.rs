@@ -16,6 +16,7 @@ mod steam;
 mod tests;
 mod tools;
 mod update;
+mod webview;
 mod window;
 
 /// Every command the webview may call. A macro so tests can build the same handler.
@@ -172,6 +173,9 @@ pub struct AppState {
     pub nexus_download: Arc<Mutex<Option<nexus::PendingDownload>>>,
     /// The newer release of UMM last found, if any.
     pub update: Arc<Mutex<Option<umm_core::update::Release>>>,
+    /// The main window's WebView2 died for good (see [`webview`]): it closes without asking
+    /// the page, which cannot answer.
+    pub window_lost: Arc<AtomicBool>,
 }
 
 fn link_in(args: impl IntoIterator<Item = String>) -> Option<String> {
@@ -226,7 +230,9 @@ fn main() {
         pending_link: Arc::new(Mutex::new(link_in(std::env::args()))),
         nexus_download: Arc::new(Mutex::new(None)),
         update: Arc::new(Mutex::new(None)),
+        window_lost: Arc::new(AtomicBool::new(false)),
     };
+    let window_lost = Arc::clone(&state.window_lost);
     let data = state.session.data().root().to_path_buf();
     let kept = data.clone();
 
@@ -249,6 +255,7 @@ fn main() {
         .setup(move |app| {
             if let Some(w) = app.get_webview_window("main") {
                 window::restore(&w, &data);
+                webview::watch(&w, Arc::clone(&window_lost));
             }
             Ok(())
         })
@@ -277,7 +284,10 @@ fn main() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let state = window.app_handle().state::<AppState>();
                 let busy = state.active.lock().map(|a| a.is_some()).unwrap_or(false);
-                if busy && !state.stop.load(Ordering::SeqCst) {
+                // A window whose page is gone cannot ask: it closes, as "Close anyway" would.
+                if busy && state.window_lost.load(Ordering::SeqCst) {
+                    state.stop.store(true, Ordering::SeqCst);
+                } else if busy && !state.stop.load(Ordering::SeqCst) {
                     api.prevent_close();
                     let _ = window.emit("close-blocked", ());
                 }
