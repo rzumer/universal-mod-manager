@@ -38,8 +38,30 @@ export async function loadGames() {
     if (kept.profile) S.profileName = kept.profile;
     if (kept.tab) S.tab = kept.tab;
   }
+  // Else the game shown when UMM last closed, if it is still there.
+  if (!S.gameId) {
+    const last = lastGame();
+    if (last && S.games.some((g) => g.id === last)) S.gameId = last;
+  }
   if (!S.gameId && S.games.length) S.gameId = S.games[0].id;
   renderSidebar();
+}
+
+/// The game shown last, kept between runs of UMM: opened first at the next start.
+const KEY_LAST_GAME = "umm.lastGame";
+function lastGame() {
+  try {
+    return localStorage.getItem(KEY_LAST_GAME);
+  } catch {
+    return null;
+  }
+}
+function keepLastGame(id) {
+  try {
+    localStorage.setItem(KEY_LAST_GAME, id);
+  } catch {
+    /* not kept */
+  }
 }
 
 /// Reads the games' status again (found, deployed, running), as Steam or the user may have
@@ -76,6 +98,7 @@ export async function loadGame() {
     renderMain();
     return;
   }
+  keepLastGame(S.gameId);
   const d = await attempt(() => api.gameDetails(S.gameId));
   if (!d) return;
   S.details = d;
