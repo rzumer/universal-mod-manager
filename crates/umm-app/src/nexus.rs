@@ -271,6 +271,8 @@ pub fn nexus_download_pass(state: State<'_, AppState>, path: String) -> Res<()> 
 pub struct NexusUpdateDto {
     pub id: String,
     pub name: String,
+    /// Its Nexus game, as in `nexusmods.com/<domain>/`.
+    pub domain: String,
     pub mod_id: u64,
     pub version: Option<String>,
     /// `current`, `newer`, `outdated` or `gone`.
@@ -972,6 +974,7 @@ pub async fn nexus_updates(state: State<'_, AppState>, game: String) -> Res<Vec<
                 NexusUpdateDto {
                     id: u.id,
                     name: u.name,
+                    domain: u.nexus.domain.clone(),
                     mod_id: u.nexus.mod_id,
                     version: u.nexus.version,
                     state,

@@ -1322,7 +1322,7 @@ More text.` : "",
   nexus_updates: ({ game }) =>
     mods[game].filter((m) => m.nexusMod).map((m) => {
       const newer = m.nexusMod === 77 && m.nexusFile === 3900;
-      return { id: m.id, name: m.name, modId: m.nexusMod, version: m.version, state: newer ? "newer" : "current", newFileId: newer ? 4100 : null, newVersion: newer ? "2.0.1" : null };
+      return { id: m.id, name: m.name, domain: "examplegame", modId: m.nexusMod, version: m.version, state: newer ? "newer" : "current", newFileId: newer ? 4100 : null, newVersion: newer ? "2.0.1" : null };
     }),
   open_nexus_page: () => null,
   gb_game: ({ game }) => {

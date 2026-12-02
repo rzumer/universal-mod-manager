@@ -380,7 +380,7 @@ impl Session {
             .iter()
             .map(|(n, v)| Want::new(n, v.clone(), PinIntent::Keep))
             .collect::<Vec<_>>();
-        self.install_with(id, &wants, profile, choice, progress, None)
+        self.install_with(id, &wants, profile, choice, progress, None, false)
     }
 
     /// Looks up a package by `Owner-Name`, including one the game's community does not list
@@ -450,7 +450,15 @@ impl Session {
             version,
             PinIntent::Keep,
         )];
-        self.install_with(id, &wants, profile, choice, progress, Some(found.package))
+        self.install_with(
+            id,
+            &wants,
+            profile,
+            choice,
+            progress,
+            Some(found.package),
+            false,
+        )
     }
 
     /// Every stored version of each installed package.
@@ -533,6 +541,9 @@ impl Session {
         Ok(())
     }
 
+    /// `updating`: an update of installed packages, which leaves the profile's packages on or
+    /// off, and in it or not, as they were (a new dependency is added, on).
+    #[allow(clippy::too_many_arguments)]
     fn install_with(
         &self,
         id: &str,
@@ -541,6 +552,7 @@ impl Session {
         choice: PinConflictChoice,
         progress: &mut dyn FnMut(&str),
         extra: Option<Package>,
+        updating: bool,
     ) -> Result<TsInstallReport> {
         let (def, community, eco) = self.ts_game(id)?;
         let m = Self::ts_match(&eco, &community);
@@ -950,8 +962,13 @@ impl Session {
         }
         for name in &plan.all {
             let mod_id = package_mod_id(name);
+            let installed_before = stored.iter().any(|s| s.mod_id == mod_id);
             match p.mods.iter_mut().find(|e| e.id == mod_id) {
+                // An update leaves a package of the profile on or off as it was.
+                Some(_) if updating => {}
                 Some(e) => e.enabled = true,
+                // And adds to the profile only what it newly needs.
+                None if updating && installed_before => {}
                 None => p.mods.push(ProfileEntry::new(mod_id, true)),
             }
         }
@@ -1020,7 +1037,7 @@ impl Session {
         if wants.is_empty() {
             return Ok(TsInstallReport::default());
         }
-        self.install_with(id, &wants, profile, choice, progress, None)
+        self.install_with(id, &wants, profile, choice, progress, None, true)
     }
 
     /// Lifts `profile`'s pin on a package: it follows the latest installed version again,
@@ -1157,7 +1174,7 @@ impl Session {
             Some(version.to_string()),
             PinIntent::Pin,
         )];
-        self.install_with(id, &wants, profile, choice, progress, None)
+        self.install_with(id, &wants, profile, choice, progress, None, false)
     }
 
     /// Installs packages each pinned in `profile` at the version given (an imported
@@ -1180,6 +1197,7 @@ impl Session {
             PinConflictChoice::Ignore,
             progress,
             None,
+            false,
         )
     }
 

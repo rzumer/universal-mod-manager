@@ -115,6 +115,50 @@ fn pin(s: &Session, profile: &str, id: &str) -> Option<String> {
 }
 
 #[test]
+fn an_update_leaves_profiles_as_they_were() {
+    let tmp = tempfile::tempdir().unwrap();
+    let s = session(tmp.path());
+    let ask = PinConflictChoice::Ask;
+    s.ts_install_version(GAME, "Lib-Core", "1.0.0", DEFAULT_PROFILE, ask, &mut |_| {})
+        .unwrap();
+    s.ts_unpin(GAME, "Lib-Core", DEFAULT_PROFILE).unwrap();
+    // Off in Default; not in Other.
+    let mut p = s.profile(GAME, DEFAULT_PROFILE).unwrap();
+    p.mods
+        .iter_mut()
+        .find(|e| e.id == "lib-core")
+        .unwrap()
+        .enabled = false;
+    s.save_profile(GAME, &p).unwrap();
+    s.create_profile(GAME, "Other", None).unwrap();
+
+    s.ts_update(GAME, &[], "Other", ask, &mut |_| {}).unwrap();
+    let version = |s: &Session| {
+        s.mods(GAME)
+            .unwrap()
+            .into_iter()
+            .find(|m| m.id == "lib-core")
+            .and_then(|m| m.version)
+    };
+    assert_eq!(version(&s).as_deref(), Some("2.0.0"));
+    assert!(!s
+        .profile(GAME, "Other")
+        .unwrap()
+        .mods
+        .iter()
+        .any(|e| e.id == "lib-core"));
+    let core = |s: &Session| {
+        s.profile(GAME, DEFAULT_PROFILE)
+            .unwrap()
+            .mods
+            .into_iter()
+            .find(|e| e.id == "lib-core")
+            .unwrap()
+    };
+    assert!(!core(&s).enabled);
+}
+
+#[test]
 fn a_profile_pinned_to_a_version_keeps_it_while_the_others_follow_the_latest() {
     let tmp = tempfile::tempdir().unwrap();
     let s = session(tmp.path());

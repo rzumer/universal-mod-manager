@@ -99,6 +99,8 @@ export async function loadGame() {
     return;
   }
   keepLastGame(S.gameId);
+  // Its mods' updates, checked by itself when not lately (see updates.js).
+  setTimeout(() => import("./updates.js").then((u) => u.autoCheck()), 1500);
   const d = await attempt(() => api.gameDetails(S.gameId));
   if (!d) return;
   S.details = d;
