@@ -4,13 +4,14 @@
 //! the browser process itself dies, nothing can load it again: the window is then let close
 //! without asking the page first ([`crate::AppState::window_lost`]).
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use tauri::WebviewWindow;
 
 /// Watches the window's WebView2 processes; `lost` is set when its browser process dies.
 #[cfg(windows)]
 pub fn watch(w: &WebviewWindow, lost: Arc<AtomicBool>) {
+    use std::sync::atomic::Ordering;
     use webview2_com::Microsoft::Web::WebView2::Win32::*;
     use webview2_com::ProcessFailedEventHandler;
     let _ = w.with_webview(move |wv| {
