@@ -733,6 +733,13 @@ impl Session {
         }
         let mut p = umm_store::load_profile(&game, from)?;
         let saved = umm_store::profile_saved(&game, from);
+        let old = game.profiles_dir().join(format!("{from}.toml"));
+        // A change of case only: the file itself takes the new name first (one file to
+        // Windows, two to Linux), then is saved with it.
+        let case_only = from.eq_ignore_ascii_case(to);
+        if saved && case_only {
+            move_dir(&old, &game.profiles_dir().join(format!("{to}.toml")))?;
+        }
         p.name = to.to_string();
         // Checks the new name makes a file name.
         game.ensure()?;
@@ -742,9 +749,7 @@ impl Session {
             )),
             e => e.into(),
         })?;
-        let old = game.profiles_dir().join(format!("{from}.toml"));
-        // A change of case only: the file just saved is the old one on Windows.
-        if saved && !from.eq_ignore_ascii_case(to) {
+        if saved && !case_only {
             fs::remove_file(&old).ctx(|| format!("removing {}", old.display()))?;
         }
         for (a, b) in [
@@ -954,9 +959,8 @@ pub(crate) fn not_through_proton(name: &str) -> CoreError {
     ))
 }
 
-/// Whether a file is a Windows program (it starts as one: `MZ`), whatever its name.
-/// Moves a folder of a profile's to its new name, when it has one. A change of case alone
-/// goes through another name, as Windows takes the two for the same folder.
+/// Moves a profile's file or folder to its new name, when it has one. A change of case alone
+/// goes through another name, as Windows takes the two for the same file (and Linux, for two).
 pub(crate) fn move_dir(from: &Path, to: &Path) -> Result<()> {
     if !from.exists() || from == to {
         return Ok(());
@@ -985,6 +989,7 @@ pub(crate) fn move_dir(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Whether a file is a Windows program (it starts as one: `MZ`), whatever its name.
 pub(crate) fn is_windows_program(path: &Path) -> bool {
     use std::io::Read;
     let mut magic = [0u8; 2];

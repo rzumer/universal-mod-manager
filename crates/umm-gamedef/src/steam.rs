@@ -365,32 +365,31 @@ fn engine_of(root: &Path, exes: &mut Vec<String>) -> (Engine, Option<String>) {
 
 /// The engine of a game UMM has no rules for, when its files name it.
 fn other_engine(root: &Path, exes: &[String]) -> Option<&'static str> {
-    let names = lowercase_names(root);
-    let named = |f: &dyn Fn(&str) -> bool| names.iter().any(|n| f(n));
-    // A file with this extension in `dir` that starts with `magic`.
-    let packed = |dir: &Path, names: &[String], ext: &str, magic: &[u8]| {
-        names
+    let entries = entries_of(root);
+    let named = |f: &dyn Fn(&str) -> bool| entries.iter().any(|(n, _)| f(n));
+    // A file with this extension in `dir` (its entries) that starts with `magic`.
+    let packed = |entries: &[(String, PathBuf)], ext: &str, magic: &[u8]| {
+        entries
             .iter()
-            .filter(|n| n.ends_with(ext))
-            .any(|n| starts_with(&dir.join(n), magic))
+            .filter(|(n, _)| n.ends_with(ext))
+            .any(|(_, path)| starts_with(path, magic))
     };
+    // A folder of the game's, whatever the case of its name (Linux tells them apart).
+    let folder = |rel: &str| find_rel_ci(root, rel).map_or_else(Vec::new, |d| entries_of(&d));
     // Godot and Adventure Game Studio: their data at the end of the exe, or beside it.
     let tails: Vec<Vec<u8>> = exes.iter().filter_map(|e| tail(&root.join(e))).collect();
-    if tails.iter().any(|t| t.ends_with(GODOT_PACK)) || packed(root, &names, ".pck", GODOT_PACK) {
+    if tails.iter().any(|t| t.ends_with(GODOT_PACK)) || packed(&entries, ".pck", GODOT_PACK) {
         return Some("Godot");
     }
-    if tails.iter().any(|t| t[..] == AGS_EXE[..]) || packed(root, &names, ".ags", AGS_DATA) {
+    if tails.iter().any(|t| t[..] == AGS_EXE[..]) || packed(&entries, ".ags", AGS_DATA) {
         return Some("Adventure Game Studio");
     }
     // Ren'Py: its own package, or its game's archives.
-    let game = root.join("game");
-    if exists_rel_ci(root, "renpy/__init__.py")
-        || packed(&game, &lowercase_names(&game), ".rpa", b"RPA-")
-    {
+    if exists_rel_ci(root, "renpy/__init__.py") || packed(&folder("game"), ".rpa", b"RPA-") {
         return Some("Ren'Py");
     }
     // Frostbite: its layout of the game's data, obfuscated (`00 D1 CE` and a version).
-    if starts_with(&root.join("Data").join("layout.toc"), FROSTBITE_TOC) {
+    if find_rel_ci(root, "Data/layout.toc").is_some_and(|toc| starts_with(&toc, FROSTBITE_TOC)) {
         return Some("Frostbite");
     }
     let engines: &[(&'static str, &[&str])] = &[
@@ -427,11 +426,11 @@ fn other_engine(root: &Path, exes: &[String]) -> Option<&'static str> {
         ("rgss2", ".rgss2a", "RPG Maker VX"),
         ("rgss3", ".rgss3a", "RPG Maker VX Ace"),
     ];
-    let system = lowercase_names(&root.join("System"));
+    let system = folder("System");
     for (player, archive, name) in rgss {
-        let is_player = |n: &&String| n.starts_with(player) && n.ends_with(".dll");
-        if names.iter().chain(&system).any(|n| is_player(&n))
-            || packed(root, &names, archive, RGSS_ARCHIVE)
+        let is_player = |n: &str| n.starts_with(player) && n.ends_with(".dll");
+        if entries.iter().chain(&system).any(|(n, _)| is_player(n))
+            || packed(&entries, archive, RGSS_ARCHIVE)
         {
             return Some(name);
         }
@@ -440,9 +439,9 @@ fn other_engine(root: &Path, exes: &[String]) -> Option<&'static str> {
     let bundled = |emulator: &str| {
         let is_it = |n: &str| n == emulator || (n.starts_with(emulator) && n.ends_with(".exe"));
         named(&is_it)
-            || names
+            || entries
                 .iter()
-                .any(|d| lowercase_names(&root.join(d)).iter().any(|n| is_it(n)))
+                .any(|(_, d)| entries_of(d).iter().any(|(n, _)| is_it(n)))
     };
     if bundled("dosbox") {
         return Some("DOSBox");
@@ -484,31 +483,34 @@ fn tail(path: &Path) -> Option<Vec<u8>> {
     Some(t)
 }
 
-/// The names in `dir`, in lower case (none when it is not a folder).
-fn lowercase_names(dir: &Path) -> Vec<String> {
+/// What is in `dir` (nothing when it is not a folder): each name in lower case, to compare,
+/// with its real path, to open (Linux tells `Game.rgssad` from `game.rgssad`).
+fn entries_of(dir: &Path) -> Vec<(String, PathBuf)> {
     fs::read_dir(dir)
         .map(|rd| {
             rd.flatten()
-                .map(|e| e.file_name().to_string_lossy().to_lowercase())
+                .map(|e| (e.file_name().to_string_lossy().to_lowercase(), e.path()))
                 .collect()
         })
         .unwrap_or_default()
 }
 
-/// Whether `rel` (`/`-separated) exists under `root`, matched without regard to case.
-fn exists_rel_ci(root: &Path, rel: &str) -> bool {
+/// The real path of `rel` (`/`-separated) under `root`, matched without regard to case.
+fn find_rel_ci(root: &Path, rel: &str) -> Option<PathBuf> {
     let mut path = root.to_path_buf();
     for part in rel.split('/') {
         let found = fs::read_dir(&path).ok().and_then(|rd| {
             rd.flatten()
                 .find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(part))
-        });
-        match found {
-            Some(e) => path = e.path(),
-            None => return false,
-        }
+        })?;
+        path = found.path();
     }
-    true
+    Some(path)
+}
+
+/// Whether `rel` (`/`-separated) exists under `root`, matched without regard to case.
+fn exists_rel_ci(root: &Path, rel: &str) -> bool {
+    find_rel_ci(root, rel).is_some()
 }
 
 fn starts_with(path: &Path, magic: &[u8]) -> bool {
