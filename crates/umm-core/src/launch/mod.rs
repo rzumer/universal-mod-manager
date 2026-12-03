@@ -494,7 +494,9 @@ impl Session {
                     .into(),
             ))
         } else {
-            self.prepare_frosty(&def.def, &profile)
+            self.prepare_frosty(&def.def, &profile, &mut |m| {
+                on_event(LaunchEvent::Preparing(m.to_string()))
+            })
         };
         let frosty = match frosty {
             Ok(f) => f,

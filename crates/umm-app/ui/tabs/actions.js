@@ -64,12 +64,12 @@ function frostyAction(d, playing) {
       h(
         "p",
         { class: "muted" },
-        "Frosty mods (.fbmod) require Frosty Mod Manager. UMM launches the game with it when needed. Open it once and pick the game before the first launch.",
+        "Frosty mods (.fbmod) require Frosty Mod Manager. UMM launches the game with it when needed, and downloads it the first time.",
       ),
       h(
         "p",
         { class: "muted small" },
-        d.frostyExe || "Not here yet: get it, or use one you have.",
+        d.frostyExe || "Not here yet: UMM gets it at the first launch with Frosty mods, or use one you have.",
         d.frostyExe && " ",
         d.frostyExe && h("button", { class: "link", disabled: playing, onclick: () => attempt(() => api.openFrosty()) }, "Open it"),
       ),

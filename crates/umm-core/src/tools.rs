@@ -1,8 +1,8 @@
 //! Third-party programs UMM downloads itself rather than asking the user to find: one pinned
 //! GitHub release each, checked against its SHA-256 and unpacked in the data folder's
-//! `tools/<id>/<version>/`. G3MTool downloads the first time it is needed; the others only
-//! when the user asks, from a button that says what it is, how big, from where and under
-//! which licence ([`Tool::offer`]).
+//! `tools/<id>/<version>/`. G3MTool and Frosty Mod Manager download the first time they are
+//! needed; the others only when the user asks, from a button that says what it is, how big,
+//! from where and under which licence ([`Tool::offer`]), which Frosty has too.
 
 use crate::{CoreError, Result, Session};
 use sha2::Digest;

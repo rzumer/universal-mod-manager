@@ -1515,8 +1515,9 @@ fn run(cli: Cli) -> Result<()> {
             match s.frosty_exe() {
                 Some(p) => println!("{}", p.display()),
                 None => println!(
-                    "Frosty Mod Manager not chosen: `umm frosty <path of {}>`, or \
-                     `umm download-tool frosty`",
+                    "Frosty Mod Manager is not here yet: UMM downloads it the first time a game \
+                     is launched with Frosty mods (or now: `umm download-tool frosty`), or use \
+                     your own: `umm frosty <path of {}>`",
                     umm_core::FROSTY_EXE
                 ),
             }

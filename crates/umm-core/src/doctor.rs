@@ -298,17 +298,6 @@ pub(crate) fn run(s: &Session, id: &str, files: Verify) -> Result<Vec<Finding>> 
             Fix::DownloadTool(crate::Tool::Weidu),
         ));
     }
-    // Frosty Mod Manager, which applies Frosty mods.
-    let frosty_mods = mods
-        .iter()
-        .any(|m| m.files.keys().any(|f| crate::is_fbmod(f)));
-    if frosty_mods && s.frosty_exe().is_none() {
-        out.push(fixed(
-            Level::Warn,
-            "Frosty Mod Manager is needed for the Frosty mods, and is not here",
-            Fix::DownloadTool(crate::Tool::Frosty),
-        ));
-    }
     if let Some(loader) = def.def.loader.as_ref().and_then(|l| l.source_mod()) {
         if !mods.iter().any(|m| m.id == loader) {
             out.push(fixed(

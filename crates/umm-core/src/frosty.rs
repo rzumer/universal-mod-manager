@@ -4,7 +4,9 @@
 //! them in `ModData/<pack>` and starts the game on it. So UMM drives it: at launch it copies
 //! the profile's Frosty mods, in its order, into Frosty's mods folder for the game, writes them
 //! as a pack in Frosty's settings, and runs `FrostyModManager.exe -launch <pack>`, which
-//! applies them, starts the game and closes.
+//! applies them, starts the game and closes. Nothing is asked of the user first: UMM downloads
+//! Frosty the first time it is needed, and sets the game up in Frosty's settings as Frosty's
+//! own first run would (the game's name and folder).
 //!
 //! Frosty applies a pack's mods in order, a later one's change to a resource replacing an
 //! earlier one's: the profile's order, where a mod lower in the list wins.
@@ -88,12 +90,24 @@ fn frosty_config() -> Option<PathBuf> {
 }
 
 /// What UMM changed in Frosty's settings for a launch, put back afterwards: its own choice of
-/// a game to open on.
+/// a game to open on, and the game's folder when Frosty knew another copy of it.
 #[derive(Debug, Clone)]
 pub(crate) struct FrostyRestore {
     config: PathBuf,
     use_default: Option<Value>,
     default_profile: Option<Value>,
+    /// The game's key in Frosty's settings, and the folder Frosty had for it.
+    game_path: Option<(String, Value)>,
+}
+
+/// A game's entry in Frosty's settings, as Frosty's first run writes it.
+fn game_entry(game_dir: &Path) -> Value {
+    serde_json::json!({
+        "GamePath": game_dir.display().to_string(),
+        "BookmarkDb": "[Asset Bookmarks]|[Legacy Bookmarks]",
+        "Options": {},
+        "Packs": {},
+    })
 }
 
 /// How a launch runs through Frosty Mod Manager.
@@ -104,42 +118,54 @@ pub(crate) struct FrostyLaunch {
     pub restore: FrostyRestore,
 }
 
-/// Puts `values` (in order) in `config`'s pack for `profile`, and makes Frosty open on that
-/// game, which its `-launch` needs. Returns what it changed, to put back.
+/// Puts `names` (in order) in `config`'s pack for `game`, whose exe is in `game_dir`, and
+/// makes Frosty open on that game, which its `-launch` needs. Sets the game up first when
+/// Frosty does not know it (its settings are created when it has none), and points it at
+/// `game_dir`. Returns what it changed, to put back.
 fn write_pack(
     config_path: &Path,
     game: &str,
+    game_dir: &Path,
     pack: &str,
     names: &[String],
 ) -> Result<FrostyRestore> {
-    let text = fs::read_to_string(config_path).map_err(|_| {
-        CoreError::Invalid(format!(
-            "Frosty Mod Manager has not been set up for {game} yet: open it once, pick the game, \
-             and close it"
-        ))
-    })?;
-    let mut config: Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
-        .map_err(|e| CoreError::Invalid(format!("reading {}: {e}", config_path.display())))?;
+    let mut config: Value = match fs::read_to_string(config_path) {
+        Ok(text) => serde_json::from_str(text.trim_start_matches('\u{feff}'))
+            .map_err(|e| CoreError::Invalid(format!("reading {}: {e}", config_path.display())))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            serde_json::json!({ "Games": {}, "GlobalOptions": {} })
+        }
+        Err(e) => {
+            return Err(CoreError::Invalid(format!(
+                "reading {}: {e}",
+                config_path.display()
+            )))
+        }
+    };
     let invalid = || CoreError::Invalid(format!("{} is not as expected", config_path.display()));
     let root = config.as_object_mut().ok_or_else(invalid)?;
     let games = root
-        .get_mut("Games")
-        .and_then(Value::as_object_mut)
+        .entry("Games")
+        .or_insert_with(|| Value::Object(Map::new()))
+        .as_object_mut()
         .ok_or_else(invalid)?;
-    let key = games
-        .keys()
-        .find(|k| k.eq_ignore_ascii_case(game))
-        .cloned()
-        .ok_or_else(|| {
-            CoreError::Invalid(format!(
-                "Frosty Mod Manager has not been set up for {game} yet: open it once, pick the \
-                 game, and close it"
-            ))
-        })?;
+    let key = match games.keys().find(|k| k.eq_ignore_ascii_case(game)) {
+        Some(k) => k.clone(),
+        None => {
+            games.insert(game.to_string(), game_entry(game_dir));
+            game.to_string()
+        }
+    };
     let entry = games
         .get_mut(&key)
         .and_then(Value::as_object_mut)
         .ok_or_else(invalid)?;
+    // Frosty applies the mods to the copy of the game it knows: this one, for this launch.
+    let here = Value::String(game_dir.display().to_string());
+    let game_path = match entry.insert("GamePath".into(), here.clone()) {
+        Some(old) if old != here => Some((key.clone(), old)),
+        _ => None,
+    };
     let packs = entry
         .entry("Packs")
         .or_insert_with(|| Value::Object(Map::new()));
@@ -155,7 +181,11 @@ fn write_pack(
         config: config_path.to_path_buf(),
         use_default: global.insert("UseDefaultProfile".into(), Value::Bool(true)),
         default_profile: global.insert("DefaultProfile".into(), Value::String(key)),
+        game_path,
     };
+    if let Some(dir) = config_path.parent() {
+        fs::create_dir_all(dir).ctx(|| format!("creating {}", dir.display()))?;
+    }
     let text =
         serde_json::to_string_pretty(&config).map_err(|e| CoreError::Invalid(e.to_string()))?;
     write_atomic(config_path, text.as_bytes())
@@ -165,7 +195,7 @@ fn write_pack(
 
 impl FrostyRestore {
     /// Puts back Frosty's own choice of a game to open on, which Frosty saved again as it
-    /// closed. Best effort: Frosty works either way.
+    /// closed, and the game's folder it had. Best effort: Frosty works either way.
     pub(crate) fn put_back(&self) {
         let Ok(text) = fs::read_to_string(&self.config) else {
             return;
@@ -174,6 +204,15 @@ impl FrostyRestore {
         else {
             return;
         };
+        if let Some((key, old)) = &self.game_path {
+            if let Some(entry) = config
+                .get_mut("Games")
+                .and_then(|g| g.get_mut(key))
+                .and_then(Value::as_object_mut)
+            {
+                entry.insert("GamePath".into(), old.clone());
+            }
+        }
         let Some(global) = config
             .get_mut("GlobalOptions")
             .and_then(Value::as_object_mut)
@@ -249,7 +288,8 @@ fn sync_mods(dir: &Path, mods: &[FrostyMod]) -> Result<()> {
     Ok(())
 }
 
-/// The release UMM downloads when asked (github.com/CadeEvs/FrostyToolsuite, CC BY-NC-ND 4.0).
+/// The release UMM downloads the first time a launch needs it, or when asked
+/// (github.com/CadeEvs/FrostyToolsuite, CC BY-NC-ND 4.0).
 /// GitHub gives no checksum for it: this one was taken from the download. The copy UMM keeps
 /// has a mods folder of its own, next to its exe; its settings are Frosty's usual ones.
 pub(crate) const FROSTY: Pinned = Pinned {
@@ -286,7 +326,7 @@ impl Session {
             .or_else(|| FROSTY.installed(self.data.root()))
     }
 
-    /// Opens Frosty Mod Manager, for its first run, where it asks for the game.
+    /// Opens Frosty Mod Manager, for its own settings.
     pub fn open_frosty(&self) -> Result<()> {
         let exe = self.frosty_exe().ok_or_else(|| {
             CoreError::Invalid("Frosty Mod Manager is not chosen or downloaded".into())
@@ -373,12 +413,13 @@ impl Session {
     }
 
     /// Gets a launch through Frosty Mod Manager ready, when the profile has Frosty mods: they
-    /// are checked against the game, copied to Frosty's mods folder and written as a pack
-    /// (`UMM <profile>`) in its settings.
+    /// are checked against the game, Frosty is downloaded when there is none yet, and the mods
+    /// are copied to its mods folder and written as a pack (`UMM <profile>`) in its settings.
     pub(crate) fn prepare_frosty(
         &self,
         def: &GameDef,
         profile: &Profile,
+        progress: &mut dyn FnMut(&str),
     ) -> Result<Option<FrostyLaunch>> {
         let mods = self.frosty_mods(&def.id, profile);
         if mods.is_empty() {
@@ -387,7 +428,7 @@ impl Session {
         let config = frosty_config().ok_or_else(|| {
             CoreError::Invalid("Frosty Mod Manager's settings were not found".into())
         })?;
-        self.prepare_frosty_with(def, profile, mods, &config)
+        self.prepare_frosty_with(def, profile, mods, &config, progress)
             .map(Some)
     }
 
@@ -397,16 +438,17 @@ impl Session {
         profile: &Profile,
         mods: Vec<FrostyMod>,
         config: &Path,
+        progress: &mut dyn FnMut(&str),
     ) -> Result<FrostyLaunch> {
-        let exe = self.frosty_exe().ok_or_else(|| {
-            CoreError::Invalid(
-                "Frosty mods are applied by Frosty Mod Manager: download it or choose its \
-                 FrostyModManager.exe in the Actions tab first"
-                    .into(),
-            )
-        })?;
         let game = frosty_profile(def)
             .ok_or_else(|| CoreError::Invalid("the game has no exe to start".into()))?;
+        // The folder holding the game's exe, which Frosty calls the game's path.
+        let exe_rel = &def.launch.as_ref().expect("has an exe").exe;
+        let game_dir = self
+            .install_path(def)?
+            .map(|(root, _)| root.join(exe_rel))
+            .and_then(|exe| exe.parent().map(Path::to_path_buf))
+            .ok_or_else(|| CoreError::Invalid("the game's folder is not known".into()))?;
         for m in &mods {
             let file = m.source.file_name().unwrap_or_default().to_string_lossy();
             match read_fbmod(&m.source) {
@@ -426,6 +468,15 @@ impl Session {
                 }
             }
         }
+        let exe = match self.frosty_exe() {
+            Some(exe) => exe,
+            None => self.pinned_tool(&FROSTY, progress).map_err(|e| {
+                CoreError::Invalid(format!(
+                    "Frosty mods are applied by Frosty Mod Manager, which UMM could not get: {e}. \
+                     You can choose a copy you have in the Actions tab"
+                ))
+            })?,
+        };
         if umm_launch::is_any_running(&[FROSTY_EXE.to_string()]).unwrap_or(false) {
             return Err(CoreError::Invalid(
                 "Frosty Mod Manager is open: close it first, as it saves its settings over UMM's \
@@ -436,7 +487,7 @@ impl Session {
         sync_mods(&mods_dir(&exe, config, &game), &mods)?;
         let pack = format!("UMM {}", profile.name);
         let names: Vec<String> = mods.iter().map(|m| m.name.clone()).collect();
-        let restore = write_pack(config, &game, &pack, &names)?;
+        let restore = write_pack(config, &game, &game_dir, &pack, &names)?;
         Ok(FrostyLaunch { exe, pack, restore })
     }
 }
@@ -480,7 +531,14 @@ mod tests {
         let before = r#"{"Games":{"MirrorsEdgeCatalyst":{"GamePath":"D:\\MEC","Options":{"SelectedPack":"Mine"},"Packs":{"Mine":"other.fbmod:True"}}},"GlobalOptions":{"UseDefaultProfile":false}}"#;
         fs::write(&config, before).unwrap();
         let names = ["UMM.a.One.fbmod".to_string(), "UMM.b.Two.fbmod".into()];
-        let restore = write_pack(&config, "mirrorsedgecatalyst", "UMM Default", &names).unwrap();
+        let restore = write_pack(
+            &config,
+            "mirrorsedgecatalyst",
+            Path::new("D:\\MEC"),
+            "UMM Default",
+            &names,
+        )
+        .unwrap();
         let v: Value = serde_json::from_str(&fs::read_to_string(&config).unwrap()).unwrap();
         let packs = &v["Games"]["MirrorsEdgeCatalyst"]["Packs"];
         assert_eq!(
@@ -499,9 +557,58 @@ mod tests {
         // The pack stays, for Frosty's own window.
         assert!(v["Games"]["MirrorsEdgeCatalyst"]["Packs"]["UMM Default"].is_string());
 
-        // A game Frosty has not been set up for.
-        let err = write_pack(&config, "Battlefield1", "UMM Default", &names).unwrap_err();
-        assert!(err.to_string().contains("not been set up"), "{err}");
+        // A game Frosty has not been set up for is, as its first run would.
+        let bf1 = Path::new("E:\\Games\\Battlefield 1");
+        write_pack(&config, "bf1", bf1, "UMM Default", &names).unwrap();
+        let v: Value = serde_json::from_str(&fs::read_to_string(&config).unwrap()).unwrap();
+        let entry = &v["Games"]["bf1"];
+        assert_eq!(entry["GamePath"], "E:\\Games\\Battlefield 1");
+        assert_eq!(entry["BookmarkDb"], "[Asset Bookmarks]|[Legacy Bookmarks]");
+        assert!(entry["Options"].is_object());
+        assert_eq!(
+            entry["Packs"]["UMM Default"],
+            "UMM.a.One.fbmod:True|UMM.b.Two.fbmod:True"
+        );
+        assert!(v["Games"]["MirrorsEdgeCatalyst"].is_object());
+    }
+
+    #[test]
+    fn sets_frosty_up_without_its_first_run() {
+        let tmp = tempfile::tempdir().unwrap();
+        // No settings at all: Frosty has never run.
+        let config = tmp.path().join("Frosty").join("manager_config.json");
+        let names = ["UMM.a.One.fbmod".to_string()];
+        let game = tmp.path().join("MEC");
+        let restore =
+            write_pack(&config, "MirrorsEdgeCatalyst", &game, "UMM Default", &names).unwrap();
+        let v: Value = serde_json::from_str(&fs::read_to_string(&config).unwrap()).unwrap();
+        assert_eq!(
+            v["Games"]["MirrorsEdgeCatalyst"]["GamePath"],
+            game.display().to_string()
+        );
+        assert_eq!(v["GlobalOptions"]["DefaultProfile"], "MirrorsEdgeCatalyst");
+        restore.put_back();
+        let v: Value = serde_json::from_str(&fs::read_to_string(&config).unwrap()).unwrap();
+        assert!(v["GlobalOptions"].get("UseDefaultProfile").is_none());
+        // The game stays set up, as Frosty's first run leaves it.
+        assert_eq!(
+            v["Games"]["MirrorsEdgeCatalyst"]["GamePath"],
+            game.display().to_string()
+        );
+
+        // Frosty knew another copy of the game: this launch's is used, and the other put back.
+        let other = r#"{"Games":{"MirrorsEdgeCatalyst":{"GamePath":"D:\\Other","Packs":{}}},"GlobalOptions":{}}"#;
+        fs::write(&config, other).unwrap();
+        let restore =
+            write_pack(&config, "MirrorsEdgeCatalyst", &game, "UMM Default", &names).unwrap();
+        let v: Value = serde_json::from_str(&fs::read_to_string(&config).unwrap()).unwrap();
+        assert_eq!(
+            v["Games"]["MirrorsEdgeCatalyst"]["GamePath"],
+            game.display().to_string()
+        );
+        restore.put_back();
+        let v: Value = serde_json::from_str(&fs::read_to_string(&config).unwrap()).unwrap();
+        assert_eq!(v["Games"]["MirrorsEdgeCatalyst"]["GamePath"], "D:\\Other");
     }
 
     #[test]
@@ -509,7 +616,9 @@ mod tests {
         use crate::{ImportOptions, DEFAULT_PROFILE};
         const GAME: &str = "mec";
         let tmp = tempfile::tempdir().unwrap();
-        let s = Session::open(Some(tmp.path().join("data"))).unwrap();
+        // No answers: Frosty's download fails, as offline.
+        let http = std::sync::Arc::new(umm_sources::net::FakeHttp::default());
+        let s = Session::open_with(Some(tmp.path().join("data")), http.clone()).unwrap();
         let root = tmp.path().join("game");
         fs::create_dir_all(&root).unwrap();
         fs::write(root.join("MirrorsEdgeCatalyst.exe"), b"MZ").unwrap();
@@ -548,24 +657,31 @@ mod tests {
         assert_eq!(skipped.len(), 4, "{skipped:?}");
         assert!(plan.files.iter().any(|f| f.target.as_str() == "readme.txt"));
 
-        // Not chosen yet: the launch says what to do.
+        // None yet: the launch downloads it, and says what went wrong when it cannot.
         let def = s.def(GAME).unwrap().def;
         let profile = umm_store::load_profile(&s.data.game(GAME), DEFAULT_PROFILE).unwrap();
         let mods = s.frosty_mods(GAME, &profile);
         let config = tmp.path().join("Frosty").join("manager_config.json");
+        let mut said = Vec::new();
         let err = s
-            .prepare_frosty_with(&def, &profile, mods.clone(), &config)
+            .prepare_frosty_with(&def, &profile, mods.clone(), &config, &mut |m| {
+                said.push(m.to_string())
+            })
             .unwrap_err();
-        assert!(err.to_string().contains("Actions tab"), "{err}");
-
-        // The Health tab says what is missing, with the way to get it.
-        let needs_frosty = |s: &Session| {
-            s.doctor(GAME, crate::Verify::Sizes)
-                .unwrap()
-                .into_iter()
-                .any(|f| f.fix == Some(crate::Fix::DownloadTool(crate::Tool::Frosty)))
-        };
-        assert!(needs_frosty(&s));
+        if cfg!(windows) {
+            assert!(err.to_string().contains("could not get"), "{err}");
+            assert!(
+                said.iter().any(|m| m.contains("Downloading Frosty")),
+                "{said:?}"
+            );
+            let asked = http.requests.lock().unwrap().clone();
+            assert!(
+                asked.iter().any(|u| u.contains("FrostyModManager.zip")),
+                "{asked:?}"
+            );
+        }
+        // Nothing was set up in Frosty's settings.
+        assert!(!config.exists());
 
         // The copy UMM downloaded serves, until the user chooses another.
         let downloaded = s
@@ -576,7 +692,6 @@ mod tests {
         fs::create_dir_all(downloaded.parent().unwrap()).unwrap();
         fs::write(&downloaded, b"MZ").unwrap();
         assert_eq!(s.frosty_exe(), Some(downloaded.clone()));
-        assert!(!needs_frosty(&s));
 
         let frosty = tmp.path().join("FrostyToolsuite");
         fs::create_dir_all(&frosty).unwrap();
@@ -591,7 +706,7 @@ mod tests {
         )
         .unwrap();
         let f = s
-            .prepare_frosty_with(&def, &profile, mods, &config)
+            .prepare_frosty_with(&def, &profile, mods, &config, &mut |_| {})
             .unwrap();
         assert_eq!(f.pack, "UMM Default");
         let v: Value = serde_json::from_str(&fs::read_to_string(&config).unwrap()).unwrap();
@@ -617,7 +732,7 @@ mod tests {
         let profile = umm_store::load_profile(&s.data.game(GAME), DEFAULT_PROFILE).unwrap();
         let mods = s.frosty_mods(GAME, &profile);
         let err = s
-            .prepare_frosty_with(&def, &profile, mods, &config)
+            .prepare_frosty_with(&def, &profile, mods, &config, &mut |_| {})
             .unwrap_err();
         assert!(err.to_string().contains("for Battlefield1"), "{err}");
     }
