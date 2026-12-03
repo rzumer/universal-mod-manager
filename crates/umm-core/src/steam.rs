@@ -1,7 +1,10 @@
 //! Adding games from the local Steam libraries.
 
 use crate::{CoreError, Result, Session};
-use umm_gamedef::steam::{draft_from, inspect, installed_games, to_toml, Inspection};
+use std::path::Path;
+use umm_gamedef::steam::{
+    draft_from, inspect, inspect_folders, installed_games, to_toml, Inspection,
+};
 pub use umm_gamedef::steam::{Draft, Engine, Note, SteamApp};
 use umm_gamedef::{loader_app_for, loader_app_of, Community, GameDef, LoaderApp, LoaderSetup};
 use umm_sources::thunderstore::ecosystem::SteamMatch;
@@ -72,6 +75,26 @@ pub struct SteamList {
     pub thunderstore_error: Option<String>,
 }
 
+/// An installed Steam game as listed before its folder is looked at: what Steam and
+/// Thunderstore say. Its engine and setups come with [`Session::steam_game_details`].
+#[derive(Debug, Clone)]
+pub struct SteamListed {
+    pub app: SteamApp,
+    /// Id of the game definition that already covers this app, if any.
+    pub defined_as: Option<String>,
+    /// The game's Thunderstore community, when UMM supports its mod loader there.
+    pub community: Option<String>,
+    /// Thunderstore's mod loader for the game when UMM does not support it.
+    pub other_loader: Option<String>,
+}
+
+/// [`SteamListed`] games, plus why Thunderstore's list could not be used, if it could not.
+#[derive(Debug, Clone)]
+pub struct SteamListing {
+    pub games: Vec<SteamListed>,
+    pub thunderstore_error: Option<String>,
+}
+
 /// The setups a game can be added with, the default first. Games whose Thunderstore loader
 /// UMM supports (`ts_loader`) get it by default; everything else starts generic, and a Unity
 /// game can take BepInEx with a pack the user imports.
@@ -128,6 +151,12 @@ fn covered_apps(app: u32) -> Vec<u32> {
     ids
 }
 
+/// The definition that covers a Steam app: a game and its mod loader app (Terraria and
+/// tModLoader) are one game, so either one's definition covers both.
+fn defined_as(defs: &[GameDef], app: u32) -> Option<String> {
+    covering(defs, &covered_apps(app)).map(|d| d.id.clone())
+}
+
 /// The definition among `defs` that covers one of these Steam apps.
 fn covering<'a>(defs: &'a [GameDef], ids: &[u32]) -> Option<&'a GameDef> {
     defs.iter().find(|d| {
@@ -156,32 +185,78 @@ pub(crate) fn draft_with_loader_app(
 
 impl Session {
     /// Installed Steam games, each with its engine, Thunderstore status and whether UMM
-    /// already has it.
+    /// already has it. Looking at every game's folder takes a while with many games:
+    /// [`Self::steam_listing`] lists them at once, without.
     pub fn steam_games(&self) -> SteamList {
         self.steam_list(installed_games())
     }
 
     pub fn steam_list(&self, apps: Vec<SteamApp>) -> SteamList {
-        let (eco, thunderstore_error) = match self.ecosystem(false) {
-            Ok(e) => (Some(e), None),
-            Err(e) => (None, Some(e.to_string())),
-        };
+        self.candidates_among(&apps, &apps)
+    }
+
+    /// Installed Steam games, as Steam and Thunderstore list them, without looking at their
+    /// folders: at once, however many there are.
+    pub fn steam_listing(&self) -> SteamListing {
+        let (eco, thunderstore_error) = self.ecosystem_or_error();
         let (defs, _) = self.defs();
+        let games = installed_games()
+            .into_iter()
+            .map(|app| {
+                let fit = TsFit::of(eco.as_deref().and_then(|e| e.by_steam_app(app.app_id)));
+                SteamListed {
+                    defined_as: defined_as(&defs, app.app_id),
+                    community: fit.community,
+                    other_loader: fit.other_loader,
+                    app,
+                }
+            })
+            .collect();
+        SteamListing {
+            games,
+            thunderstore_error,
+        }
+    }
+
+    /// The installed Steam games with these app ids, with what their folders say (engine,
+    /// setups), looked at in parallel. Unknown or uninstalled ids are left out.
+    pub fn steam_game_details(&self, app_ids: &[u32]) -> Vec<SteamCandidate> {
+        let installed = installed_games();
+        let wanted: Vec<SteamApp> = installed
+            .iter()
+            .filter(|a| app_ids.contains(&a.app_id))
+            .cloned()
+            .collect();
+        self.candidates_among(&wanted, &installed).games
+    }
+
+    /// `apps`, each with its folder looked at; `installed` tells which mod loader apps are
+    /// there.
+    fn candidates_among(&self, apps: &[SteamApp], installed: &[SteamApp]) -> SteamList {
+        let (eco, thunderstore_error) = self.ecosystem_or_error();
+        let (defs, _) = self.defs();
+        let roots: Vec<&Path> = apps.iter().map(|a| a.path.as_path()).collect();
         let games = apps
             .iter()
-            .map(|app| {
-                // A game and its mod loader app (Terraria and tModLoader) are one game: either
-                // one's definition covers both.
-                let defined_as = covering(&defs, &covered_apps(app.app_id)).map(|d| d.id.clone());
-                let found = inspect(app);
-                let loader =
-                    loader_app_for(app.app_id).filter(|l| apps.iter().any(|a| a.app_id == l.app));
+            .zip(inspect_folders(&roots))
+            .map(|(app, found)| {
+                let loader = loader_app_for(app.app_id)
+                    .filter(|l| installed.iter().any(|a| a.app_id == l.app));
+                let defined_as = defined_as(&defs, app.app_id);
                 candidate(app.clone(), &found, eco.as_deref(), defined_as, loader)
             })
             .collect();
         SteamList {
             games,
             thunderstore_error,
+        }
+    }
+
+    /// Thunderstore's list of games, or why it could not be had.
+    fn ecosystem_or_error(&self) -> (Option<std::sync::Arc<Ecosystem>>, Option<String>) {
+        match self.ecosystem(false) {
+            Ok(e) => (Some(e), None),
+            Err(e) => (None, Some(e.to_string())),
         }
     }
 

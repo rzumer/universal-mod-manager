@@ -82,6 +82,7 @@ export const api = {
   openPackagePage: (game, fullName) => backend.invoke("open_package_page", { game, fullName }),
   quitAnyway: () => backend.invoke("quit_anyway"),
   steamGames: () => backend.invoke("steam_games"),
+  steamGameDetails: (appIds) => backend.invoke("steam_game_details", { appIds }),
   // picks: [{ appId, setup }] where setup is "loader" | "generic" | "loader_app" | null
   addSteamGames: (picks) => backend.invoke("add_steam_games", { picks }),
   loaderChoice: (game) => backend.invoke("loader_choice", { game }),
@@ -148,6 +149,7 @@ export const api = {
   takePendingLink: () => backend.invoke("take_pending_link"),
   resolveLink: (url) => backend.invoke("resolve_link", { url }),
   storeGames: () => backend.invoke("store_games"),
+  storeGameDetails: (paths) => backend.invoke("store_game_details", { paths }),
   checkUpdate: (prerelease = false) => backend.invoke("check_update", { prerelease }),
   appVersion: () => backend.invoke("app_version"),
   devBuild: () => backend.invoke("dev_build"),

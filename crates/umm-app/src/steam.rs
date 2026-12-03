@@ -530,9 +530,42 @@ pub struct StoreGameDto {
     pub store: String,
     pub name: String,
     pub path: String,
+    /// The exe its store says; else empty until its folder is looked at.
     pub exe: String,
-    pub engine: String,
+    /// Absent until its folder is looked at.
+    pub engine: Option<String>,
     pub defined_as: Option<String>,
+}
+
+/// What a game folder says, for a store game listed without it.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderDetailsDto {
+    pub path: String,
+    pub engine: String,
+    /// The likely exe, relative to the folder; empty when none was found.
+    pub exe: String,
+}
+
+/// What these store games' folders say (engine, likely exe), looked at in parallel.
+#[tauri::command]
+pub async fn store_game_details(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> Res<Vec<FolderDetailsDto>> {
+    blocking(&state, move |s| {
+        let folders: Vec<PathBuf> = paths.iter().map(Into::into).collect();
+        Ok(s.folder_details(&folders)
+            .into_iter()
+            .zip(paths)
+            .map(|(d, path)| FolderDetailsDto {
+                path,
+                engine: d.engine.label().to_string(),
+                exe: d.exe,
+            })
+            .collect())
+    })
+    .await
 }
 
 /// Games GOG Galaxy and the Epic Games Launcher have installed; each is added like a game
@@ -540,15 +573,15 @@ pub struct StoreGameDto {
 #[tauri::command]
 pub async fn store_games(state: State<'_, AppState>) -> Res<Vec<StoreGameDto>> {
     blocking(&state, |s| {
-        Ok(s.store_games()
+        Ok(s.store_listing()
             .into_iter()
-            .map(|c| StoreGameDto {
-                store: c.game.store.label().to_string(),
-                name: c.game.name,
-                path: c.game.path.display().to_string(),
-                exe: c.exe,
-                engine: c.engine.label().to_string(),
-                defined_as: c.defined_as,
+            .map(|l| StoreGameDto {
+                store: l.game.store.label().to_string(),
+                exe: umm_core::store_exe(&l.game).unwrap_or_default(),
+                name: l.game.name,
+                path: l.game.path.display().to_string(),
+                engine: None,
+                defined_as: l.defined_as,
             })
             .collect())
     })

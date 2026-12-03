@@ -274,6 +274,23 @@ fn by_size(mut exes: Vec<(String, u64)>) -> Vec<String> {
     full.into_iter().chain(rest).map(|((n, _), _)| n).collect()
 }
 
+/// Looks at several install folders at once, a few at a time in parallel (they may be on
+/// different drives, some slow to answer). The results are in the order of `roots`.
+pub fn inspect_folders(roots: &[&Path]) -> Vec<Inspection> {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
+    let chunk = roots.len().div_ceil(threads).max(1);
+    std::thread::scope(|s| {
+        let parts: Vec<_> = roots
+            .chunks(chunk)
+            .map(|part| s.spawn(move || part.iter().map(|r| inspect_folder(r)).collect::<Vec<_>>()))
+            .collect();
+        parts
+            .into_iter()
+            .flat_map(|p| p.join().expect("inspecting a folder"))
+            .collect()
+    })
+}
+
 /// Looks at a Steam game's install folder.
 pub fn inspect(app: &SteamApp) -> Inspection {
     inspect_folder(&app.path)
@@ -1027,6 +1044,34 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Many folders at once, in parallel: each as it would be alone, in the order asked.
+    #[test]
+    fn inspects_many_folders_in_order() {
+        let tmp = tempfile::tempdir().unwrap();
+        let engines = ["Godot", "LÖVE", "Source", "Unknown engine"];
+        let files: [(&str, &[u8]); 4] = [
+            ("game.pck", b"GDPC...."),
+            ("love.dll", b""),
+            ("bin/tier0.dll", b""),
+            ("readme.txt", b""),
+        ];
+        let roots: Vec<PathBuf> = (0..40).map(|i| tmp.path().join(format!("g{i}"))).collect();
+        for (i, root) in roots.iter().enumerate() {
+            touch(&root.join("game.exe"), 100);
+            let (path, bytes) = files[i % files.len()];
+            touch(&root.join(path), 0);
+            fs::write(root.join(path), bytes).unwrap();
+        }
+        let refs: Vec<&Path> = roots.iter().map(PathBuf::as_path).collect();
+        let found = inspect_folders(&refs);
+        assert_eq!(found.len(), roots.len());
+        for (i, f) in found.iter().enumerate() {
+            assert_eq!(f.engine.label(), engines[i % engines.len()], "g{i}");
+            assert_eq!(f.exe, "game.exe");
+        }
+        assert!(inspect_folders(&[]).is_empty());
     }
 
     #[test]

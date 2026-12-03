@@ -773,12 +773,13 @@ pub struct SteamGameDto {
     pub app_id: u32,
     pub name: String,
     pub path: String,
-    pub engine: &'static str,
+    /// What its folder says: absent while it has not been looked at.
+    pub engine: Option<&'static str>,
     pub defined_as: Option<String>,
     pub community: Option<String>,
     pub other_loader: Option<String>,
-    /// Default first.
-    pub setups: Vec<SetupOption>,
+    /// Default first; absent while its folder has not been looked at.
+    pub setups: Option<Vec<SetupOption>>,
 }
 
 impl From<umm_core::SteamCandidate> for SteamGameDto {
@@ -787,11 +788,31 @@ impl From<umm_core::SteamCandidate> for SteamGameDto {
             app_id: c.app.app_id,
             name: c.app.name,
             path: c.app.path.display().to_string(),
-            engine: c.engine.label(),
+            engine: Some(c.engine.label()),
             defined_as: c.defined_as,
             community: c.community,
             other_loader: c.other_loader,
-            setups: options(&c.setups, c.ts_loader.as_deref(), c.own_mods, c.loader_app),
+            setups: Some(options(
+                &c.setups,
+                c.ts_loader.as_deref(),
+                c.own_mods,
+                c.loader_app,
+            )),
+        }
+    }
+}
+
+impl From<umm_core::SteamListed> for SteamGameDto {
+    fn from(l: umm_core::SteamListed) -> Self {
+        SteamGameDto {
+            app_id: l.app.app_id,
+            name: l.app.name,
+            path: l.app.path.display().to_string(),
+            engine: None,
+            defined_as: l.defined_as,
+            community: l.community,
+            other_loader: l.other_loader,
+            setups: None,
         }
     }
 }

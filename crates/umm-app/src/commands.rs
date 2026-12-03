@@ -799,16 +799,31 @@ pub fn quit_anyway<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>) {
     app.exit(0);
 }
 
-/// Installed Steam games, with their engine, Thunderstore status, setup choices and whether
-/// UMM already has each.
+/// Installed Steam games, with their Thunderstore status and whether UMM already has each,
+/// at once: their folders are not looked at (see [`steam_game_details`]).
 #[tauri::command]
 pub async fn steam_games(state: State<'_, AppState>) -> Res<SteamListDto> {
     blocking(&state, |s| {
-        let list = s.steam_games();
+        let list = s.steam_listing();
         Ok(SteamListDto {
             games: list.games.into_iter().map(Into::into).collect(),
             thunderstore_error: list.thunderstore_error,
         })
+    })
+    .await
+}
+
+/// These installed Steam games with what their folders say: engine and setup choices.
+#[tauri::command]
+pub async fn steam_game_details(
+    state: State<'_, AppState>,
+    app_ids: Vec<u32>,
+) -> Res<Vec<SteamGameDto>> {
+    blocking(&state, move |s| {
+        Ok(s.steam_game_details(&app_ids)
+            .into_iter()
+            .map(Into::into)
+            .collect())
     })
     .await
 }

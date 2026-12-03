@@ -949,7 +949,16 @@ More text.` : "",
   },
   open_package_page: () => {},
   quit_anyway: () => {},
-  steam_games: () => ({
+  // The list comes at once; each game's folder (engine, loaders) after, as in the app.
+  steam_games: () => {
+    const full = handlers.steam_full();
+    return { ...full, games: full.games.map((g) => ({ ...g, engine: null, setups: null })) };
+  },
+  steam_game_details: async ({ appIds }) => {
+    await sleep(700);
+    return handlers.steam_full().games.filter((g) => appIds.includes(g.appId));
+  },
+  steam_full: () => ({
     thunderstoreError: null,
     games: [
       { appId: 1001, name: "Example Unity Game", path: String.raw`D:\SteamLibrary\steamapps\common\Example Game`, engine: "Unity (Mono)", definedAs: "example-unity-game", community: "example-game", otherLoader: null, setups: [] },
@@ -965,7 +974,7 @@ More text.` : "",
   }),
   add_steam_games: ({ picks }) =>
     picks.map(({ appId, setup }) => {
-      const g = handlers.steam_games().games.find((x) => x.appId === appId);
+      const g = handlers.steam_full().games.find((x) => x.appId === appId);
       const id = g.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       const label = g.setups.find((o) => o.value === setup)?.label || SETUP_LABELS[setup];
       const pair = g.setups === TERRARIA_SETUPS;
@@ -1176,10 +1185,19 @@ More text.` : "",
   },
   profile_import_file: () => null,
   store_games: () => [
-    { store: "GOG", name: "The Witcher 3: Wild Hunt", path: "D:\\GOG Games\\The Witcher 3", exe: "bin/x64/witcher3.exe", engine: "Unknown engine", definedAs: null },
-    { store: "Epic Games", name: "Cyberpunk 2077", path: "C:\\Program Files\\Epic Games\\Cyberpunk2077", exe: "bin/x64/Cyberpunk2077.exe", engine: "Unknown engine", definedAs: null },
-    { store: "GOG", name: "Stardew Valley", path: "D:\\GOG Games\\Stardew Valley", exe: "Stardew Valley.exe", engine: "MonoGame", definedAs: "stardew-valley" },
+    { store: "GOG", name: "The Witcher 3: Wild Hunt", path: "D:\\GOG Games\\The Witcher 3", exe: "bin/x64/witcher3.exe", engine: null, definedAs: null },
+    // Its store names no exe: it comes from its folder.
+    { store: "Epic Games", name: "Cyberpunk 2077", path: "C:\\Program Files\\Epic Games\\Cyberpunk2077", exe: "", engine: null, definedAs: null },
+    { store: "GOG", name: "Stardew Valley", path: "D:\\GOG Games\\Stardew Valley", exe: "Stardew Valley.exe", engine: null, definedAs: "stardew-valley" },
   ],
+  store_game_details: async ({ paths }) => {
+    await sleep(700);
+    const found = { Cyberpunk2077: ["Unknown engine", "bin/x64/Cyberpunk2077.exe"], "The Witcher 3": ["Unknown engine", "bin/x64/witcher3.exe"] };
+    return paths.map((path) => {
+      const [engine, exe] = found[path.split("\\").pop()] || ["Unknown engine", ""];
+      return { path, engine, exe };
+    });
+  },
   app_version: () => "1.0.0",
   // `?dev` previews a development build.
   dev_build: () => q.has("dev"),

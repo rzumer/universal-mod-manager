@@ -4,7 +4,7 @@ use crate::steam::{setups_for, TsFit};
 use crate::{CoreError, Result, Session};
 use std::path::{Path, PathBuf};
 use umm_gamedef::steam::{
-    draft_manual, inspect_folder, installed_games, to_toml, Draft, Engine, Note,
+    draft_manual, inspect_folder, inspect_folders, installed_games, to_toml, Draft, Engine, Note,
 };
 use umm_gamedef::LoaderSetup;
 
@@ -150,9 +150,60 @@ pub struct StoreCandidate {
     pub defined_as: Option<String>,
 }
 
+/// A game GOG Galaxy or the Epic Games Launcher installed, as listed before its folder is
+/// looked at.
+#[derive(Debug, Clone)]
+pub struct StoreListed {
+    pub game: umm_gamedef::stores::StoreGame,
+    /// Id of the game definition that already has its folder, if any.
+    pub defined_as: Option<String>,
+}
+
+/// What a game's folder says, for a game listed without it: its engine, and the exe to start
+/// it with when its store does not say.
+#[derive(Debug, Clone)]
+pub struct FolderDetails {
+    pub folder: PathBuf,
+    pub engine: Engine,
+    /// The likely exe, relative to the folder; empty when none was found.
+    pub exe: String,
+}
+
 impl Session {
-    /// The games GOG Galaxy and the Epic Games Launcher have installed (Windows only).
+    /// The games GOG Galaxy and the Epic Games Launcher have installed (Windows only), each
+    /// with its folder looked at. [`Self::store_listing`] lists them at once, without.
     pub fn store_games(&self) -> Vec<StoreCandidate> {
+        let listed = self.store_listing();
+        let roots: Vec<&Path> = listed.iter().map(|l| l.game.path.as_path()).collect();
+        listed
+            .iter()
+            .zip(inspect_folders(&roots))
+            .map(|(l, found)| StoreCandidate {
+                engine: found.engine,
+                exe: store_exe(&l.game).unwrap_or(found.exe),
+                defined_as: l.defined_as.clone(),
+                game: l.game.clone(),
+            })
+            .collect()
+    }
+
+    /// What these game folders say (engine, likely exe), looked at in parallel.
+    pub fn folder_details(&self, folders: &[PathBuf]) -> Vec<FolderDetails> {
+        let roots: Vec<&Path> = folders.iter().map(PathBuf::as_path).collect();
+        folders
+            .iter()
+            .zip(inspect_folders(&roots))
+            .map(|(f, found)| FolderDetails {
+                folder: f.clone(),
+                engine: found.engine,
+                exe: found.exe,
+            })
+            .collect()
+    }
+
+    /// The games GOG Galaxy and the Epic Games Launcher have installed (Windows only), as they
+    /// list them: at once, however many there are.
+    pub fn store_listing(&self) -> Vec<StoreListed> {
         let (defs, _) = self.defs();
         let key = |p: &Path| {
             p.to_string_lossy()
@@ -170,23 +221,20 @@ impl Session {
         umm_gamedef::stores::installed()
             .into_iter()
             .map(|game| {
-                let found = inspect_folder(&game.path);
-                let exe = game
-                    .exe
-                    .clone()
-                    .filter(|e| game.path.join(e).is_file())
-                    .unwrap_or(found.exe);
                 let k = key(&game.path);
-                StoreCandidate {
+                StoreListed {
                     defined_as: known
                         .iter()
                         .find(|(p, _)| *p == k)
                         .map(|(_, id)| id.clone()),
-                    engine: found.engine,
-                    exe,
                     game,
                 }
             })
             .collect()
     }
+}
+
+/// The exe a game's store says to start it with, when it is there.
+pub fn store_exe(game: &umm_gamedef::stores::StoreGame) -> Option<String> {
+    game.exe.clone().filter(|e| game.path.join(e).is_file())
 }

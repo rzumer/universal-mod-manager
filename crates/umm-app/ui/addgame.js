@@ -57,40 +57,81 @@ export async function addManually() {
 
 // ----- Add games from the launchers: one dialog, a tab per launcher -----
 
-/** A launcher's list: a row per game, a box to pick it, and its loader when UMM sets one. */
+/** How many games' folders are looked at per request, for rows to fill in steadily. */
+const DETAILS_BATCH = 40;
+
+/**
+ * A launcher's list: a row per game, a box to pick it, and its loader when UMM sets one. The
+ * list comes before the games' folders are looked at, which takes a while with many games:
+ * each pick's `fill` gives its row what its folder says (engine, loaders) once known.
+ */
 function launcherRows(list, pick) {
   return list.map((g) => {
+    const steam = g.appId != null;
     const box = h("input", { type: "checkbox", disabled: !!g.definedAs, "aria-label": `Add ${g.name}` });
-    const setup =
-      g.definedAs || !g.setups
-        ? null
-        : h(
+    const meta = h("div", { class: "mod-meta" });
+    const showMeta = () => {
+      const text = (
+        steam
+          ? [g.engine, g.community ? "on Thunderstore" : g.otherLoader ? `${g.otherLoader} on Thunderstore` : null, `app ${g.appId}`]
+          : [g.engine, g.exe || (g.engine ? "no exe found" : null)]
+      )
+        .filter(Boolean)
+        .join(" · ");
+      meta.textContent = text;
+      meta.title = `${text}\n${g.path}`;
+    };
+    showMeta();
+    const p = { box, setup: null, g, steam, onChange: null };
+    // Its loaders once known; until then, a placeholder in their place.
+    const setupSelect = () => {
+      const el = g.setups
+        ? h(
             "select",
             { class: "setup", "aria-label": `Mod loader for ${g.name}`, title: "Mod loader", disabled: g.setups.length < 2 },
             g.setups.map((o) => h("option", { value: o.value }, o.label)),
-          );
-    // Changing the loader means the game is wanted.
-    setup?.addEventListener("change", () => (box.checked = true));
-    if (!g.definedAs) pick.push({ box, setup, g });
-    const meta = (
-      g.appId != null
-        ? [g.engine, g.community ? "on Thunderstore" : g.otherLoader ? `${g.otherLoader} on Thunderstore` : null, `app ${g.appId}`]
-        : [g.engine, g.exe || "no exe found"]
-    )
-      .filter(Boolean)
-      .join(" · ");
+          )
+        : h("select", { class: "setup", "aria-label": `Mod loader for ${g.name}`, title: "Looking at the game's files", disabled: true }, h("option", { value: "" }, "..."));
+      // Changing the loader means the game is wanted.
+      el.addEventListener("change", () => {
+        box.checked = true;
+        p.onChange?.();
+      });
+      return el;
+    };
+    if (steam && !g.definedAs) p.setup = setupSelect();
+    p.fill = (details) => {
+      Object.assign(g, details);
+      showMeta();
+      if (p.setup) {
+        const el = setupSelect();
+        p.setup.replaceWith(el);
+        p.setup = el;
+      }
+    };
+    // Its folder could not be looked at: added with its default loader.
+    p.fail = () => {
+      p.setup?.remove();
+      p.setup = null;
+    };
+    if (!g.definedAs) pick.push(p);
     return h(
       "div",
       { class: `steam-row ${g.definedAs ? "added" : ""}`, "data-name": g.name.toLowerCase() },
-      h(
-        "label",
-        { class: "steam-pick" },
-        box,
-        h("div", { class: "mod-main" }, h("div", { class: "mod-name" }, g.name), h("div", { class: "mod-meta", title: `${meta}\n${g.path}` }, meta)),
-      ),
-      g.definedAs ? h("span", { class: "chip" }, "Added") : setup,
+      h("label", { class: "steam-pick" }, box, h("div", { class: "mod-main" }, h("div", { class: "mod-name" }, g.name), meta)),
+      g.definedAs ? h("span", { class: "chip" }, "Added") : p.setup,
     );
   });
+}
+
+/** Looks at the folders of the store games picked whose rows have not had theirs yet. */
+async function fillStoreDetails(picks) {
+  for (let i = 0; i < picks.length; i += DETAILS_BATCH) {
+    const part = picks.slice(i, i + DETAILS_BATCH);
+    const found = await api.storeGameDetails(part.map((x) => x.g.path)).catch(() => null);
+    if (!found) return;
+    for (const d of found) for (const x of part.filter((x) => x.g.path === d.path)) x.fill({ engine: d.engine, exe: x.g.exe || d.exe });
+  }
 }
 
 /**
@@ -133,7 +174,7 @@ export async function addGames(first = "steam") {
   const pick = [];
   const panes = shown.map((l) => {
     const rows = launcherRows(l.games, (l.picks = []));
-    pick.push(...l.picks.map((p) => ({ ...p, steam: l.key === "steam" })));
+    pick.push(...l.picks);
     const fresh = l.games.filter((g) => !g.definedAs).length;
     const intro =
       l.key === "steam"
@@ -171,7 +212,7 @@ export async function addGames(first = "steam") {
   };
   for (const x of pick) {
     x.box.addEventListener("change", relabel);
-    x.setup?.addEventListener("change", relabel);
+    x.onChange = relabel;
   }
   relabel();
   show(panes.find((p) => p.l.key === first && p.l.games.length) || panes.find((p) => p.l.games.length));
@@ -184,7 +225,21 @@ export async function addGames(first = "steam") {
     for (const p of panes) for (const r of p.rows) r.hidden = q && !r.dataset.name.includes(q);
   });
 
-  const choice = await modal({
+  // The games' folders, looked at a batch at a time while the list shows.
+  let open = true;
+  const fillDetails = async () => {
+    const steamPicks = pick.filter((x) => x.steam && !x.g.setups);
+    for (let i = 0; i < steamPicks.length && open; i += DETAILS_BATCH) {
+      const part = steamPicks.slice(i, i + DETAILS_BATCH);
+      const found = await api.steamGameDetails(part.map((x) => x.g.appId)).catch(() => null);
+      for (const x of part) {
+        const d = found?.find((d) => d.appId === x.g.appId);
+        d ? x.fill({ engine: d.engine, setups: d.setups }) : x.fail();
+      }
+    }
+    if (open) await fillStoreDetails(pick.filter((x) => !x.steam && !x.g.engine));
+  };
+  const asked = modal({
     title: "Add from launcher",
     body: [
       panes.length > 1 && h("div", { class: "tabs launcher-tabs", role: "tablist", "aria-label": "Launcher" }, tabButtons),
@@ -197,17 +252,23 @@ export async function addGames(first = "steam") {
       { label: "Add selected", value: "add", class: "primary" },
     ],
   });
+  fillDetails();
+  const choice = await asked;
+  open = false;
   if (choice === "manual") return addManually();
   if (choice !== "add") return;
   const picked = pick.filter((x) => x.box.checked);
   if (!picked.length) return toast("No games selected.");
 
   const added = [];
-  const steamPicks = picked.filter((x) => x.steam).map((x) => ({ appId: x.g.appId, setup: x.setup.value }));
+  // A game whose loaders are not known yet gets its default one.
+  const steamPicks = picked.filter((x) => x.steam).map((x) => ({ appId: x.g.appId, setup: x.g.setups && x.setup ? x.setup.value : null }));
   if (steamPicks.length) {
     const results = await attempt(() => api.addSteamGames(steamPicks));
     for (const r of results || []) r.ok ? added.push(r) : toast(r.message, "error");
   }
+  // Their exe, from their folder when their store does not say.
+  await fillStoreDetails(picked.filter((x) => !x.steam && !x.g.engine));
   for (const { g } of picked.filter((x) => !x.steam)) {
     const r = await attempt(() => api.addManualGame(g.path, g.name, g.exe, null));
     if (r) added.push(r);

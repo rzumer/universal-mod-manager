@@ -32,7 +32,7 @@ pub use fomod::{FomodGroupView, FomodOptionView, FomodStepView, FomodView};
 pub use frosty::{is_fbmod, read_fbmod, FbmodHeader, FROSTY_EXE};
 pub use games::plugins::{IniPreview, PluginEntry, PluginList};
 pub use launch::{HelperStart, LaunchEvent, LaunchOutcome};
-pub use manual::{FolderInfo, StoreCandidate};
+pub use manual::{store_exe, FolderDetails, FolderInfo, StoreCandidate, StoreListed};
 pub use patching::delta::{is_delta_patch, is_resource_patch};
 pub use patching::godotml::{
     setup_cache as godotml_setup_cache, SetupRunner, SETUP_ARGS as GODOTML_SETUP_ARGS,
@@ -64,7 +64,9 @@ pub use sources::ts::{
     package_mod_id, DepIssue, DepProblem, InstalledPackage, PinConflict, PinConflictChoice,
     TsInstallReport, TsItem, TsLookup, TsPage, TsQuery, TsSort, TsVersionChoice,
 };
-pub use steam::{Draft, Engine, Note, SteamApp, SteamCandidate, SteamList};
+pub use steam::{
+    Draft, Engine, Note, SteamApp, SteamCandidate, SteamList, SteamListed, SteamListing,
+};
 pub use tools::{Tool, ToolOffer};
 pub use umm_deploy::{
     Conflict, DeployError, Faults, Journal, Method as DeployMethod, Op as DeployOp, Plan,
