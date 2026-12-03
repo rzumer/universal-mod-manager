@@ -981,10 +981,10 @@ pub(crate) fn move_dir(from: &Path, to: &Path) -> Result<()> {
         let mut step = from.as_os_str().to_owned();
         step.push(".renaming");
         let step = PathBuf::from(step);
-        fs::rename(from, &step).ctx(|| format!("moving {}", from.display()))?;
-        fs::rename(&step, to).ctx(|| format!("moving {}", step.display()))?;
+        umm_store::fsutil::rename_dir(from, &step).ctx(|| format!("moving {}", from.display()))?;
+        umm_store::fsutil::rename_dir(&step, to).ctx(|| format!("moving {}", step.display()))?;
     } else {
-        fs::rename(from, to).ctx(|| format!("moving {}", from.display()))?;
+        umm_store::fsutil::rename_dir(from, to).ctx(|| format!("moving {}", from.display()))?;
     }
     Ok(())
 }

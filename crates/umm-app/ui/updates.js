@@ -94,12 +94,10 @@ export function offeredUpdates(d) {
     .map(([id, u]) => ({ ...u, id, name: byId[id].name }));
 }
 
-/// Installs one update, as its source does (Nexus Mods' through its website). True once done.
+/// Installs one update, as its source does (Nexus Mods' through its website). True once done;
+/// false when it failed or was called off, its update still offered.
 async function install(u) {
-  if (u.source === "thunderstore") {
-    await tsUpdate([u.full]);
-    return true;
-  }
+  if (u.source === "thunderstore") return !!(await tsUpdate([u.full]));
   if (u.source === "gamebanana") return !!(await gbGet(u.modId, u.fileId));
   return !!(await nexusGet(u.domain, u.modId, u.fileId, u.name));
 }

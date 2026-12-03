@@ -104,7 +104,7 @@ pub fn store_version(game: &GameDir, src: &Path, opts: &ImportOptions) -> Result
         }
         let parent = dest.parent().expect("under the mod's folder");
         fs::create_dir_all(parent).ctx(|| format!("creating {}", parent.display()))?;
-        fs::rename(&new_dir, &dest)
+        fsutil::rename_dir(&new_dir, &dest)
             .ctx(|| format!("moving the version into {}", dest.display()))?;
         Ok(meta)
     })();
@@ -148,14 +148,14 @@ pub fn promote_version(game: &GameDir, id: &str, version: &str) -> Result<()> {
         for part in PARTS {
             let p = dest.join(part);
             if p.exists() {
-                fs::rename(&p, old.join(part)).map_err(|e| io_ctx(e, &p))?;
+                fsutil::rename_dir(&p, old.join(part)).map_err(|e| io_ctx(e, &p))?;
                 moved.push(part);
             }
         }
         for part in PARTS {
             let p = from.join(part);
             if p.exists() {
-                fs::rename(&p, dest.join(part)).map_err(|e| io_ctx(e, &p))?;
+                fsutil::rename_dir(&p, dest.join(part)).map_err(|e| io_ctx(e, &p))?;
                 placed.push(part);
             }
         }
@@ -163,10 +163,10 @@ pub fn promote_version(game: &GameDir, id: &str, version: &str) -> Result<()> {
     })();
     if result.is_err() {
         for part in placed {
-            let _ = fs::rename(dest.join(part), from.join(part));
+            let _ = fsutil::rename_dir(dest.join(part), from.join(part));
         }
         for part in moved {
-            let _ = fs::rename(old.join(part), dest.join(part));
+            let _ = fsutil::rename_dir(old.join(part), dest.join(part));
         }
         let _ = fs::remove_dir_all(&old);
         return result;
@@ -194,7 +194,7 @@ pub(crate) fn carry_versions(dest: &Path, new_dir: &Path, keep_replaced: bool) -
     let from = dest.join(VERSIONS_DIR);
     let to = new_dir.join(VERSIONS_DIR);
     if from.is_dir() {
-        fs::rename(&from, &to).ctx(|| format!("moving {}", from.display()))?;
+        fsutil::rename_dir(&from, &to).ctx(|| format!("moving {}", from.display()))?;
         c.versions = true;
     }
     if !keep_replaced {
@@ -218,7 +218,7 @@ pub(crate) fn carry_versions(dest: &Path, new_dir: &Path, keep_replaced: bool) -
     for part in PARTS {
         let p = dest.join(part);
         if p.exists() {
-            if let Err(e) = fs::rename(&p, at.join(part)) {
+            if let Err(e) = fsutil::rename_dir(&p, at.join(part)) {
                 uncarry_versions(dest, new_dir, &c);
                 return Err(io_ctx(e, &p).into());
             }
@@ -238,12 +238,12 @@ pub(crate) fn uncarry_versions(dest: &Path, new_dir: &Path, c: &Carried) {
         for part in PARTS {
             let p = to.join(v).join(part);
             if p.exists() {
-                let _ = fs::rename(&p, dest.join(part));
+                let _ = fsutil::rename_dir(&p, dest.join(part));
             }
         }
         let _ = fs::remove_dir(to.join(v));
     }
     if c.versions {
-        let _ = fs::rename(&to, dest.join(VERSIONS_DIR));
+        let _ = fsutil::rename_dir(&to, dest.join(VERSIONS_DIR));
     }
 }

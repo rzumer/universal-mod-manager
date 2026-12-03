@@ -41,6 +41,74 @@ pub fn unix_now() -> u64 {
         .unwrap_or(0)
 }
 
+/// Renames the folder `from` (a mod's folder, or a part of one) to `to`, which must not exist.
+/// On Windows, no folder can be renamed while a program has something inside it open, as an
+/// Explorer window has the folder it shows. Its files can still be moved one by one, and its
+/// folders removed (Explorer allows that), so that is done instead. Only a file that another
+/// program really has locked stops it: then everything is put back as it was, and the error
+/// says what is in the way.
+pub fn rename_dir(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
+    let (from, to) = (from.as_ref(), to.as_ref());
+    match fs::rename(from, to) {
+        Err(e) if cfg!(windows) && in_use(&e) && from.is_dir() && !to.exists() => {
+            let mut moved = Vec::new();
+            match move_files(from, to, &mut moved) {
+                Ok(()) => {
+                    remove_dirs(from);
+                    Ok(())
+                }
+                Err(_) => {
+                    for (was, now) in moved.iter().rev() {
+                        let _ = fs::rename(now, was);
+                    }
+                    remove_dirs(to);
+                    Err(io::Error::new(
+                        e.kind(),
+                        format!(
+                            "{e}. Another program has a file or folder in it open. Close it and try again."
+                        ),
+                    ))
+                }
+            }
+        }
+        r => r,
+    }
+}
+
+/// Whether a failed rename looks like something else had a file open (Windows' access denied,
+/// or sharing violation).
+fn in_use(e: &io::Error) -> bool {
+    matches!(e.raw_os_error(), Some(5) | Some(32))
+}
+
+/// Moves the files in `from` to the same places under `to`, one by one, noting each one moved.
+fn move_files(from: &Path, to: &Path, moved: &mut Vec<(PathBuf, PathBuf)>) -> io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let (src, dst) = (entry.path(), to.join(entry.file_name()));
+        if entry.file_type()?.is_dir() {
+            move_files(&src, &dst, moved)?;
+        } else {
+            fs::rename(&src, &dst)?;
+            moved.push((src, dst));
+        }
+    }
+    Ok(())
+}
+
+/// Removes `dir` and the folders in it, deepest first, as far as they are empty.
+fn remove_dirs(dir: &Path) {
+    if let Ok(rd) = fs::read_dir(dir) {
+        for entry in rd.flatten() {
+            if entry.file_type().is_ok_and(|t| t.is_dir()) {
+                remove_dirs(&entry.path());
+            }
+        }
+    }
+    let _ = fs::remove_dir(dir);
+}
+
 pub fn unique_suffix() -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -160,4 +228,87 @@ pub fn count_files(dir: &Path) -> usize {
         .filter_map(|e| e.ok())
         .filter(|e| e.file_type().is_file())
         .count()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn renames_a_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let from = tmp.path().join("files");
+        fs::create_dir_all(from.join("sub")).unwrap();
+        fs::write(from.join("sub").join("a.dll"), b"x").unwrap();
+        rename_dir(&from, tmp.path().join("moved")).unwrap();
+        assert!(tmp.path().join("moved/sub/a.dll").is_file());
+    }
+
+    /// A folder open as Explorer opens the one it shows (listing it, letting others write and
+    /// delete).
+    #[cfg(windows)]
+    fn open_like_explorer(dir: &Path) -> File {
+        use std::os::windows::fs::OpenOptionsExt;
+        fs::OpenOptions::new()
+            .access_mode(0x1) // FILE_LIST_DIRECTORY
+            .share_mode(0x7) // read, write, delete
+            .custom_flags(0x0200_0000) // FILE_FLAG_BACKUP_SEMANTICS, to open a folder
+            .open(dir)
+            .unwrap()
+    }
+
+    /// Windows refuses to rename a folder while Explorer shows one inside it: its files are
+    /// moved one by one instead, and the folders it leaves removed.
+    #[cfg(windows)]
+    #[test]
+    fn moves_a_folder_explorer_has_open_inside() {
+        let tmp = tempfile::tempdir().unwrap();
+        let from = tmp.path().join("mod").join("files");
+        let shown = from.join("BepInEx").join("plugins").join("Some");
+        fs::create_dir_all(&shown).unwrap();
+        fs::write(shown.join("a.dll"), b"x").unwrap();
+        fs::write(from.join("readme.txt"), b"r").unwrap();
+        fs::create_dir_all(from.join("empty")).unwrap();
+        let explorer = open_like_explorer(&shown);
+        assert!(fs::rename(&from, tmp.path().join("plain")).is_err());
+
+        let to = tmp.path().join("aside").join("files");
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        rename_dir(&from, &to).unwrap();
+        assert!(to.join("BepInEx/plugins/Some/a.dll").is_file());
+        assert!(to.join("readme.txt").is_file());
+        assert!(to.join("empty").is_dir());
+        assert!(!from.exists());
+        // The folder that held it can be renamed again, Explorer still open.
+        fs::rename(tmp.path().join("mod"), tmp.path().join("mod2")).unwrap();
+        drop(explorer);
+    }
+
+    /// A file another program has locked stops it: everything is put back, and the error says
+    /// what is in the way.
+    #[cfg(windows)]
+    #[test]
+    fn puts_everything_back_when_a_file_is_locked() {
+        let tmp = tempfile::tempdir().unwrap();
+        let from = tmp.path().join("files");
+        fs::create_dir_all(from.join("a")).unwrap();
+        fs::create_dir_all(from.join("b")).unwrap();
+        fs::write(from.join("a").join("one.dll"), b"1").unwrap();
+        fs::write(from.join("b").join("two.dll"), b"2").unwrap();
+        // Open as most programs open a file: others may read it, not move it (Rust's own
+        // `File::open` lets others delete it too).
+        use std::os::windows::fs::OpenOptionsExt;
+        let _locked = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0x1)
+            .open(from.join("b").join("two.dll"))
+            .unwrap();
+        let to = tmp.path().join("moved");
+        let err = rename_dir(&from, &to).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+        assert!(err.to_string().contains("Another program"), "{err}");
+        assert!(from.join("a").join("one.dll").is_file());
+        assert!(from.join("b").join("two.dll").is_file());
+        assert!(!to.exists());
+    }
 }

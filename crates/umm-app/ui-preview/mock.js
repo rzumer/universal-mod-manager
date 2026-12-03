@@ -1138,6 +1138,11 @@ More text.` : "",
     return { installed, missing: [] };
   },
   ts_update: async ({ game, packages }) => {
+    // `?tsfail` previews an update that fails, a mod's files held open by another program.
+    if (q.has("tsfail")) {
+      await sleep(600);
+      throw `moving C:\\Users\\you\\AppData\\Roaming\\umm\\games\\${game}\\mods\\some-mod\\files: Access is denied. (os error 5). Another program has a file or folder in it open. Close it and try again.`;
+    }
     const installed = [];
     for (const p of tsPackages) {
       const have = tsInstalledVersion(game, p.fullName);

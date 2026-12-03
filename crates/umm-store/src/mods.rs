@@ -284,11 +284,11 @@ pub fn import_mod(game: &GameDir, src: &Path, opts: &ImportOptions) -> Result<Mo
             // when asked to.
             let kept = crate::versions::carry_versions(&dest, &new_dir, opts.keep_replaced)?;
             let old = staging.join("old");
-            let swapped = fs::rename(&dest, &old)
+            let swapped = fsutil::rename_dir(&dest, &old)
                 .ctx(|| format!("moving {} aside", dest.display()))
                 .and_then(|()| {
-                    fs::rename(&new_dir, &dest).or_else(|e| {
-                        let _ = fs::rename(&old, &dest);
+                    fsutil::rename_dir(&new_dir, &dest).or_else(|e| {
+                        let _ = fsutil::rename_dir(&old, &dest);
                         Err(e).ctx(|| format!("moving the update into {}", dest.display()))
                     })
                 });
@@ -306,7 +306,8 @@ pub fn import_mod(game: &GameDir, src: &Path, opts: &ImportOptions) -> Result<Mo
         let meta = stage_mod(src, &staging, &new_dir, &id, name, opts)?;
         stage_package_files(&new_dir, opts)?;
         fs::create_dir_all(game.mods_dir()).ctx(|| "creating the mods folder".to_string())?;
-        fs::rename(&new_dir, &dest).ctx(|| format!("moving mod into {}", dest.display()))?;
+        fsutil::rename_dir(&new_dir, &dest)
+            .ctx(|| format!("moving mod into {}", dest.display()))?;
         Ok(meta)
     })();
     let _ = remove_tree(&staging);
@@ -348,7 +349,8 @@ fn stage_mod(
     }
     fs::create_dir_all(out).ctx(|| format!("creating {}", out.display()))?;
     let files_dir = out.join("files");
-    fs::rename(&root, &files_dir).ctx(|| format!("moving mod into {}", files_dir.display()))?;
+    fsutil::rename_dir(&root, &files_dir)
+        .ctx(|| format!("moving mod into {}", files_dir.display()))?;
     let meta = ModMeta {
         id: id.to_string(),
         name,
@@ -1138,5 +1140,45 @@ mod sniff_tests {
         assert_eq!(name_archive(&d.join("x.txt")), d.join("x.7z"));
         fs::write(d.join("notes.txt"), "hello").unwrap();
         assert_eq!(name_archive(&d.join("notes.txt")), d.join("notes.txt"));
+    }
+
+    /// An update while Explorer shows one of the mod's folders: Windows refuses to rename the
+    /// mod's folders then, so they are moved file by file, and the update goes through with the
+    /// replaced version kept.
+    #[cfg(windows)]
+    #[test]
+    fn updates_a_mod_explorer_has_open() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let g = crate::DataDir::open(tmp.path().join("data"))
+            .unwrap()
+            .game("g");
+        let v1 = tmp.path().join("v1");
+        fs::create_dir_all(v1.join("BepInEx/plugins/Some")).unwrap();
+        fs::write(v1.join("BepInEx/plugins/Some/a.dll"), "1.0").unwrap();
+        let opts = |v: &str| ImportOptions {
+            id: Some("some".into()),
+            version: Some(v.into()),
+            replace: true,
+            keep_replaced: true,
+            ..ImportOptions::default()
+        };
+        import_mod(&g, &v1, &opts("1.0")).unwrap();
+        let shown = g.mod_files_dir("some").join("BepInEx/plugins/Some");
+        let _explorer = fs::OpenOptions::new()
+            .access_mode(0x1)
+            .share_mode(0x7)
+            .custom_flags(0x0200_0000)
+            .open(&shown)
+            .unwrap();
+
+        let v2 = tmp.path().join("v2");
+        fs::create_dir_all(v2.join("BepInEx/plugins/Some")).unwrap();
+        fs::write(v2.join("BepInEx/plugins/Some/a.dll"), "2.0").unwrap();
+        let meta = import_mod(&g, &v2, &opts("2.0")).unwrap();
+        assert_eq!(meta.version.as_deref(), Some("2.0"));
+        let dll = |d: PathBuf| fs::read_to_string(d.join("BepInEx/plugins/Some/a.dll")).unwrap();
+        assert_eq!(dll(g.mod_files_dir("some")), "2.0");
+        assert_eq!(dll(g.mod_dir("some").join("versions/1.0/files")), "1.0");
     }
 }

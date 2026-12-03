@@ -35,7 +35,8 @@ export function fmtCount(n) {
 
 /// Runs a Thunderstore install. `call(choice)` installs; when pinned packages are in the way
 /// (older than another package of the profile needs), nothing is installed and the user
-/// chooses to downgrade those packages or remove the pins, and it runs again.
+/// chooses to downgrade those packages or remove the pins, and it runs again. Returns what was
+/// installed, or null when it failed or was called off.
 export async function tsRun(title, call) {
   let r = await storeRun(S.ts, title, () => call(null));
   while (r?.conflicts?.length) {
@@ -55,6 +56,7 @@ export async function tsRun(title, call) {
   }
   await refreshAll();
   await loadTs(false);
+  return r;
 }
 
 /// Asks what to do about pinned packages older than other packages of the profile need:
