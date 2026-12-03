@@ -277,8 +277,9 @@ impl crate::Session {
         check(self.http(), CURRENT_VERSION, prerelease)
     }
 
-    /// Downloads a release's installer into the data folder's `updates/`, checked. Refused in
-    /// a development build.
+    /// Downloads a release's installer into the system's temporary folder (`umm-updates`),
+    /// checked. UMM cannot delete an installer it starts, as it closes for it to run: there,
+    /// the system's own cleanup takes care of it. Refused in a development build.
     pub fn download_update(&self, installer: &Installer, progress: Progress) -> Result<PathBuf> {
         if is_dev_build() {
             return Err(no_updates());
@@ -286,7 +287,7 @@ impl crate::Session {
         download(
             self.http(),
             installer,
-            &self.data().root().join("updates"),
+            &std::env::temp_dir().join("umm-updates"),
             progress,
         )
     }
