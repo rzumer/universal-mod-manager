@@ -1,7 +1,6 @@
 # Universal Mod Manager
 
-One day, I was installing a mod by replacing a DLL and thought: why can't a mod manager do this for me?
-I brought this up to my friend Claude, and soon we had UMM.
+UMM is a lightweight mod manager that integrates Thunderstore, Nexus Mods, GameBanana, and Steam Workshop mods into one simple interface and can replace files, apply patches, and configure mod loaders in a fully reversible way.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/mods-dark.png">
@@ -23,7 +22,7 @@ I brought this up to my friend Claude, and soon we had UMM.
 
 ## How it works
 
-Mods live in UMM's own data folder, never in the game folder. When you press **Launch**, UMM puts the profile's mods in place, starts the game, waits for it to close, and puts the game folder back exactly as it was. Every change is written to a journal first, so a crash, a power cut or a closed window is undone the next time UMM starts. Uninstalling or reinstalling a game loses nothing: its mods and profiles stay in UMM.
+Mods live in UMM's own data folder, never in the game folder. When you press **Launch**, UMM puts the profile's mods in place, starts the game, waits for it to close, and puts the game folder back exactly as it was. Every change is written to a journal first, so a crash, a power cut or a closed window is undone the next time UMM starts. UMM profiles are completely independent from game files, so nothing is lost when uninstalling and reinstalling a game.
 
 ![Pressing Launch: UMM deploys the mods and starts the game, then restores the game folder when it exits](docs/images/launch.gif)
 
