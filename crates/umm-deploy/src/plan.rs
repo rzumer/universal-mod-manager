@@ -28,6 +28,11 @@ pub struct Plan {
     /// Targets (by [`RelPath::key`]) placed from a profile's copy of a mod's settings file:
     /// the game's edits to them are saved back into that copy when mods are restored.
     pub keep_edits: std::collections::BTreeSet<String>,
+    /// Folders in the game folder the game makes because of files deployed (Left 4 Dead's
+    /// `materials/vgui/addons/<addon>.vpk/`, the thumbnail it takes out of an addon). One
+    /// that does not exist yet is the profile's: what the game puts in it is kept aside with
+    /// the profile when mods are restored, and put back the next time.
+    pub derived: Vec<RelPath>,
 }
 
 /// An ini setting UMM sets while mods are deployed. Skipped when the file does not exist (the
@@ -360,5 +365,6 @@ pub fn build_plan(
         folders: BTreeMap::new(),
         protected,
         keep_edits: Default::default(),
+        derived: Vec::new(),
     })
 }

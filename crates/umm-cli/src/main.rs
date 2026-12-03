@@ -833,6 +833,9 @@ fn print_report(r: &RevertReport) {
     for p in &r.saved_settings {
         println!("  kept the game's changes to {p} for this profile");
     }
+    for p in &r.kept_aside {
+        println!("  kept {p}, which the game made, for this profile");
+    }
 }
 
 fn run(cli: Cli) -> Result<()> {

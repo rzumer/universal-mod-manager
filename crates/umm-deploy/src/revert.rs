@@ -4,6 +4,7 @@ use crate::{DeployError, Faults};
 use std::fs;
 use std::io;
 use std::path::Path;
+use umm_gamedef::{RelPath, IN_GAME_BACKUP_DIR};
 use umm_store::fsutil::{
     dir_is_empty, hash_file, move_file, remove_empty_dirs, remove_file_force, IoCtx,
 };
@@ -21,8 +22,13 @@ pub struct RevertReport {
     /// Game files that changed while mods were deployed (e.g. a game update); the new version
     /// was kept and the outdated backup quarantined.
     pub kept_game_versions: Vec<String>,
-    /// Folders UMM created that were not empty, so were left in place.
+    /// Folders UMM created that still hold something after the files the game made in them
+    /// were kept aside (one it could not move), so were left in place.
     pub dirs_left: Vec<String>,
+    /// Files the game made in the game folder while mods were deployed, in folders UMM
+    /// created or that the game makes because of a mod's file: moved into the profile's
+    /// store, to be put back the next time it is deployed.
+    pub kept_aside: Vec<String>,
     /// Mods' settings files the game edited, saved into the profile's copy of them.
     pub saved_settings: Vec<String>,
     pub errors: Vec<String>,
@@ -38,13 +44,17 @@ pub fn revert(
 ) -> Result<RevertReport, DeployError> {
     let jpath = game.journal_path();
     faults.tick()?;
+    if journal.phase == Phase::Deployed {
+        journal.was_deployed = true;
+    }
     journal.phase = Phase::Reverting;
     journal.save(&jpath)?;
 
     let quarantine = game.quarantine_dir().join(journal.started_unix.to_string());
+    let kept = game.kept_dir(&journal.profile);
     let mut report = RevertReport::default();
     for op in journal.ops.iter().rev() {
-        match revert_op(journal, op, &quarantine, &mut report, faults) {
+        match revert_op(journal, op, &quarantine, &kept, &mut report, faults) {
             Ok(()) => {}
             Err(e @ DeployError::InjectedCrash(_)) => return Err(e),
             Err(e) => report.errors.push(format!("{}: {e}", op.label())),
@@ -53,6 +63,9 @@ pub fn revert(
 
     faults.tick()?;
     remove_empty_dirs(&journal.backup_root);
+    if report.errors.is_empty() {
+        keep_aside(journal, &kept, &mut report, faults)?;
+    }
     if report.errors.is_empty() && journal.backup_root.exists() {
         report.errors.push(format!(
             "backup folder {} still holds files",
@@ -65,6 +78,94 @@ pub fn revert(
     faults.tick()?;
     fs::remove_file(&jpath).ctx(|| format!("removing {}", jpath.display()))?;
     Ok(report)
+}
+
+/// Moves what the game made while mods were deployed into the profile's store (`kept`), so
+/// the game folder is as it was: what is in the outermost folders UMM created in the game
+/// folder, and in the folders the game makes because of a file deployed. Nothing was there
+/// before, so all of it is the game's doing during the session. A file that cannot be moved
+/// is left, with its folder. Run again after a crash, it moves what is left.
+fn keep_aside(
+    j: &Journal,
+    kept: &Path,
+    report: &mut RevertReport,
+    faults: &mut Faults,
+) -> Result<(), DeployError> {
+    let within = |p: &RelPath, dir: &RelPath| {
+        let (p, dir) = (p.key(), dir.key());
+        p == dir || p.starts_with(&format!("{dir}/"))
+    };
+    let made: std::collections::HashSet<String> = j
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            Op::Mkdir { path } => Some(path.key()),
+            _ => None,
+        })
+        .collect();
+    let mut places: Vec<(&RelPath, Option<&RelPath>)> = Vec::new();
+    for op in &j.ops {
+        let Op::Mkdir { path } = op else { continue };
+        let outermost = path.parent().is_none_or(|p| !made.contains(&p.key()));
+        let in_game = path
+            .first()
+            .is_some_and(|f| !f.starts_with('@') && !f.eq_ignore_ascii_case(IN_GAME_BACKUP_DIR));
+        // Made to put back what the game made in a derived folder: that folder's.
+        let for_derived = j.derived.iter().any(|d| within(path, &d.from));
+        if outermost && in_game && !for_derived {
+            places.push((path, None));
+        }
+    }
+    places.extend(j.derived.iter().map(|d| (&d.path, Some(&d.from))));
+
+    for (place, from) in places {
+        let dir = j.target(place);
+        if dir.is_dir() {
+            let files: Vec<std::path::PathBuf> = walkdir::WalkDir::new(&dir)
+                .into_iter()
+                .flatten()
+                .filter(|e| e.file_type().is_file())
+                .map(|e| e.into_path())
+                .collect();
+            for file in files {
+                let Ok(rel) = file.strip_prefix(&dir).map(RelPath::from_path) else {
+                    continue;
+                };
+                let Ok(rel) = rel else { continue };
+                let rel = place.join(&rel);
+                faults.tick()?;
+                if move_file(&file, &rel.to_path(kept)).is_ok() {
+                    report.kept_aside.push(rel.to_string());
+                }
+            }
+            remove_empty_dirs(&dir);
+        }
+        // The folders it is in that the game made too.
+        if let Some(from) = from {
+            let mut p = place.parent();
+            while let Some(q) = p.filter(|q| !q.is_root() && within(q, from)) {
+                if fs::remove_dir(j.target(&q)).is_err() {
+                    break;
+                }
+                p = q.parent();
+            }
+        }
+    }
+    report
+        .dirs_left
+        .retain(|d| RelPath::parse(d).is_ok_and(|r| j.target(&r).exists()));
+    Ok(())
+}
+
+/// Removes the folders above `file` that are now empty, up to `root` (not included).
+fn remove_empty_parents(file: &Path, root: &Path) {
+    let mut d = file.parent();
+    while let Some(p) = d.filter(|p| *p != root && p.starts_with(root)) {
+        if fs::remove_dir(p).is_err() {
+            break;
+        }
+        d = p.parent();
+    }
 }
 
 fn exists(p: &Path) -> bool {
@@ -97,6 +198,7 @@ fn revert_op(
     j: &Journal,
     op: &Op,
     quarantine: &Path,
+    kept: &Path,
     report: &mut RevertReport,
     faults: &mut Faults,
 ) -> Result<(), DeployError> {
@@ -228,6 +330,12 @@ fn revert_op(
             let dst = j.target(path);
             clean_tmp(&dst, faults)?;
             if !exists(&dst) {
+                // Put back from the profile's store, then deleted by the game: not kept.
+                if j.was_deployed && src.starts_with(kept) && exists(src) {
+                    faults.tick()?;
+                    remove_file_force(src).ctx(|| format!("removing {}", src.display()))?;
+                    remove_empty_parents(src, kept);
+                }
                 return Ok(());
             }
             faults.tick()?;

@@ -319,15 +319,202 @@ fn files_changed_during_play_are_kept_not_lost() {
     );
 }
 
+/// What the game makes in the folders UMM created while deployed (as a loader its logs and
+/// plugins' configs).
+fn play(fx: &Fixture) {
+    write(&fx.game_root.join("Mods/mod-a/settings.json"), "{}");
+    write(&fx.game_root.join("loader/logs/log.txt"), "log");
+    write(&fx.game_root.join("New/cache.bin"), "cache");
+}
+
 #[test]
-fn files_created_by_game_keep_their_folders() {
+fn files_the_game_made_are_kept_with_the_profile_and_come_back() {
     let fx = setup();
     fx.deploy(&mut Faults::none()).unwrap();
-    write(&fx.game_root.join("Mods/mod-a/settings.json"), "{}");
+    play(&fx);
     let report = fx.revert(&mut Faults::none()).unwrap().unwrap();
-    assert!(report.dirs_left.iter().any(|d| d == "Mods/mod-a"));
+    let mut kept = report.kept_aside.clone();
+    kept.sort();
+    assert_eq!(
+        kept,
+        [
+            "Mods/mod-a/settings.json",
+            "New/cache.bin",
+            "loader/logs/log.txt"
+        ]
+    );
+    assert!(report.dirs_left.is_empty(), "{:?}", report.dirs_left);
+    // The game folder is as it was; the files are the profile's.
+    fx.assert_clean();
+    let store = fx.session.game_dir(GAME).kept_dir(DEFAULT_PROFILE);
+    assert_eq!(read(&store, "loader/logs/log.txt"), "log");
+
+    // Back with the profile, and the game's changes to them kept in turn.
+    fx.deploy(&mut Faults::none()).unwrap();
     assert_eq!(read(&fx.game_root, "Mods/mod-a/settings.json"), "{}");
-    assert!(!fx.game_root.join("Mods/mod-a/a.dll").exists());
+    assert_eq!(read(&fx.game_root, "loader/logs/log.txt"), "log");
+    assert_eq!(read(&fx.game_root, "New/cache.bin"), "cache");
+    fs::remove_file(fx.game_root.join("loader/logs/log.txt")).unwrap();
+    write(&fx.game_root.join("loader/logs/log.txt"), "log 2");
+    fx.revert(&mut Faults::none()).unwrap();
+    fx.assert_clean();
+    assert_eq!(read(&store, "loader/logs/log.txt"), "log 2");
+    assert_eq!(read(&store, "New/cache.bin"), "cache");
+}
+
+#[test]
+fn a_kept_file_the_game_deleted_is_not_kept() {
+    let fx = setup();
+    fx.deploy(&mut Faults::none()).unwrap();
+    play(&fx);
+    fx.revert(&mut Faults::none()).unwrap();
+    let store = fx.session.game_dir(GAME).kept_dir(DEFAULT_PROFILE);
+
+    fx.deploy(&mut Faults::none()).unwrap();
+    // The game clears its logs.
+    fs::remove_dir_all(fx.game_root.join("loader/logs")).unwrap();
+    let report = fx.revert(&mut Faults::none()).unwrap().unwrap();
+    assert!(report.kept_aside.is_empty(), "{:?}", report.kept_aside);
+    fx.assert_clean();
+    assert!(!store.join("loader").exists());
+    assert_eq!(read(&store, "New/cache.bin"), "cache");
+
+    fx.deploy(&mut Faults::none()).unwrap();
+    assert!(!fx.game_root.join("loader/logs").exists());
+    fx.revert(&mut Faults::none()).unwrap();
+    fx.assert_clean();
+}
+
+/// A deploy that fails or is interrupted before the files were put back loses none of them.
+#[test]
+fn crash_at_every_apply_step_keeps_the_kept_files() {
+    let fx = setup();
+    fx.deploy(&mut Faults::none()).unwrap();
+    play(&fx);
+    fx.revert(&mut Faults::none()).unwrap();
+    let store = fx.session.game_dir(GAME).kept_dir(DEFAULT_PROFILE);
+    let kept = snapshot(&store);
+    let mut count = Faults::none();
+    fx.deploy(&mut count).unwrap();
+    let steps = count.steps();
+    fx.revert(&mut Faults::none()).unwrap();
+
+    for n in 0..steps {
+        let err = fx.deploy(&mut Faults::crash_at(n)).unwrap_err();
+        assert!(err.is_injected_crash(), "step {n}: unexpected error {err}");
+        // Interrupted again while recovering, then recovered.
+        let _ = fx.revert(&mut Faults::crash_at(2));
+        for (_, r) in fx.session.recover_all(false) {
+            assert!(r.is_ok(), "step {n}: recovery failed: {:?}", r.err());
+        }
+        fx.assert_clean();
+        assert_eq!(snapshot(&store), kept, "step {n}");
+    }
+}
+
+#[test]
+fn a_mods_file_wins_over_a_kept_one() {
+    let fx = setup();
+    let store = fx.session.game_dir(GAME).kept_dir(DEFAULT_PROFILE);
+    write(&store.join("Mods/mod-a/a.dll"), "stale");
+    fx.deploy(&mut Faults::none()).unwrap();
+    assert_eq!(read(&fx.game_root, "Mods/mod-a/a.dll"), "a");
+    fx.revert(&mut Faults::none()).unwrap();
+    fx.assert_clean();
+    assert_eq!(read(&store, "Mods/mod-a/a.dll"), "stale");
+}
+
+#[test]
+fn kept_files_stay_out_of_a_folder_that_is_there_already() {
+    let fx = setup();
+    let store = fx.session.game_dir(GAME).kept_dir(DEFAULT_PROFILE);
+    write(&store.join("New/cache.bin"), "cache");
+    // The user made the folder meanwhile: it is not UMM's to fill.
+    write(&fx.game_root.join("New/theirs.txt"), "theirs");
+    fx.deploy(&mut Faults::none()).unwrap();
+    assert!(!fx.game_root.join("New/cache.bin").exists());
+    write(&fx.game_root.join("New/Deep/game.txt"), "game");
+    let report = fx.revert(&mut Faults::none()).unwrap().unwrap();
+    // `New/Deep` was UMM's: what the game made in it is kept.
+    assert_eq!(report.kept_aside, ["New/Deep/game.txt"]);
+    assert_eq!(read(&fx.game_root, "New/theirs.txt"), "theirs");
+    assert_eq!(read(&store, "New/cache.bin"), "cache");
+}
+
+#[test]
+fn another_profile_does_not_get_them() {
+    let fx = setup();
+    fx.deploy(&mut Faults::none()).unwrap();
+    play(&fx);
+    fx.revert(&mut Faults::none()).unwrap();
+    fx.session
+        .create_profile(GAME, "other", Some(DEFAULT_PROFILE))
+        .unwrap();
+    fx.session
+        .deploy(GAME, "other", &mut Faults::none())
+        .unwrap();
+    assert!(!fx.game_root.join("loader/logs").exists());
+    fx.revert(&mut Faults::none()).unwrap();
+    fx.assert_clean();
+    // Renamed and deleted with it.
+    fx.session
+        .rename_profile(GAME, DEFAULT_PROFILE, "first")
+        .unwrap();
+    let game = fx.session.game_dir(GAME);
+    assert_eq!(read(&game.kept_dir("first"), "New/cache.bin"), "cache");
+    fx.session.delete_profile(GAME, "first").unwrap();
+    assert!(!game.kept_dir("first").exists());
+}
+
+#[test]
+fn crash_at_every_step_of_keeping_files_aside_is_recoverable() {
+    let fx = setup();
+    fx.deploy(&mut Faults::none()).unwrap();
+    play(&fx);
+    let mut count = Faults::none();
+    fx.revert(&mut count).unwrap();
+    let steps = count.steps();
+    let store = fx.session.game_dir(GAME).kept_dir(DEFAULT_PROFILE);
+
+    for n in 0..steps {
+        fs::remove_dir_all(&store).unwrap();
+        fx.deploy(&mut Faults::none()).unwrap();
+        play(&fx);
+        let err = fx.revert(&mut Faults::crash_at(n)).unwrap_err();
+        assert!(err.is_injected_crash(), "step {n}: unexpected error {err}");
+        let report = fx.revert(&mut Faults::none()).unwrap().unwrap();
+        assert!(
+            report.dirs_left.is_empty(),
+            "step {n}: {:?}",
+            report.dirs_left
+        );
+        fx.assert_clean();
+        assert_eq!(read(&store, "Mods/mod-a/settings.json"), "{}", "step {n}");
+        assert_eq!(read(&store, "loader/logs/log.txt"), "log", "step {n}");
+        assert_eq!(read(&store, "New/cache.bin"), "cache", "step {n}");
+    }
+}
+
+/// A file the game still has open is left, with its folder.
+#[cfg(windows)]
+#[test]
+fn a_file_that_cannot_be_moved_is_left_with_its_folder() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let fx = setup();
+    fx.deploy(&mut Faults::none()).unwrap();
+    play(&fx);
+    let open = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0x1)
+        .open(fx.game_root.join("loader/logs/log.txt"))
+        .unwrap();
+    let report = fx.revert(&mut Faults::none()).unwrap().unwrap();
+    drop(open);
+    // UMM's folder; `logs` in it is the game's.
+    assert_eq!(report.dirs_left, ["loader"]);
+    assert_eq!(report.kept_aside.len(), 2, "{:?}", report.kept_aside);
+    assert_eq!(read(&fx.game_root, "loader/logs/log.txt"), "log");
+    assert!(!fx.game_root.join("New").exists());
 }
 
 #[test]

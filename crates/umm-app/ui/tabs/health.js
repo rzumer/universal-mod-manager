@@ -22,6 +22,12 @@ export function reportView(r) {
     r.keptGameVersions?.length > 0 && h("p", {}, `Kept the game's newer version of: ${r.keptGameVersions.join(", ")}`),
     r.quarantined?.length > 0 && h("p", {}, `Quarantined (changed during play): ${r.quarantined.join(", ")}`),
     r.savedSettings?.length > 0 && h("p", {}, `Settings kept for this profile: ${r.savedSettings.join(", ")}`),
+    r.keptAside?.length > 0 &&
+      h(
+        "p",
+        { title: r.keptAside.join("\n") },
+        `Kept ${r.keptAside.length} file${r.keptAside.length === 1 ? "" : "s"} the game made for this profile; ${r.keptAside.length === 1 ? "it comes" : "they come"} back with it.`,
+      ),
     r.dirsLeft?.length > 0 && h("p", { class: "muted" }, `Folders left because the game added files: ${r.dirsLeft.join(", ")}`),
   );
 }

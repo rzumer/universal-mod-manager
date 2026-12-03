@@ -91,7 +91,9 @@ impl GameIntegration for L4d {
         _profile: &Profile,
         plan: &mut Plan,
     ) -> Result<()> {
-        plan_addons(&self.addons_of(&def.def), plan)
+        let addons = self.addons_of(&def.def);
+        plan_addons(&addons, plan)?;
+        plan_thumbnails(&addons, plan)
     }
 
     fn mod_title(&self, files: &Path) -> Option<(String, Option<String>)> {
@@ -151,6 +153,27 @@ fn plan_addons(folder: &str, plan: &mut Plan) -> Result<()> {
         }
     }
     plan.files = keep;
+    Ok(())
+}
+
+/// The folder the game takes each addon's thumbnail out into when it starts, beside its
+/// `addons/` folder: `materials/vgui/addons/<addon>.vpk/`. Seen with Left 4 Dead; Left 4 Dead
+/// 2 has not been seen to, and a folder it never makes is ignored.
+fn plan_thumbnails(folder: &str, plan: &mut Plan) -> Result<()> {
+    let folder = folder.trim_matches('/');
+    let prefix = format!("{}/", folder.to_lowercase());
+    let game = folder.rsplit_once('/').map_or("", |(g, _)| g);
+    let mut derived = Vec::new();
+    for f in &plan.files {
+        let target = f.target.as_str();
+        if let Some(name) = vpk_name(target).filter(|_| target.to_lowercase().starts_with(&prefix))
+        {
+            derived.push(RelPath::parse(&format!(
+                "{game}/materials/vgui/addons/{name}"
+            ))?);
+        }
+    }
+    plan.derived.extend(derived);
     Ok(())
 }
 

@@ -416,6 +416,8 @@ pub struct ReportDto {
     pub dirs_left: Vec<String>,
     /// Mods' settings files the game edited, kept for the profile.
     pub saved_settings: Vec<String>,
+    /// Files the game made while mods were deployed, kept for the profile.
+    pub kept_aside: Vec<String>,
     pub errors: Vec<String>,
 }
 
@@ -428,6 +430,7 @@ impl From<RevertReport> for ReportDto {
             kept_game_versions: r.kept_game_versions,
             dirs_left: r.dirs_left,
             saved_settings: r.saved_settings,
+            kept_aside: r.kept_aside,
             errors: r.errors,
         }
     }

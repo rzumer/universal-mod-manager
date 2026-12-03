@@ -1,4 +1,6 @@
-use crate::journal::{is_folder_root, resolve, Journal, Method, Op, Phase, JOURNAL_VERSION};
+use crate::journal::{
+    is_folder_root, resolve, Derived, Journal, Method, Op, Phase, JOURNAL_VERSION,
+};
 use crate::revert::{revert, RevertReport};
 use crate::{DeployError, Faults, Plan};
 use std::collections::BTreeMap;
@@ -114,11 +116,10 @@ pub fn prepare(
     };
 
     let mut new_dirs: BTreeMap<String, RelPath> = BTreeMap::new();
-    let mut file_ops = Vec::new();
-    let mut spell = Spelling::default();
-    for f in &plan.files {
-        // As the folders on disk (or those already planned) spell it.
-        let target = spell.of(&f.target, &game_root, &to_path);
+    // Notes the folders `target` is in that do not exist yet.
+    let add_dirs = |target: &RelPath,
+                    new_dirs: &mut BTreeMap<String, RelPath>|
+     -> Result<(), DeployError> {
         for dir in target.ancestors() {
             if new_dirs.contains_key(&dir.key()) {
                 continue;
@@ -140,6 +141,14 @@ pub fn prepare(
                 }
             }
         }
+        Ok(())
+    };
+    let mut file_ops = Vec::new();
+    let mut spell = Spelling::default();
+    for f in &plan.files {
+        // As the folders on disk (or those already planned) spell it.
+        let target = spell.of(&f.target, &game_root, &to_path);
+        add_dirs(&target, &mut new_dirs)?;
 
         let method = if f.writable || !link_ok(&target) {
             Method::Copy
@@ -177,6 +186,84 @@ pub fn prepare(
             },
         };
         file_ops.push(op);
+    }
+
+    // Where what the game makes is the profile's: the outermost folders UMM creates in the
+    // game folder, and the folders the game makes because of files deployed, not yet there
+    // (and not in one of the former).
+    let in_game = |d: &RelPath| !d.first().is_some_and(|f| f.starts_with('@'));
+    let mut places: Vec<RelPath> = new_dirs
+        .values()
+        .filter(|d| in_game(d) && d.parent().is_none_or(|p| !new_dirs.contains_key(&p.key())))
+        .cloned()
+        .collect();
+    let mut derived: Vec<Derived> = Vec::new();
+    for d in plan.derived.iter().filter(|d| in_game(d) && !d.is_root()) {
+        let d = spell.of(d, &game_root, &to_path);
+        let chain: Vec<RelPath> = d.ancestors().into_iter().chain([d.clone()]).collect();
+        if chain.iter().any(|a| new_dirs.contains_key(&a.key()))
+            || derived.iter().any(|x| x.path.key() == d.key())
+        {
+            continue;
+        }
+        let Some(from) = chain
+            .into_iter()
+            .find(|a| fs::symlink_metadata(to_path(a)).is_err())
+        else {
+            continue; // already there: not the profile's
+        };
+        places.push(d.clone());
+        derived.push(Derived { path: d, from });
+    }
+
+    // What the game made in them while the profile was last deployed, put back.
+    let kept = game.kept_dir(&plan.profile);
+    let mut taken: std::collections::HashSet<String> =
+        plan.files.iter().map(|f| f.target.key()).collect();
+    for place in &places {
+        let from = place.to_path(&kept);
+        if !from.is_dir() {
+            continue;
+        }
+        for e in walkdir::WalkDir::new(&from).sort_by_file_name() {
+            let e = e.map_err(|e| {
+                umm_store::fsutil::io_err(e.into(), format!("reading {}", from.display()))
+            })?;
+            let is_tmp = e.file_name().to_string_lossy().ends_with(".umm-tmp");
+            if !e.file_type().is_file() || is_tmp {
+                continue;
+            }
+            let Ok(rel) = e.path().strip_prefix(&from).map(RelPath::from_path) else {
+                continue;
+            };
+            // A name the game folder cannot take is left in the store.
+            let Ok(rel) = rel else { continue };
+            let target = spell.of(&place.join(&rel), &game_root, &to_path);
+            // A mod's file of the same name wins.
+            if !taken.insert(target.key()) {
+                continue;
+            }
+            add_dirs(&target, &mut new_dirs)?;
+            let src = e.path();
+            file_ops.push(Op::Add {
+                path: target.clone(),
+                method: if link_ok(&target) {
+                    Method::Hardlink
+                } else {
+                    Method::Copy
+                },
+                src: src.to_path_buf(),
+                hash: hash_file(src).ctx(|| format!("hashing {}", src.display()))?,
+                size: e
+                    .metadata()
+                    .map_err(|e| {
+                        umm_store::fsutil::io_err(e.into(), format!("reading {}", src.display()))
+                    })?
+                    .len(),
+                // The game's changes to it go back into the store.
+                keep_edits: true,
+            });
+        }
     }
 
     let mut dirs: Vec<RelPath> = new_dirs.into_values().collect();
@@ -309,6 +396,8 @@ pub fn prepare(
         phase: Phase::Applying,
         ops,
         folders: plan.folders.clone(),
+        derived,
+        was_deployed: false,
     })
 }
 

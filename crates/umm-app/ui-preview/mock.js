@@ -891,7 +891,7 @@ More text.` : "",
       emit("session", { kind: "exited", game, code: 0 });
       await sleep(700);
       games[game].deployed = false;
-      const report = { restored: 1, removed: 3, quarantined: [], keptGameVersions: [], dirsLeft: [], errors: [] };
+      const report = { restored: 1, removed: 3, quarantined: [], keptGameVersions: [], dirsLeft: [], keptAside: ["BepInEx/LogOutput.log", "BepInEx/config/BepInEx.cfg"], errors: [] };
       emit("session", { kind: "reverted", game, report });
       if (q.has("downloads")) emit("session", { kind: "subscriptions", game, restored: true, subscribed: ["1005"], unsubscribed: ["2001", "2002", "2003"], failed: [] });
       emit("session", { kind: "finished", game, abandoned: false, appeared: true, seconds: 7 });
@@ -913,7 +913,7 @@ More text.` : "",
   revert: ({ game }) => {
     if (!games[game].deployed) return null;
     games[game].deployed = false;
-    return { restored: 1, removed: 4, quarantined: [], keptGameVersions: [], dirsLeft: [], errors: [] };
+    return { restored: 1, removed: 4, quarantined: [], keptGameVersions: [], dirsLeft: [], keptAside: [], errors: [] };
   },
   doctor: async ({ game, verify }) => {
     const data = `C:\\Users\\you\\AppData\\Roaming\\umm\\games\\${game}`;

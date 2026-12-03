@@ -13,6 +13,7 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 same-file.workspace = true
+walkdir.workspace = true
 roxmltree = "0.21"
 
 [dev-dependencies]

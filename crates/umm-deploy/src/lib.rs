@@ -21,7 +21,7 @@ mod setting;
 
 pub use apply::{apply, prepare};
 pub use faults::Faults;
-pub use journal::{Journal, Method, Op, Phase, JOURNAL_VERSION};
+pub use journal::{Derived, Journal, Method, Op, Phase, JOURNAL_VERSION};
 pub use list::ListFormat;
 pub use lock::GameLock;
 pub use plan::{

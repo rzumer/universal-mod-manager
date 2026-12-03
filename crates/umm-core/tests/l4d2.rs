@@ -259,3 +259,58 @@ fn a_change_of_the_users_to_the_list_while_deployed_is_set_aside() {
     assert_eq!(report.quarantined.len(), 1);
     assert_eq!(fs::read_to_string(&list).unwrap(), ORIGINAL);
 }
+
+/// The thumbnail the game takes out of an addon it starts with, in
+/// `materials/vgui/addons/<addon>.vpk/`, is the profile's, as the addon is.
+#[test]
+fn an_addons_thumbnail_is_kept_with_the_profile() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (s, root) = game(tmp.path());
+    let src = tmp.path().join("src/hud");
+    write(&src.join("hud.vpk"), b"vpk");
+    s.import(
+        GAME,
+        &src,
+        ImportOptions {
+            id: Some("hud".into()),
+            ..Default::default()
+        },
+        DEFAULT_PROFILE,
+    )
+    .unwrap();
+    let thumbs = root.join("left4dead2/materials/vgui/addons");
+
+    s.deploy(GAME, DEFAULT_PROFILE, &mut Faults::none())
+        .unwrap();
+    // The game starts: a thumbnail for the mod's addon, and one for the user's own.
+    write(&thumbs.join("hud.vpk/addonimage.vtf"), b"hud image");
+    write(&thumbs.join("theirs.vpk/addonimage.vtf"), b"their image");
+    let report = s.revert(GAME, false, &mut Faults::none()).unwrap().unwrap();
+    assert_eq!(
+        report.kept_aside,
+        ["left4dead2/materials/vgui/addons/hud.vpk/addonimage.vtf"]
+    );
+    assert!(!thumbs.join("hud.vpk").exists());
+    assert!(thumbs.join("theirs.vpk/addonimage.vtf").is_file());
+
+    // Without the user's: the folders the game made for it go too.
+    fs::remove_dir_all(root.join("left4dead2/materials")).unwrap();
+    s.deploy(GAME, DEFAULT_PROFILE, &mut Faults::none())
+        .unwrap();
+    assert_eq!(
+        fs::read(thumbs.join("hud.vpk/addonimage.vtf")).unwrap(),
+        b"hud image"
+    );
+    s.revert(GAME, false, &mut Faults::none()).unwrap().unwrap();
+    assert!(!root.join("left4dead2/materials").exists());
+    assert_eq!(
+        fs::read(
+            s.data()
+                .game(GAME)
+                .kept_dir(DEFAULT_PROFILE)
+                .join("left4dead2/materials/vgui/addons/hud.vpk/addonimage.vtf")
+        )
+        .unwrap(),
+        b"hud image"
+    );
+}

@@ -757,6 +757,7 @@ impl Session {
         for (a, b) in [
             (game.runtime_dir(from), game.runtime_dir(to)),
             (game.settings_dir(from), game.settings_dir(to)),
+            (game.kept_dir(from), game.kept_dir(to)),
         ] {
             move_dir(&a, &b)?;
         }
@@ -794,7 +795,8 @@ impl Session {
     }
 
     /// Deletes a profile, its runtime folder (configs the game wrote for that profile), its
-    /// copies of mods' settings files and its WeiDU install. Mods in the store are kept. A
+    /// copies of mods' settings files, the files the game made while it was deployed and its
+    /// WeiDU install. Mods in the store are kept. A
     /// game's last profile is not deleted.
     pub(crate) fn delete_profile_only(&self, id: &str, name: &str) -> Result<()> {
         if self.profiles(id).len() <= 1 {
@@ -813,7 +815,11 @@ impl Session {
         self.profile(id, name)?;
         let file = game.profiles_dir().join(format!("{name}.toml"));
         fs::remove_file(&file).ctx(|| format!("removing {}", file.display()))?;
-        for dir in [game.runtime_dir(name), game.settings_dir(name)] {
+        for dir in [
+            game.runtime_dir(name),
+            game.settings_dir(name),
+            game.kept_dir(name),
+        ] {
             if dir.exists() {
                 fs::remove_dir_all(&dir).ctx(|| format!("removing {}", dir.display()))?;
             }

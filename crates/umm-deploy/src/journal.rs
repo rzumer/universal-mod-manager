@@ -139,6 +139,24 @@ pub struct Journal {
     /// deployed.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub folders: BTreeMap<String, PathBuf>,
+    /// Folders the game makes because of files deployed (see [`crate::Plan::derived`]),
+    /// which did not exist when deployed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub derived: Vec<Derived>,
+    /// Being reverted after it was fully deployed (not rolled back from a failed or
+    /// interrupted deploy): a file put back from the profile's store that is gone was
+    /// deleted by the game, so its copy in the store goes too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub was_deployed: bool,
+}
+
+/// A folder the game makes because of a file deployed, which did not exist when deployed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Derived {
+    pub path: RelPath,
+    /// The outermost of its folders that did not exist either (itself, or one it is in):
+    /// those up to it are removed again once empty.
+    pub from: RelPath,
 }
 
 /// Where a path goes: in one of the named `folders` when it starts with `@<name>/` and one is

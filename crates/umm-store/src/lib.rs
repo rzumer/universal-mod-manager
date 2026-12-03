@@ -298,6 +298,13 @@ impl GameDir {
     pub fn settings_dir(&self, profile: &str) -> PathBuf {
         self.root.join("settings").join(profile)
     }
+    /// Files the game made in the game folder while a profile's mods were deployed (in
+    /// folders UMM created, or that the game makes because of a mod's file), by their path
+    /// there: moved here when mods are restored, and put back when the profile is deployed
+    /// again and their folder is wanted.
+    pub fn kept_dir(&self, profile: &str) -> PathBuf {
+        self.root.join("kept").join(profile)
+    }
     /// Files UMM generates itself (e.g. `steam_appid.txt`).
     pub fn generated_dir(&self) -> PathBuf {
         self.root.join("generated")
