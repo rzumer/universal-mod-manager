@@ -121,6 +121,8 @@ cargo build --release -p umm-app      # the app
 cargo test --workspace
 ```
 
+`node crates/umm-app/ui-preview/check.mjs` (Node 22) checks the interface as CI does: each script parses, and the commands it calls are the ones the app and the preview's mock answer.
+
 A development build (a debug build, or one run from Cargo's `target` folder) never checks for or installs updates. Run it with `UMM_DATA` set to a folder of its own, so it doesn't share an installed UMM's data: a newer installed UMM may upgrade that folder past what the development build can read.
 
 Installers come from Tauri's bundler (`cargo install tauri-cli`, then `cargo tauri build` in `crates/umm-app`). On Linux the app needs WebKitGTK (`libwebkit2gtk-4.1-dev` and friends, as for any Tauri app).
