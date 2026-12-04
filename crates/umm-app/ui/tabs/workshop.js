@@ -32,30 +32,8 @@ export async function loadWorkshop(refresh, quiet = false) {
   // Subscriptions the user dropped were added to the profiles that had them on: the profile
   // shown is read again, so saving it does not drop them.
   if (list?.profilesChanged) S.profile = (await attempt(() => api.getProfile(game, S.profileName))) || S.profile;
-  S.workshop.list = workshopMerge(game, list || { error: true, items: [] });
+  S.workshop.list = list || { error: true, items: [] };
   renderMain();
-}
-
-/// Steam's record of the game's items, with the subscriptions made here that it does not show
-/// yet; those it shows are no longer pending.
-export function workshopMerge(game, list) {
-  const pend = S.workshop.pending[game];
-  if (!pend || !Array.isArray(list?.items)) return list;
-  const items = list.items.map((i) => {
-    const p = pend[i.id];
-    if (p === undefined) return i;
-    if (i.subscribed === !!p) {
-      delete pend[i.id];
-      return i;
-    }
-    return { ...i, subscribed: !!p };
-  });
-  for (const [id, p] of Object.entries(pend)) {
-    if (list.items.some((i) => i.id === id)) continue;
-    if (p) items.push(p);
-    else delete pend[id];
-  }
-  return { ...list, items };
 }
 
 /// A profile entry turning on a Workshop item, of the game's own Workshop or (`base`) of the
@@ -119,8 +97,7 @@ export async function workshopActNow(game, action, item) {
     }, 30000);
   });
   try {
-    // The sign-in holds for every Workshop: only an item's own is the one shown.
-    await api.workshopAction(game, action, item || null, action !== "status" && S.workshop.base);
+    await api.steamSignInStatus(game);
   } catch (e) {
     workshopWaiting.delete(key);
     toast(String(e), "error");
@@ -139,87 +116,23 @@ export async function checkSteamSignIn() {
   renderMain();
 }
 
-/// Opens Steam's sign-in page in UMM's Steam Workshop window. With an item, subscribes to it
-/// once the user is signed in.
-export async function steamSignIn(g, item = null) {
-  const W = S.workshop;
-  W.afterSignIn = item ? { game: g.id, item } : null;
+/// Opens Steam's sign-in page in UMM's Steam Workshop window: sessions subscribe to a
+/// profile's items through it.
+export async function steamSignIn(g) {
   const opened = await attempt(() => api.openSteamSignIn(g.id));
-  if (opened === undefined) {
-    W.afterSignIn = null;
-    return;
-  }
-  toast(
-    item
-      ? `Sign in to Steam in the window that opened, and UMM then subscribes to ${item.title}. UMM never sees your password.`
-      : "Sign in to Steam in the window that opened. UMM never sees your password.",
-  );
+  if (opened === undefined) return;
+  toast("Sign in to Steam in the window that opened. UMM never sees your password.");
 }
 
-/// A page shown in the Steam Workshop window: if a sign-in is awaited, whether it is done.
+/// A page shown in the Steam Workshop window: whether the user is signed in now.
 export async function steamWindowPage() {
   const W = S.workshop;
-  const wait = W.afterSignIn;
   // Asked again unless known to be signed in: also when the first check said nothing (Steam
   // did not answer), so the prompt it left goes once the window shows a signed-in page.
-  if (!wait && W.signedIn === true) return;
-  const r = await workshopAct(wait ? wait.game : S.gameId, "status");
+  if (W.signedIn === true) return;
+  const r = await workshopAct(S.gameId, "status");
   if (r !== "ok") return;
   W.signedIn = true;
-  if (wait && W.afterSignIn === wait) {
-    W.afterSignIn = null;
-    const g = S.games?.find((x) => x.id === wait.game);
-    if (g) await workshopSubscribe(g, wait.item, true);
-  }
-  renderMain();
-}
-
-/// Subscribes to an item (or unsubscribes), through Steam's page with the user's session.
-export async function workshopSubscribe(g, item, on) {
-  const W = S.workshop;
-  W.busy = { ...(W.busy || {}), [item.id]: on ? "Subscribing..." : "Unsubscribing..." };
-  renderMain();
-  const r = await workshopAct(g.id, on ? "subscribe" : "unsubscribe", item.id);
-  delete W.busy[item.id];
-  if (r === "ok") {
-    item.subscribed = on;
-    W.signedIn = true;
-    toast(on ? `Subscribed to ${item.title}. Steam downloads it while it runs.` : `Unsubscribed from ${item.title}.`, "ok");
-    // Shown at once, as Steam's record will show it once Steam notes the change (UMM hears
-    // of that and reads it again).
-    const pend = (W.pending[g.id] ||= {});
-    pend[item.id] = on && {
-      id: item.id,
-      subscribed: true,
-      folder: null,
-      size: item.fileSize || 0,
-      updatedUnix: item.timeUpdated || 0,
-      updatePending: false,
-      title: item.title,
-      description: item.description || "",
-      previewUrl: item.previewUrl || null,
-      tags: item.tags || [],
-      subscriptions: item.subscriptions || 0,
-      favorited: item.favorited || 0,
-      createdUnix: 0,
-      // Shown in the view of the Workshop it is on.
-      base: W.base,
-    };
-    if (W.game === g.id && Array.isArray(W.list?.items)) W.list = workshopMerge(g.id, W.list);
-  } else if (r === "login") {
-    W.signedIn = false;
-    renderMain();
-    await steamSignIn(g, on ? item : null);
-  } else {
-    const what = on ? "subscribe" : "unsubscribe";
-    toast(
-      r === "timeout"
-        ? `Steam did not answer. Try again, or ${what} on the item's Workshop page.`
-        : `Steam turned down the request${workshopLastWhy ? ` (${workshopLastWhy})` : ""}. You can ${what} on the item's Workshop page instead.`,
-      "error",
-      { label: "Open page", run: () => attempt(() => api.openWorkshopWindow(g.id, item.id, W.base)) },
-    );
-  }
   renderMain();
 }
 
@@ -251,7 +164,6 @@ export function workshopTab(d) {
   const collections = W.view === "collections" && !W.base;
   if (!collections && !mine && W.foundKey !== workshopBrowseKey(g.id, q) && W.found !== "loading" && workshopShown(g)) setTimeout(() => loadWorkshopBrowse(false));
   checkSteamSignIn();
-  const pend = W.pending[g.id] || {};
   const playingHere = S.session.phase !== "idle" && S.session.game === g.id;
   const open = (item) => attempt(() => api.openWorkshopWindow(g.id, item, W.base));
   // Subscribed: the items Steam has on this machine, filtered here; otherwise the Workshop.
@@ -266,31 +178,22 @@ export function workshopTab(d) {
   const p = W.found;
   const banners = [];
   if (mine && list?.stale) banners.push(storeBanner("Steam could not be reached: some titles and pictures may be missing or out of date.", null, true));
-  // Items of either Workshop can be added to the profile instead of subscribed to:
-  // subscribed to only while it is played.
+  // An item not subscribed to can be added to the profile: subscribed to only while it is
+  // played. Subscribing for good is Steam's, on the item's page.
   const inProfile = (i) => (S.profile?.mods || []).some((e) => e.id === `workshop:${i.id}`);
   const canAdd = !!S.profile;
-  const subscribeButton = (i, subscribed) => {
-    const busy = W.busy?.[i.id];
+  const profileButton = (i, subscribed) => {
+    if (!canAdd || subscribed) return null;
     const it = { ...i, title: i.title || `Item ${i.id}` };
-    const addable = canAdd && !subscribed;
-    const profileButton =
-      addable &&
-      (inProfile(i)
-        ? h("button", { class: "ghost small", disabled: playingHere, onclick: () => setInProfile(it, false) }, "Remove from profile")
-        : h("button", { class: "primary small", disabled: playingHere, title: "Subscribed to only while playing with this profile", onclick: () => setInProfile(it, true) }, "Add to profile"));
-    const steamButton = busy
-      ? h("button", { class: "small", disabled: true }, h("span", { class: "spinner" }), busy)
-      : subscribed
-        ? h("button", { class: "ghost small", onclick: () => workshopSubscribe(g, it, false) }, "Unsubscribe")
-        : h("button", { class: addable ? "ghost small" : "primary small", title: "Subscribed on Steam", onclick: () => workshopSubscribe(g, it, true) }, "Subscribe");
-    return profileButton ? h("div", { class: "row" }, profileButton, steamButton) : steamButton;
+    return inProfile(i)
+      ? h("button", { class: "ghost small", disabled: playingHere, onclick: () => setInProfile(it, false) }, "Remove from profile")
+      : h("button", { class: "primary small", disabled: playingHere, title: "Subscribed to only while playing with this profile", onclick: () => setInProfile(it, true) }, "Add to profile");
   };
   // Subscribed: as just changed here, else as Steam's record says now (it lists every item
   // subscribed to), else as when the page was fetched.
   const recorded = list && list !== "loading" && Array.isArray(list.items) ? new Set(list.items.filter((i) => i.subscribed).map((i) => i.id)) : null;
   const found = (i) => {
-    const subscribed = pend[i.id] !== undefined ? !!pend[i.id] : recorded ? recorded.has(i.id) : i.subscribed;
+    const subscribed = recorded ? recorded.has(i.id) : i.subscribed;
     return storeRow({
       image: i.previewUrl,
       name: i.title || `Item ${i.id}`,
@@ -303,7 +206,7 @@ export function workshopTab(d) {
       ],
       text: bbcode(i.description, { inline: true, max: 200 }),
       meta: [`${fmtCount(i.subscriptions)} subscribers`, i.fileSize ? fmtBytes(i.fileSize) : null, i.timeUpdated ? `updated ${new Date(i.timeUpdated * 1000).toLocaleDateString()}` : null, i.tags.slice(0, 4).join(", ")],
-      action: subscribeButton(i, subscribed),
+      action: profileButton(i, subscribed),
     });
   };
   const here = (i) =>
@@ -327,7 +230,7 @@ export function workshopTab(d) {
         "div",
         { class: "row" },
         i.folder && h("button", { class: "ghost small", title: i.folder, onclick: () => attempt(() => api.openFolder(i.folder)) }, "Open folder"),
-        subscribeButton(i, i.subscribed),
+        profileButton(i, i.subscribed),
       ),
     });
   const text = q.text.trim().toLowerCase();
@@ -400,7 +303,7 @@ export function workshopTab(d) {
     view,
     which,
     h("span", { class: "muted small" }, `${W.signedIn === true ? "Signed in to Steam. " : ""}${list?.gameDownloads ? "The game downloads what you subscribe to when it starts." : "Steam downloads what you subscribe to while it runs."}`),
-    // Browsing needs no sign-in; subscribing does, and asks for it then too.
+    // Browsing needs no sign-in; a session subscribing to a profile's items does.
     W.signedIn !== true && h("button", { class: "link", onclick: () => steamSignIn(g) }, "Sign in to Steam"),
     h("button", { class: "link", onclick: () => attempt(() => api.openWorkshopPage(g.id, null, W.base)) }, "Open in the Steam client"),
   ];

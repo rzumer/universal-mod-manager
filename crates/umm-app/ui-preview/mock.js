@@ -629,15 +629,8 @@ More text.` : "",
   },
   // Answered as Steam's page would, through the workshop-action event: not signed in until
   // the sign-in page is opened.
-  workshop_action: ({ game, action, item }) => {
-    setTimeout(() => {
-      const result = mockSteam.signedIn ? "ok" : "login";
-      if (result === "ok" && action === "subscribe") mockSteam.subscribed.add(item);
-      if (result === "ok" && action === "unsubscribe") mockSteam.subscribed.delete(item);
-      emit("workshop-action", { game, action, item: item || "", result });
-      // Steam's record shows it a moment later.
-      if (result === "ok" && action !== "status") setTimeout(() => emit("workshop-changed", game), 800);
-    }, 600);
+  steam_sign_in_status: ({ game }) => {
+    setTimeout(() => emit("workshop-action", { game, action: "status", item: "", result: mockSteam.signedIn ? "ok" : "login" }), 600);
     return null;
   },
   list_games: () => Object.values(games).map(status),

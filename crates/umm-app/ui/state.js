@@ -37,9 +37,6 @@ export const S = {
   workshop: {
     game: null,
     list: null,
-    // Items subscribed to or unsubscribed from here that Steam's record does not show yet, by
-    // game: `{ [game]: { [item]: item shown meanwhile, or false once unsubscribed } }`.
-    pending: {},
     // Browsing (or only the items Steam has here, when `subscribedOnly`): the search, and its
     // results (or "loading").
     subscribedOnly: false,

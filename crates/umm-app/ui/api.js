@@ -111,7 +111,9 @@ export const api = {
   addWorkshopCollection: (game, profile, collection) => backend.invoke("add_workshop_collection", { game, profile, collection }),
   newProfileFromCollection: (game, name, collection) => backend.invoke("new_profile_from_collection", { game, name, collection }),
   removeCollectionDropped: (game, profile, collection) => backend.invoke("remove_collection_dropped", { game, profile, collection }),
-  workshopAction: (game, action, item, base) => backend.invoke("workshop_action", { game, action, item: item || null, base: !!base }),
+  // Whether the user is signed in to Steam in UMM's Steam windows: answered by a
+  // `workshop-action` event.
+  steamSignInStatus: (game) => backend.invoke("steam_sign_in_status", { game }),
   tsLookup: (game, name) => backend.invoke("ts_lookup", { game, name }),
   tsInstallUnlisted: (game, name, version, profile, choice) =>
     backend.invoke("ts_install_unlisted", { game, name, version: version || null, profile, choice }),

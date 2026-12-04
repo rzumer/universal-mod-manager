@@ -78,7 +78,7 @@ macro_rules! umm_handlers {
             crate::workshop::workshop_items,
             crate::workshop::open_workshop_page,
             crate::workshop::open_workshop_window,
-            crate::workshop::workshop_action,
+            crate::workshop::steam_sign_in_status,
             crate::workshop::open_steam_sign_in,
             crate::workshop::workshop_browse,
             crate::workshop::workshop_collection,

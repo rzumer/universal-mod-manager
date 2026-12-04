@@ -27,10 +27,6 @@ const EVERY: Duration = Duration::from_secs(3);
 /// download after the last subscription.
 const AFTER: Duration = Duration::from_secs(120);
 
-/// How long it is watched after subscribing or unsubscribing from UMM's own tab, with no
-/// window: Steam notes the change when it next looks, and downloads meanwhile.
-const AFTER_ACTION: Duration = Duration::from_secs(15 * 60);
-
 /// Hosts the window shows itself: Steam's community site, store and sign-in pages, and what
 /// they are served from. Anything else opens in the default browser.
 fn is_steam(host: &str) -> bool {
@@ -255,70 +251,41 @@ fn script(a: &Action) -> String {
     )
 }
 
-/// Subscribes to a Workshop item (`subscribe`), unsubscribes (`unsubscribe`), or checks that
-/// the user is signed in to Steam (`status`, no item), through the hidden session window.
-/// The answer comes as a `workshop-action` event: `{ game, action, item, result }`, with
-/// `result` one of `ok`, `login` or `error`.
+/// Checks that the user is signed in to Steam in UMM's Steam windows, which sessions need to
+/// subscribe to a profile's items while it is played, through the hidden session window.
+/// The answer comes as a `workshop-action` event: `{ game, action: "status", item, result }`,
+/// with `result` one of `ok`, `login` or `error`. Subscribing to an item for good is left to
+/// Steam: its page, opened from UMM.
 #[tauri::command]
-pub async fn workshop_action<R: Runtime>(
+pub async fn steam_sign_in_status<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
     game: String,
-    action: String,
-    item: Option<String>,
-    base: Option<bool>,
 ) -> Res<()> {
-    let base = base.unwrap_or(false);
     if SESSION_BUSY.load(Ordering::SeqCst) {
         return Err(
             "UMM is changing the game's Workshop subscriptions for a session; try again in a moment"
                 .into(),
         );
     }
-    let kind = match action.as_str() {
-        "subscribe" => "subscribe",
-        "unsubscribe" => "unsubscribe",
-        "status" => "status",
-        _ => return Err(format!("unknown Workshop action `{action}`")),
-    };
-    if kind != "status"
-        && !item
-            .as_deref()
-            .is_some_and(|i| !i.is_empty() && i.chars().all(|c| c.is_ascii_digit()))
-    {
-        return Err("a Workshop item id is needed".into());
-    }
-    let (app_id, page, record) = {
+    let (app_id, page) = {
         let game = game.clone();
         blocking(&state, move |s| {
             let def = s.def(&game)?.def;
-            let app_id = umm_core::workshop::workshop_app(&def, base)?;
+            let app_id = umm_core::workshop::workshop_app(&def, false)?;
             Ok((
                 app_id,
                 umm_core::workshop::browse_url(app_id, &Default::default()),
-                s.workshop_record_files(&game, base)?,
             ))
         })
         .await?
-    };
-    // Steam notes a change in its record of the game's items a while after: the main window
-    // hears of it then.
-    if kind != "status" {
-        watch(app.clone(), game.clone(), record, AFTER_ACTION);
-    }
-    // An item's own page, whose Subscribe button the script does the work of.
-    let page = match &item {
-        Some(id) if kind != "status" => {
-            format!("https://steamcommunity.com/sharedfiles/filedetails/?id={id}")
-        }
-        _ => page,
     };
     if let Ok(mut p) = PENDING.lock() {
         *p = Some(Action {
             game,
             app_id,
-            kind,
-            item,
+            kind: "status",
+            item: None,
         });
     }
     // The page is loaded afresh each time, so it sees a sign-in made since.
