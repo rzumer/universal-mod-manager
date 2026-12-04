@@ -3,11 +3,6 @@
 
 use super::*;
 
-/// The DLL a mod loader replaces, which Wine loads instead of its own only when told to.
-pub(super) fn proton_override(i: &dyn Started) -> Option<&'static str> {
-    i.proton_dll()
-}
-
 /// System DLLs that mod loaders imported as mods stand in for (UE4SS's `dwmapi.dll`, an ASI
 /// loader's `dinput8.dll`).
 const PROXY_DLLS: &[&str] = &[

@@ -194,11 +194,11 @@ impl Session {
             Some(k) => Some(crate::loaders::integration(k).prepare(self, &def, &mut plan, &root)?),
             None => None,
         };
-        if let (Some(true), Some(launch)) =
-            (injection.as_ref().map(|i| i.proxied()), &def.def.launch)
+        if let (Some(proxy), Some(launch)) =
+            (injection.as_ref().and_then(|i| i.proxy()), &def.def.launch)
         {
             if let Ok(exe) = RelPath::parse(&launch.exe) {
-                check_proxy_architecture(&plan.files, &exe.to_path(&root), &def.def.name)?;
+                check_proxy_architecture(&plan.files, proxy, &root, &exe, &def.def.name)?;
             }
         }
 
@@ -423,7 +423,7 @@ impl Session {
                     l.ignore_extender_loader = true;
                 }
             }
-            if let Some(dll) = injection.as_deref().and_then(proton_override) {
+            if let Some(dll) = injection.as_deref().and_then(|i| i.proton_dll()) {
                 notes.push(format!(
                     "Under Proton the mod loader loads only with this in the game's launch \
                      options on Steam: WINEDLLOVERRIDES=\"{dll}=n,b\" %command%"

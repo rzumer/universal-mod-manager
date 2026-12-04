@@ -1,6 +1,6 @@
 //! Lovely: its proxy at the game folder's root, given its mod folder as a launch argument.
 
-use super::{missing, Injection, LoaderIntegration, RuntimePaths, Started};
+use super::{missing, root_proxy, Injection, LoaderIntegration, RuntimePaths, Started};
 use crate::{Result, Session};
 use std::path::Path;
 use umm_deploy::Plan;
@@ -18,16 +18,8 @@ impl LoaderIntegration for Lovely {
         plan: &mut Plan,
         _root: &Path,
     ) -> Result<Injection> {
-        let found = plan.files.iter().any(|f| {
-            f.target.depth() == 1
-                && LOVELY_PROXIES
-                    .iter()
-                    .any(|p| f.target.as_str().eq_ignore_ascii_case(p))
-        });
-        if !found {
-            return Err(missing(self.name()));
-        }
-        Ok(Box::new(Lovely))
+        let proxy = root_proxy(&plan.files, LOVELY_PROXIES).ok_or_else(|| missing(self.name()))?;
+        Ok(Box::new(LovelyStart { proxy }))
     }
 
     fn mod_root(&self, rels: &[RelPath]) -> Option<Option<Placement>> {
@@ -35,17 +27,18 @@ impl LoaderIntegration for Lovely {
     }
 }
 
-impl Started for Lovely {
+/// Lovely as a profile has it: the proxy it ships, of [`LOVELY_PROXIES`].
+pub(crate) struct LovelyStart {
+    pub proxy: &'static str,
+}
+
+impl Started for LovelyStart {
     fn args(&self, rt: &RuntimePaths) -> Result<Vec<String>> {
         Ok(vec![LOVELY_MOD_DIR_FLAG.to_string(), rt.path(LOVELY_DIR)])
     }
 
-    fn proxied(&self) -> bool {
-        true
-    }
-
-    fn proton_dll(&self) -> Option<&'static str> {
-        Some("version")
+    fn proxy(&self) -> Option<&'static str> {
+        Some(self.proxy)
     }
 }
 

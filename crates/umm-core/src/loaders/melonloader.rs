@@ -14,7 +14,12 @@ use umm_gamedef::{
 /// assemblies yet.
 pub(crate) struct MelonLoaderStart {
     pub regenerate: bool,
+    /// The proxy it ships, of [`MELONLOADER_PROXIES`].
+    pub proxy: Option<&'static str>,
 }
+
+/// The proxy DLLs MelonLoader ships one of, at the game folder's root.
+const MELONLOADER_PROXIES: &[&str] = &["version.dll", "winmm.dll", "winhttp.dll"];
 
 impl LoaderIntegration for MelonLoader {
     /// Errors when the profile has no MelonLoader (its `MelonLoader.dll`, under
@@ -38,7 +43,10 @@ impl LoaderIntegration for MelonLoader {
             return Err(missing(self.name()));
         }
         // Whether assemblies need generating is known once the folder is synced.
-        Ok(Box::new(MelonLoaderStart { regenerate: false }))
+        Ok(Box::new(MelonLoaderStart {
+            regenerate: false,
+            proxy: super::root_proxy(&plan.files, MELONLOADER_PROXIES),
+        }))
     }
 }
 
@@ -51,12 +59,8 @@ impl Started for MelonLoaderStart {
         Ok(args)
     }
 
-    fn proxied(&self) -> bool {
-        true
-    }
-
-    fn proton_dll(&self) -> Option<&'static str> {
-        Some("version")
+    fn proxy(&self) -> Option<&'static str> {
+        self.proxy
     }
 
     fn synced(&mut self, dir: &Path) -> Result<()> {

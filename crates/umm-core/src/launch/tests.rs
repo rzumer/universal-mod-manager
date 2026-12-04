@@ -1,13 +1,10 @@
 use super::*;
 use crate::loaders::{
-    godotml_built_in, place_by_exe, BepisLoaderStart, Doorstop, GodotMLStart, Me3Start,
-    MelonLoaderStart, ShimloaderStart, SmapiStart,
+    godotml_built_in, place_by_exe, BepisLoaderStart, Doorstop, GodotMLStart, LovelyStart,
+    Me3Start, MelonLoaderStart, RomStart, ShimloaderStart, SmapiStart,
 };
 use umm_deploy::PlannedFile;
-use umm_gamedef::loaders::{
-    gdweave::GDWeave, lovely::Lovely, mio::Mio, northstar::Northstar,
-    return_of_modding::ReturnOfModding, rivet::Rivet,
-};
+use umm_gamedef::loaders::{gdweave::GDWeave, mio::Mio, northstar::Northstar, rivet::Rivet};
 use umm_gamedef::{DoorstopTarget, BEPISLOADER_RENDERER_PRELOADERS, ROM_PROXIES};
 
 fn def(extra: &str) -> GameDef {
@@ -21,7 +18,11 @@ fn owned_launch_with_doorstop_args() {
          [loader]\nkind = \"bepinex\"\ninject = \"doorstop\"\n");
     let mut p = Profile::new("Default");
     p.launch_args = vec!["-skipintro".into()];
-    let ds = |build, major| Doorstop { build, major };
+    let ds = |build, major| Doorstop {
+        build,
+        major,
+        proxy: Some("winhttp.dll"),
+    };
     let spec = build_spec(
         &d,
         Path::new("/game"),
@@ -173,7 +174,9 @@ fn lovely_gets_its_mod_folder() {
         Path::new("/game"),
         Path::new("/rt"),
         &Profile::new("Default"),
-        Some(&Lovely as &dyn Started),
+        Some(&LovelyStart {
+            proxy: "version.dll",
+        } as &dyn Started),
         None,
     )
     .unwrap();
@@ -334,7 +337,9 @@ fn return_of_modding_gets_its_root_folder_and_its_proxy_goes_by_the_exe() {
         Path::new("/game"),
         Path::new("/rt"),
         &Profile::new("Default"),
-        Some(&ReturnOfModding as &dyn Started),
+        Some(&RomStart {
+            proxy: "version.dll",
+        } as &dyn Started),
         None,
     )
     .unwrap();
@@ -358,6 +363,33 @@ fn return_of_modding_gets_its_root_folder_and_its_proxy_goes_by_the_exe() {
     assert_eq!(files[0].target.as_str(), "Ship/d3d12.dll");
     assert_eq!(files[1].target.as_str(), "Content/x.txt");
     assert!(!place_by_exe(&d, &mut [file("Content/x.txt")], ROM_PROXIES));
+    // Hell2Modding's proxy is the one Wine is told to load.
+    let proxy = crate::loaders::root_proxy(&[file("d3d12.dll")], ROM_PROXIES).unwrap();
+    assert_eq!(RomStart { proxy }.proton_dll(), Some("d3d12"));
+}
+
+/// Under Proton, Wine is told to load the proxy the pack ships, whichever of Doorstop's it is.
+#[test]
+fn the_proton_note_names_the_proxy_the_pack_ships() {
+    let file = |t: &str| PlannedFile {
+        target: RelPath::parse(t).unwrap(),
+        source: PathBuf::new(),
+        owner: "pack".into(),
+        hash: String::new(),
+        size: 0,
+        writable: false,
+    };
+    let files = [file("BepInEx/winhttp.dll"), file("version.dll")];
+    let proxy = crate::loaders::root_proxy(&files, crate::loaders::DOORSTOP_PROXIES);
+    assert_eq!(proxy, Some("version.dll"));
+    let ds = Doorstop {
+        build: DoorstopTarget::V5,
+        major: 4,
+        proxy,
+    };
+    assert_eq!(ds.proton_dll(), Some("version"));
+    // No proxy found: nothing to tell Wine.
+    assert_eq!(Doorstop { proxy: None, ..ds }.proton_dll(), None);
 }
 
 #[test]
@@ -441,7 +473,10 @@ fn melonloader_gets_its_base_folder() {
             Path::new("/game"),
             Path::new("/rt"),
             &Profile::new("Default"),
-            Some(&MelonLoaderStart { regenerate } as &dyn Started),
+            Some(&MelonLoaderStart {
+                regenerate,
+                proxy: Some("version.dll"),
+            } as &dyn Started),
             None,
         )
         .unwrap()
@@ -473,7 +508,8 @@ fn fake_pe(dir: &Path, name: &str, machine: u16) -> PathBuf {
 #[test]
 fn refuses_a_proxy_for_the_other_architecture() {
     let tmp = tempfile::tempdir().unwrap();
-    let game = fake_pe(tmp.path(), "Game.exe", 0x8664);
+    fake_pe(tmp.path(), "Game.exe", 0x8664);
+    let exe = RelPath::parse("Game.exe").unwrap();
     let planned = |source: PathBuf| PlannedFile {
         target: RelPath::parse("winhttp.dll").unwrap(),
         source,
@@ -483,18 +519,35 @@ fn refuses_a_proxy_for_the_other_architecture() {
         writable: false,
     };
     let x86 = planned(fake_pe(tmp.path(), "proxy32.dll", 0x14c));
-    let err = check_proxy_architecture(&[x86], &game, "Among Us").unwrap_err();
+    let err =
+        check_proxy_architecture(&[x86], "winhttp.dll", tmp.path(), &exe, "Among Us").unwrap_err();
     assert!(
         err.to_string()
             .contains("is 32-bit, but Among Us is 64-bit"),
         "{err}"
     );
     let x64 = planned(fake_pe(tmp.path(), "proxy64.dll", 0x8664));
-    assert!(check_proxy_architecture(&[x64], &game, "Among Us").is_ok());
+    assert!(check_proxy_architecture(&[x64], "winhttp.dll", tmp.path(), &exe, "Among Us").is_ok());
     // A file UMM cannot read as an executable is not a reason to refuse.
     std::fs::write(tmp.path().join("odd.dll"), "not a dll").unwrap();
     let odd = planned(tmp.path().join("odd.dll"));
-    assert!(check_proxy_architecture(&[odd], &game, "Among Us").is_ok());
+    assert!(check_proxy_architecture(&[odd], "winhttp.dll", tmp.path(), &exe, "Among Us").is_ok());
+
+    // A proxy put next to an exe in a subfolder is checked there.
+    std::fs::create_dir(tmp.path().join("Ship")).unwrap();
+    fake_pe(&tmp.path().join("Ship"), "Game.exe", 0x8664);
+    let exe = RelPath::parse("Ship/Game.exe").unwrap();
+    let beside = PlannedFile {
+        target: RelPath::parse("Ship/d3d12.dll").unwrap(),
+        source: fake_pe(tmp.path(), "d3d12.dll", 0x14c),
+        owner: "Hell2Modding-Hell2Modding".into(),
+        hash: String::new(),
+        size: 0,
+        writable: false,
+    };
+    assert!(
+        check_proxy_architecture(&[beside], "d3d12.dll", tmp.path(), &exe, "Hades II").is_err()
+    );
 }
 
 #[test]
@@ -592,6 +645,7 @@ fn under_proton_every_game_starts_through_steam_with_wines_paths() {
     let ds = Doorstop {
         build: DoorstopTarget::V5,
         major: 4,
+        proxy: Some("winhttp.dll"),
     };
     let spec = build_spec_on(
         &d,
@@ -620,7 +674,7 @@ fn under_proton_every_game_starts_through_steam_with_wines_paths() {
         ]
     );
     assert!(matches!(spec.tracking, Tracking::Names { .. }));
-    assert_eq!(proton_override(&ds), Some("winhttp"));
+    assert_eq!(ds.proton_dll(), Some("winhttp"));
 }
 
 #[test]

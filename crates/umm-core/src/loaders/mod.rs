@@ -28,9 +28,13 @@ pub(crate) use doorstop::Doorstop;
 #[cfg(test)]
 pub(crate) use godotml::{godotml_built_in, GodotMLStart};
 #[cfg(test)]
+pub(crate) use lovely::LovelyStart;
+#[cfg(test)]
 pub(crate) use me3::Me3Start;
 #[cfg(test)]
 pub(crate) use melonloader::MelonLoaderStart;
+#[cfg(test)]
+pub(crate) use return_of_modding::RomStart;
 #[cfg(test)]
 pub(crate) use shimloader::ShimloaderStart;
 #[cfg(test)]
@@ -71,16 +75,16 @@ pub(crate) trait Started {
     /// The game's launch arguments that start it, its folders in `rt`.
     fn args(&self, rt: &RuntimePaths) -> Result<Vec<String>>;
 
-    /// Whether it is a proxy DLL the game's exe loads, which must be built for the same
-    /// architecture.
-    fn proxied(&self) -> bool {
-        false
+    /// The proxy DLL the game's exe loads it through, as the plan has it (`winhttp.dll`):
+    /// it must be built for the exe's architecture.
+    fn proxy(&self) -> Option<&'static str> {
+        None
     }
 
-    /// The system DLL its proxy stands in for, which Wine loads instead of its own only when
-    /// told to.
+    /// The system DLL Wine must be told to load the game folder's copy of, which it would
+    /// otherwise pass over for its own: the proxy's.
     fn proton_dll(&self) -> Option<&'static str> {
-        None
+        self.proxy().and_then(|p| p.strip_suffix(".dll"))
     }
 
     /// The loader's own exe in the game folder, started in place of the game's (it starts
@@ -212,21 +216,38 @@ pub(crate) fn is_64_bit(path: &Path) -> Option<bool> {
 /// Doorstop's proxy DLLs: whichever the pack ships goes next to the game exe.
 pub(crate) const DOORSTOP_PROXIES: &[&str] = &["winhttp.dll", "version.dll", "winmm.dll"];
 
-/// Refuses a Doorstop proxy built for the other architecture than the game: Windows would
-/// skip it without a word, the game would start, and no mod would load.
+/// The one of `names` the plan has at the game folder's root, as `names` spells it.
+pub(crate) fn root_proxy(files: &[PlannedFile], names: &[&'static str]) -> Option<&'static str> {
+    names.iter().copied().find(|n| {
+        files
+            .iter()
+            .any(|f| f.target.depth() == 1 && f.target.as_str().eq_ignore_ascii_case(n))
+    })
+}
+
+/// Refuses a loader's proxy DLL (`proxy`, at the game folder's root or next to its exe)
+/// built for the other architecture than the game: Windows would skip it without a word, the
+/// game would start, and no mod would load. `exe` is the game's exe in the game folder
+/// (`root`).
 pub(crate) fn check_proxy_architecture(
     files: &[PlannedFile],
-    game_exe: &Path,
+    proxy: &str,
+    root: &Path,
+    exe: &RelPath,
     game: &str,
 ) -> Result<()> {
-    let Some(game_64) = is_64_bit(game_exe) else {
+    let Some(game_64) = is_64_bit(&exe.to_path(root)) else {
         return Ok(());
     };
+    let exe_dir = exe.parent();
     for f in files {
         let name = f.target.as_str();
-        if !DOORSTOP_PROXIES
-            .iter()
-            .any(|p| name.eq_ignore_ascii_case(p))
+        let beside = f.target.depth() == 1 || f.target.parent() == exe_dir;
+        if !beside
+            || !f
+                .target
+                .file_name()
+                .is_some_and(|n| n.eq_ignore_ascii_case(proxy))
         {
             continue;
         }

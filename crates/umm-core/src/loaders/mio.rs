@@ -36,7 +36,7 @@ impl Started for Mio {
         ])
     }
 
-    fn proxied(&self) -> bool {
-        true
+    fn proxy(&self) -> Option<&'static str> {
+        Some(MIO_PROXY)
     }
 }

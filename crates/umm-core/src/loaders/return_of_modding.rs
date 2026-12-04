@@ -1,7 +1,9 @@
 //! Return of Modding: its proxy next to the game's exe, given the folder holding its own as a
 //! launch argument.
 
-use super::{missing, place_by_exe, Injection, LoaderIntegration, RuntimePaths, Started};
+use super::{
+    missing, place_by_exe, root_proxy, Injection, LoaderIntegration, RuntimePaths, Started,
+};
 use crate::{Result, Session};
 use std::path::Path;
 use umm_deploy::Plan;
@@ -18,20 +20,24 @@ impl LoaderIntegration for ReturnOfModding {
         plan: &mut Plan,
         _root: &Path,
     ) -> Result<Injection> {
-        if !place_by_exe(&def.def, &mut plan.files, ROM_PROXIES) {
-            return Err(missing(self.name()));
-        }
-        Ok(Box::new(ReturnOfModding))
+        let proxy = root_proxy(&plan.files, ROM_PROXIES).ok_or_else(|| missing(self.name()))?;
+        place_by_exe(&def.def, &mut plan.files, ROM_PROXIES);
+        Ok(Box::new(RomStart { proxy }))
     }
 }
 
-impl Started for ReturnOfModding {
+/// Return of Modding as a profile has it: the proxy it ships, of [`ROM_PROXIES`].
+pub(crate) struct RomStart {
+    pub proxy: &'static str,
+}
+
+impl Started for RomStart {
     fn args(&self, rt: &RuntimePaths) -> Result<Vec<String>> {
         // The loader adds `ReturnOfModding/` to the folder it is given.
         Ok(vec![ROM_ROOT_FLAG.to_string(), rt.root()])
     }
 
-    fn proxied(&self) -> bool {
-        true
+    fn proxy(&self) -> Option<&'static str> {
+        Some(self.proxy)
     }
 }

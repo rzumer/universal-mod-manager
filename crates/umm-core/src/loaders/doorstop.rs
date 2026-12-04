@@ -16,6 +16,8 @@ pub(crate) struct Doorstop {
     pub build: DoorstopTarget,
     /// 3 or 4: the two spell their arguments differently.
     pub major: u8,
+    /// The proxy the pack ships, of [`DOORSTOP_PROXIES`].
+    pub proxy: Option<&'static str>,
 }
 
 impl Started for Doorstop {
@@ -43,12 +45,8 @@ impl Started for Doorstop {
         Ok(args)
     }
 
-    fn proxied(&self) -> bool {
-        true
-    }
-
-    fn proton_dll(&self) -> Option<&'static str> {
-        Some("winhttp")
+    fn proxy(&self) -> Option<&'static str> {
+        self.proxy
     }
 }
 
@@ -115,7 +113,11 @@ pub(crate) fn check(def: &GameDef, files: &[PlannedFile], ds: &DoorstopLoader) -
             "this BepInEx 6 IL2CPP pack ships Doorstop 3, which cannot start IL2CPP games; use a newer pack".into(),
         ));
     }
-    Ok(Doorstop { build, major })
+    Ok(Doorstop {
+        build,
+        major,
+        proxy: super::root_proxy(files, DOORSTOP_PROXIES),
+    })
 }
 
 /// BepInEx packs known to suit a build of Unity game, by (64-bit, IL2CPP). Only 64-bit packs

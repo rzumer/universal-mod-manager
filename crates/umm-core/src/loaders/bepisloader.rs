@@ -57,6 +57,12 @@ impl Started for BepisLoaderStart {
         Ok(args)
     }
 
+    fn proxy(&self) -> Option<&'static str> {
+        Some(BEPISLOADER_HOOK)
+    }
+
+    /// Wine has no `hostfxr` of its own to prefer; the renderer's Doorstop proxy is the one
+    /// it would pass over.
     fn proton_dll(&self) -> Option<&'static str> {
         Some("winhttp")
     }

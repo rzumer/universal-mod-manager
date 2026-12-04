@@ -44,7 +44,7 @@ impl Started for Rivet {
         ])
     }
 
-    fn proxied(&self) -> bool {
-        true
+    fn proxy(&self) -> Option<&'static str> {
+        Some(RIVET_PROXY)
     }
 }

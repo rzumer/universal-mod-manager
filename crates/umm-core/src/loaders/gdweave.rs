@@ -41,7 +41,7 @@ impl Started for GDWeave {
         Ok(vec![format!("{GDWEAVE_FOLDER_FLAG}{dir}")])
     }
 
-    fn proxied(&self) -> bool {
-        true
+    fn proxy(&self) -> Option<&'static str> {
+        Some(GDWEAVE_PROXY)
     }
 }
