@@ -67,7 +67,7 @@ impl GameDto {
             steam_app: s.def.detect.steam_app_id,
             picture_app: s.def.detect.base_app_id.or(s.def.detect.steam_app_id),
             install: s.install.map(|p| p.display().to_string()),
-            found_via: s.found_via,
+            found_via: s.found_via.map(umm_core::FoundVia::as_str),
             deployed: s.deployed,
             running: s.running,
             mod_count: s.mod_count,

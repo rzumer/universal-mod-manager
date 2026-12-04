@@ -264,7 +264,7 @@ fn a_game_can_be_added_manually_from_its_folder() {
         .unwrap();
     assert_eq!(d.def.id, "test-quest");
     let st = &s.status().unwrap()[0];
-    assert_eq!(st.found_via, Some("manual"));
+    assert_eq!(st.found_via, Some(umm_core::FoundVia::Manual));
     assert_eq!(st.def.setup(), Some(LoaderSetup::Loader));
     let launch = st.def.launch.as_ref().unwrap();
     assert_eq!(launch.exe, "TestQuest.exe");

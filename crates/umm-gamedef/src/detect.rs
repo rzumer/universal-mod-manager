@@ -9,7 +9,35 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone)]
 pub struct Detected {
     pub path: PathBuf,
-    pub via: &'static str,
+    pub via: FoundVia,
+}
+
+/// How a game's folder was found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FoundVia {
+    /// Picked in UMM, or written in its definition (`[detect] path`).
+    Manual,
+    /// In a Steam library.
+    Steam,
+    /// Named in the Windows registry.
+    Registry,
+}
+
+impl FoundVia {
+    /// Its name, as shown.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FoundVia::Manual => "manual",
+            FoundVia::Steam => "steam",
+            FoundVia::Registry => "registry",
+        }
+    }
+}
+
+impl std::fmt::Display for FoundVia {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
 }
 
 pub fn detect_install(def: &GameDef) -> Option<Detected> {
@@ -28,7 +56,7 @@ pub fn detect_install(def: &GameDef) -> Option<Detected> {
         if p.is_dir() {
             return Some(Detected {
                 path: p.clone(),
-                via: "manual",
+                via: FoundVia::Manual,
             });
         }
     }
@@ -42,7 +70,7 @@ pub fn detect_install(def: &GameDef) -> Option<Detected> {
                     if ok(&p) {
                         return Some(Detected {
                             path: p,
-                            via: "steam",
+                            via: FoundVia::Steam,
                         });
                     }
                 }
@@ -52,7 +80,7 @@ pub fn detect_install(def: &GameDef) -> Option<Detected> {
                 if ok(&p) {
                     return Some(Detected {
                         path: p,
-                        via: "steam",
+                        via: FoundVia::Steam,
                     });
                 }
             }
@@ -65,7 +93,7 @@ pub fn detect_install(def: &GameDef) -> Option<Detected> {
             if ok(&p) {
                 return Some(Detected {
                     path: p,
-                    via: "registry",
+                    via: FoundVia::Registry,
                 });
             }
         }

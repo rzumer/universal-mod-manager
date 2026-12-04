@@ -76,7 +76,7 @@ pub use umm_fomod::{
     Choice as FomodChoice, GroupKind as FomodGroupKind, PluginType as FomodOptionKind,
 };
 pub use umm_gamedef::PluginListFormat;
-pub use umm_gamedef::{CompiledDef, GameDef, GameDefError};
+pub use umm_gamedef::{CompiledDef, FoundVia, GameDef, GameDefError};
 pub use umm_launch::catch_interrupts;
 pub use umm_launch::Relaunch;
 pub use umm_sources::gamebanana::{ModDetails as GbModDetails, ModFile as GbModFile};
@@ -169,8 +169,7 @@ pub type Result<T, E = CoreError> = std::result::Result<T, E>;
 pub struct GameStatus {
     pub def: GameDef,
     pub install: Option<PathBuf>,
-    /// "manual", "steam" or "registry".
-    pub found_via: Option<&'static str>,
+    pub found_via: Option<umm_gamedef::FoundVia>,
     pub deployed: bool,
     /// One of its processes is running.
     pub running: bool,
@@ -353,7 +352,7 @@ impl Session {
     }
 
     /// `[detect] path` if set and still there, otherwise detection.
-    pub fn install_path(&self, def: &GameDef) -> Result<Option<(PathBuf, &'static str)>> {
+    pub fn install_path(&self, def: &GameDef) -> Result<Option<(PathBuf, umm_gamedef::FoundVia)>> {
         Ok(detect_install(def).map(|d| (d.path, d.via)))
     }
 

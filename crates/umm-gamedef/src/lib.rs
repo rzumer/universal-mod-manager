@@ -16,7 +16,7 @@ pub mod steam;
 pub mod stores;
 pub mod vdf;
 
-pub use detect::{detect_install, proton_user, Detected};
+pub use detect::{detect_install, proton_user, Detected, FoundVia};
 pub use kind::{loader_app_for, loader_app_of, GameKind, LoaderApp, Recognised, Shape};
 pub use loaders::bepinex::*;
 pub use loaders::bepisloader::*;
