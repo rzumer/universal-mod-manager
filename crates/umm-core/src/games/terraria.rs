@@ -1,11 +1,12 @@
 //! Terraria. Without a mod loader it loads resource packs: folders holding a `pack.json`, or
 //! `.zip` files of one, in `ResourcePacks/` in its save folder (in Documents), turned on in the
 //! `ResourcePacks` array of `config.json` there; and the ones subscribed to on its Steam
-//! Workshop, which Steam keeps, turned on in the same array by their item id. UMM puts each
-//! pack a mod has there, in a folder named after the mod, and adds it to that array, on, while
-//! deployed, with the Workshop packs the profile turns on; only UMM's entries are taken out
+//! Workshop, which Steam keeps, turned on or off in the same array by their item id. UMM puts
+//! each pack a mod has there, in a folder named after the mod, and adds it to that array, on,
+//! while deployed, with the Workshop packs the profile has, each on or off as it says (in place
+//! of the game's own entry for it, put back afterwards); only UMM's entries are taken out
 //! afterwards, the rest of the file being the game's settings. Workshop packs the profile does
-//! not turn on are left as the game has them.
+//! not have are left as the game has them.
 //!
 //! Code mods need tModLoader, a game of its own on Steam that runs Terraria (see
 //! [`crate::games::tmodloader`]), which loads resource packs the same way from its own save
@@ -46,9 +47,10 @@ fn zip_pack(path: &Path) -> bool {
         })
 }
 
-/// A resource pack's entry in the game's list, on.
-fn pack_entry(file_name: &str, order: usize) -> String {
-    serde_json::json!({"FileName": file_name, "Enabled": true, "SortingOrder": order}).to_string()
+/// A resource pack's entry in the game's list, on or off.
+fn pack_entry(file_name: &str, enabled: bool, order: usize) -> String {
+    serde_json::json!({"FileName": file_name, "Enabled": enabled, "SortingOrder": order})
+        .to_string()
 }
 
 fn is_zip(name: &str) -> bool {
@@ -180,31 +182,35 @@ fn plan_packs(plan: &mut Plan, prefix: &str, other: &str) -> Result<Vec<String>>
 /// Terraria's Steam app, whose Workshop holds its resource packs (and worlds).
 pub const TERRARIA_APP: u32 = 105600;
 
-/// The items of Terraria's Workshop the profile turns on (on the game's own Workshop, or, for
-/// tModLoader, on the one of the game it runs), in its order: each is turned on as a resource
-/// pack, which a world on the Workshop is not (the game passes over an entry it cannot find).
-pub(crate) fn workshop_packs(def: &GameDef, profile: &umm_store::Profile) -> Vec<String> {
+/// The items of Terraria's Workshop the profile has (on the game's own Workshop, or, for
+/// tModLoader, on the one of the game it runs), in its order, each on or off: turned on or off
+/// as a resource pack, which a world on the Workshop is not (the game passes over an entry it
+/// cannot find, and lists the worlds subscribed to by itself).
+pub(crate) fn workshop_packs(def: &GameDef, profile: &umm_store::Profile) -> Vec<(String, bool)> {
     let own = def.detect.steam_app_id;
     profile
         .mods
         .iter()
-        .filter(|e| e.enabled && e.app.or(own) == Some(TERRARIA_APP))
-        .filter_map(|e| e.workshop_item().map(str::to_string))
+        .filter(|e| e.app.or(own) == Some(TERRARIA_APP))
+        .filter_map(|e| Some((e.workshop_item()?.to_string(), e.enabled)))
         .collect()
 }
 
 /// Puts the resource packs among the plan's files that are in the packs folder (`prefix`,
 /// `@<folder>/.../`, ending in `/`) where the game finds them, and turns them on in the
 /// `config.json` of that folder (the game's save folder) while deployed, with the Workshop
-/// packs `workshop` (by item id). Files there that are not part of a pack are left out, for
-/// the reason `other`.
+/// packs `workshop` (by item id) on or off. Files there that are not part of a pack are left
+/// out, for the reason `other`.
 pub(crate) fn plan_resource_packs(
     plan: &mut Plan,
     prefix: &str,
     other: &str,
-    workshop: &[String],
+    workshop: &[(String, bool)],
 ) -> Result<()> {
-    let mut packs = plan_packs(plan, prefix, other)?;
+    let mut packs: Vec<(String, bool)> = plan_packs(plan, prefix, other)?
+        .into_iter()
+        .map(|p| (p, true))
+        .collect();
     packs.extend(workshop.iter().cloned());
     plan.files.sort_by_key(|f| f.target.key());
     let user = prefix
@@ -219,9 +225,11 @@ pub(crate) fn plan_resource_packs(
             entries: packs
                 .iter()
                 .enumerate()
-                .map(|(i, p)| pack_entry(p, i))
+                .map(|(i, (p, on))| pack_entry(p, *on, i))
                 .collect(),
             format: ListFormat::Json,
+            // A pack the game's own list has on, which the profile turns off.
+            replace: true,
         });
     }
     Ok(())

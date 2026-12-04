@@ -246,6 +246,7 @@ impl Session {
                     key: (*key).into(),
                     entries: entries.clone(),
                     format: ListFormat::Lsx,
+                    replace: false,
                 });
             }
         }

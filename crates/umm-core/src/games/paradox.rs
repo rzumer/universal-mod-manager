@@ -314,6 +314,7 @@ impl Session {
                 key: LAST_MODS.into(),
                 entries: ours,
                 format: umm_deploy::ListFormat::Block,
+                replace: false,
             });
             return Ok(());
         }

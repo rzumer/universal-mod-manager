@@ -251,6 +251,7 @@ fn revert_op(
             added,
             created,
             block_added,
+            replaced,
         } => {
             clean_tmp(path, faults)?;
             if !exists(path) {
@@ -262,13 +263,20 @@ fn revert_op(
                 return Ok(()); // the game dropped the list
             };
             // By what makes them the same: the game may have written UMM's own differently.
+            // The list's own entries UMM's replaced go back in their place; the rest of UMM's
+            // are taken out.
             let ours: Vec<String> = added.iter().map(|a| format.id(a)).collect();
             let left: Vec<String> = entries
                 .iter()
-                .filter(|e| !ours.contains(&format.id(e)))
-                .cloned()
+                .filter_map(|e| {
+                    let id = format.id(e);
+                    if !ours.contains(&id) {
+                        return Some(e.clone());
+                    }
+                    replaced.iter().find(|r| format.id(r) == id).cloned()
+                })
                 .collect();
-            if left.len() == entries.len() {
+            if left == entries {
                 return Ok(());
             }
             let back = if left.is_empty() && *block_added {

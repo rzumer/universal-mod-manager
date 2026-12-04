@@ -322,9 +322,10 @@ fn resource_packs_go_to_its_packs_folder_and_are_turned_on_in_its_settings() {
 }
 
 /// Resource packs on Terraria's Workshop, which tModLoader loads from Steam's folder for
-/// Terraria, are turned on by item id while deployed when the profile turns them on.
+/// Terraria, are turned on or off by item id while deployed as the profile has them: one the
+/// player's own settings have on is turned off in their place, and comes back after.
 #[test]
-fn terraria_workshop_packs_the_profile_turns_on_are_turned_on() {
+fn terraria_workshop_packs_are_on_or_off_as_the_profile_has_them() {
     let tmp = tempfile::tempdir().unwrap();
     let steamapps = tmp.path().join("lib/steamapps");
     let root = steamapps.join("common/tModLoader");
@@ -343,7 +344,12 @@ fn terraria_workshop_packs_the_profile_turns_on_are_turned_on() {
     let save = tmp.path().join("docs/tModLoader");
     let config = save.join("config.json");
     write(&save.join("ResourcePacks/Theirs/pack.json"), b"{}");
-    write(&config, CONFIG.as_bytes());
+    // The player has Workshop pack 3 on.
+    let own = CONFIG.replace(
+        "\"SortingOrder\": 0\r\n    }",
+        "\"SortingOrder\": 0\r\n    },\r\n    {\r\n      \"FileName\": \"3\",\r\n      \"Enabled\": true,\r\n      \"SortingOrder\": 7\r\n    }",
+    );
+    write(&config, own.as_bytes());
 
     let s = Session::open(Some(tmp.path().join("data"))).unwrap();
     define(
@@ -362,7 +368,7 @@ fn terraria_workshop_packs_the_profile_turns_on_are_turned_on() {
     s.save_profile(GAME, &p).unwrap();
     s.deploy(GAME, DEFAULT_PROFILE, &mut Faults::none())
         .unwrap();
-    let packs = |config: &Path| -> Vec<(String, bool)> {
+    let packs = |config: &Path| -> Vec<(String, bool, u64)> {
         let v: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(config).unwrap()).unwrap();
         v["ResourcePacks"]
@@ -373,14 +379,27 @@ fn terraria_workshop_packs_the_profile_turns_on_are_turned_on() {
                 (
                     p["FileName"].as_str().unwrap().to_string(),
                     p["Enabled"].as_bool().unwrap(),
+                    p["SortingOrder"].as_u64().unwrap(),
                 )
             })
             .collect()
     };
+    let on = |v: Vec<(String, bool, u64)>| -> Vec<(String, bool)> {
+        v.into_iter().map(|(n, on, _)| (n, on)).collect()
+    };
+    // 3 off in the player's entry's place; 2 added, on.
     assert_eq!(
-        packs(&config),
-        [("Theirs".to_string(), true), ("2".to_string(), true)]
+        on(packs(&config)),
+        [
+            ("Theirs".to_string(), true),
+            ("3".to_string(), false),
+            ("2".to_string(), true)
+        ]
     );
     s.revert(GAME, false, &mut Faults::none()).unwrap();
-    assert_eq!(packs(&config), [("Theirs".to_string(), true)]);
+    // The player's own, as they were.
+    assert_eq!(
+        packs(&config),
+        [("Theirs".to_string(), true, 0), ("3".to_string(), true, 7)]
+    );
 }

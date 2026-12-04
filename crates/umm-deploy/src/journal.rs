@@ -89,8 +89,9 @@ pub enum Op {
         section_added: bool,
     },
     /// Entries added to a list block of a file outside the game folder while mods are
-    /// deployed (Crusader Kings II's `last_mods` in `settings.txt`). Only these entries are
-    /// taken out again, so the game's own changes to the file are kept.
+    /// deployed (Crusader Kings II's `last_mods` in `settings.txt`), or put in place of the
+    /// list's own. Only these entries are taken out again (the list's own put back), so the
+    /// game's own changes to the file are kept.
     ListAdd {
         path: PathBuf,
         key: String,
@@ -104,6 +105,10 @@ pub enum Op {
         /// The file had no such list; it is removed again once empty.
         #[serde(default)]
         block_added: bool,
+        /// The list's own entries that entries of `added` replaced (see
+        /// [`crate::PlannedList::replace`]), as they were: put back in their place afterwards.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        replaced: Vec<String>,
     },
 }
 

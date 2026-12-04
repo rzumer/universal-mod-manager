@@ -365,13 +365,27 @@ pub fn prepare(
             }
         };
         let current = text.as_deref().and_then(|t| l.format.get(t, &l.key));
-        let have: Vec<String> = current.iter().flatten().map(|c| l.format.id(c)).collect();
-        let added: Vec<String> = l
-            .entries
-            .iter()
-            .filter(|e| !have.contains(&l.format.id(e)))
-            .cloned()
-            .collect();
+        // The list's own entry with an entry's id, if any.
+        let own = |e: &str| {
+            let id = l.format.id(e);
+            current
+                .iter()
+                .flatten()
+                .find(|c| l.format.id(c) == id)
+                .cloned()
+        };
+        let mut added = Vec::new();
+        let mut replaced = Vec::new();
+        for e in &l.entries {
+            match own(e) {
+                None => added.push(e.clone()),
+                Some(c) if l.replace && c != *e => {
+                    replaced.push(c);
+                    added.push(e.clone());
+                }
+                Some(_) => {}
+            }
+        }
         if added.is_empty() {
             continue;
         }
@@ -382,6 +396,7 @@ pub fn prepare(
             added,
             created: text.is_none(),
             block_added: current.is_none(),
+            replaced,
         });
     }
 
@@ -578,6 +593,7 @@ fn apply_op(j: &Journal, op: &Op, faults: &mut Faults) -> Result<(), DeployError
             format,
             added,
             created,
+            replaced,
             ..
         } => {
             let text = if *created {
@@ -595,8 +611,11 @@ fn apply_op(j: &Journal, op: &Op, faults: &mut Faults) -> Result<(), DeployError
             let mut entries = format.get(&text, key).unwrap_or_default();
             for a in added {
                 let id = format.id(a);
-                if !entries.iter().any(|e| format.id(e) == id) {
-                    entries.push(a.clone());
+                match entries.iter_mut().find(|e| format.id(e) == id) {
+                    // The list's own, which UMM's replaces (in its place) while deployed.
+                    Some(e) if replaced.iter().any(|r| format.id(r) == id) => *e = a.clone(),
+                    Some(_) => {}
+                    None => entries.push(a.clone()),
                 }
             }
             // An `.lsx` file whose list is gone: changed since the plan.

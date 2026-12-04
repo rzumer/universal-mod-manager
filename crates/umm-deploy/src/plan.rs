@@ -59,6 +59,10 @@ pub struct PlannedList {
     pub key: String,
     pub entries: Vec<String>,
     pub format: crate::ListFormat,
+    /// An entry the list has already (the same by [`crate::ListFormat::id`]) but written
+    /// otherwise is replaced by UMM's while deployed (Terraria's resource pack turned off),
+    /// and put back afterwards. Otherwise the list's own is left as it is.
+    pub replace: bool,
 }
 
 /// A file outside the game folder that UMM writes while mods are deployed.
