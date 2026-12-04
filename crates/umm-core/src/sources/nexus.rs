@@ -13,9 +13,8 @@
 //! Archives have no install rules of their own: they go through the game's, like an imported
 //! archive. A newer version of an installed file (same file group on Nexus) replaces it.
 
+use super::name_key;
 use crate::{CoreError, Result, Session};
-use std::fs;
-use std::io::Read;
 use std::path::Path;
 use umm_deploy::GameLock;
 use umm_gamedef::GameDef;
@@ -24,7 +23,6 @@ use umm_sources::nexus::graph::{
 };
 use umm_sources::nexus::{NxmLink, SourceError};
 use umm_sources::Site;
-use umm_store::fsutil::IoCtx;
 use umm_store::{ImportOptions, ModMeta, NexusMeta};
 
 pub use umm_sources::nexus::graph::{Search as NexusSearch, Sort as NexusSort};
@@ -157,36 +155,6 @@ pub struct ExpectedFile {
     pub domain: String,
     pub mod_id: u64,
     pub file_id: u64,
-}
-
-/// A game name as compared with Nexus's: lower-case letters and digits only.
-fn name_key(name: &str) -> String {
-    name.chars()
-        .filter(|c| c.is_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
-}
-
-pub(crate) fn md5_file(path: &Path) -> Result<String> {
-    use md5::Digest;
-    let mut f = fs::File::open(path).ctx(|| format!("opening {}", path.display()))?;
-    let mut h = md5::Md5::new();
-    let mut buf = vec![0u8; 1 << 20];
-    loop {
-        let n = f
-            .read(&mut buf)
-            .ctx(|| format!("reading {}", path.display()))?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-    }
-    use std::fmt::Write;
-    let mut hex = String::with_capacity(32);
-    for b in h.finalize() {
-        let _ = write!(hex, "{b:02x}");
-    }
-    Ok(hex)
 }
 
 impl Session {
@@ -689,7 +657,7 @@ impl Session {
         progress: &mut dyn FnMut(&str),
     ) -> Result<NexusInstallReport> {
         progress("Checking the file with Nexus Mods");
-        let md5 = md5_file(archive)?;
+        let md5 = crate::digest::md5_file(archive)?;
         let hits = self.graph().by_hash(&md5).unwrap_or_default();
         let def = self.game_def(id)?;
         let wanted_domain = expected
@@ -833,13 +801,5 @@ mod tests {
         );
         assert_eq!(name_key("Baldur's Gate 3"), "baldursgate3");
         assert_ne!(name_key("Skyrim"), name_key("Skyrim Special Edition"));
-    }
-
-    #[test]
-    fn hashes_files() {
-        let tmp = tempfile::tempdir().unwrap();
-        let p = tmp.path().join("a.zip");
-        fs::write(&p, "abc").unwrap();
-        assert_eq!(md5_file(&p).unwrap(), "900150983cd24fb0d6963f7d28e17f72");
     }
 }

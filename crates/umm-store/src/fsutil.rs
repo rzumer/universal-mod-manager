@@ -109,6 +109,29 @@ fn remove_dirs(dir: &Path) {
     let _ = fs::remove_dir(dir);
 }
 
+/// When a file was last changed, as time since the Unix epoch: zero when the system does not
+/// say.
+pub fn modified(meta: &fs::Metadata) -> std::time::Duration {
+    meta.modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .unwrap_or_default()
+}
+
+/// A JSON file's value: `None` when it is missing or does not read as one.
+pub fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
+    fs::read(path)
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+}
+
+/// Writes `value` to `path` as indented JSON (see [`write_atomic`]).
+pub fn write_json<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), IoError> {
+    let bytes = serde_json::to_vec_pretty(value)
+        .map_err(|e| io_err(io::Error::other(e), format!("writing {}", path.display())))?;
+    write_atomic(path, &bytes).ctx(|| format!("writing {}", path.display()))
+}
+
 pub fn unique_suffix() -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)

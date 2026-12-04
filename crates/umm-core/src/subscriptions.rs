@@ -24,7 +24,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
-use umm_store::fsutil::{write_atomic, IoCtx};
+use umm_store::fsutil::{read_json, write_json};
 
 /// Where a game's session changes are recorded, in its folder in UMM's data.
 const FILE: &str = "subscriptions.json";
@@ -218,10 +218,7 @@ impl Session {
                 _ => Ok(()),
             };
         }
-        let bytes = serde_json::to_vec_pretty(r)
-            .map_err(|e| CoreError::Invalid(format!("writing {}: {e}", path.display())))?;
-        write_atomic(&path, &bytes).ctx(|| format!("writing {}", path.display()))?;
-        Ok(())
+        Ok(write_json(&path, r)?)
     }
 
     /// Whether the game has subscription changes from a session not undone yet.
@@ -408,20 +405,14 @@ impl Session {
     }
 
     fn load_seen(&self, id: &str) -> Option<Seen> {
-        fs::read(self.data.game(id).root().join(SEEN_FILE))
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
+        read_json(&self.data.game(id).root().join(SEEN_FILE))
     }
 
     fn save_seen(&self, id: &str, seen: &Seen) -> Result<()> {
-        let path = self.data.game(id).root().join(SEEN_FILE);
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir).ctx(|| format!("creating {}", dir.display()))?;
-        }
-        let bytes = serde_json::to_vec_pretty(seen)
-            .map_err(|e| CoreError::Invalid(format!("writing {}: {e}", path.display())))?;
-        write_atomic(&path, &bytes).ctx(|| format!("writing {}", path.display()))?;
-        Ok(())
+        Ok(write_json(
+            &self.data.game(id).root().join(SEEN_FILE),
+            seen,
+        )?)
     }
 
     /// Notes that the user subscribes to `item` (`subscribed`) or not, as a session's change to

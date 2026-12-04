@@ -29,6 +29,7 @@ pub use plan::{
     ProtectedFile, Skipped, FROSTY_REASON,
 };
 pub use revert::{revert, RevertReport};
+pub use setting::get as setting_value;
 
 use std::path::PathBuf;
 use umm_gamedef::RelPathError;

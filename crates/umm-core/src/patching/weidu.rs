@@ -23,7 +23,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use umm_deploy::{GameLock, Plan, PlannedFile};
 use umm_gamedef::{CompiledDef, RelPath, IN_GAME_BACKUP_DIR};
-use umm_store::fsutil::{hash_file, unix_now, write_atomic, IoCtx};
+use umm_store::fsutil::{hash_file, unix_now, IoCtx};
+use umm_store::fsutil::{modified, read_json, write_json};
 use umm_store::{GameDir, ModMeta, Profile};
 
 /// In the game folder: the copy the installers run on, removed afterwards.
@@ -291,24 +292,11 @@ pub(crate) fn forget_mod(game: &GameDir, mod_id: &str) {
 }
 
 fn load_record(game: &GameDir, profile: &str) -> Record {
-    fs::read(record_dir(game, profile).join(RECORD))
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+    read_json(&record_dir(game, profile).join(RECORD)).unwrap_or_default()
 }
 
 fn save_record(game: &GameDir, profile: &str, r: &Record) -> Result<()> {
-    let p = record_dir(game, profile).join(RECORD);
-    let text = serde_json::to_vec_pretty(r).map_err(|e| CoreError::Invalid(e.to_string()))?;
-    write_atomic(&p, &text).ctx(|| format!("writing {}", p.display()))?;
-    Ok(())
-}
-
-fn mtime(m: &fs::Metadata) -> u64 {
-    m.modified()
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_nanos() as u64)
+    Ok(write_json(&record_dir(game, profile).join(RECORD), r)?)
 }
 
 /// Every file in a folder (`/`-separated, relative to it) with its size and time, skipping
@@ -329,7 +317,10 @@ fn snapshot(root: &Path) -> HashMap<String, (u64, u64)> {
         .filter_map(|e| {
             let rel = RelPath::from_path(e.path().strip_prefix(root).ok()?).ok()?;
             let m = e.metadata().ok()?;
-            Some((rel.as_str().to_string(), (m.len(), mtime(&m))))
+            Some((
+                rel.as_str().to_string(),
+                (m.len(), modified(&m).as_nanos() as u64),
+            ))
         })
         .collect()
 }

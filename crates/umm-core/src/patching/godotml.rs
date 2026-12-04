@@ -19,6 +19,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use umm_deploy::PlannedFile;
 use umm_gamedef::{GameDef, RelPath, GODOTML_LOADER_DIR};
+use umm_store::fsutil::read_json;
 use umm_store::fsutil::{hash_file, IoCtx};
 
 /// Runs the loader's setup: the exe in the scratch folder, with its arguments.
@@ -180,11 +181,7 @@ impl Session {
             .ok_or_else(|| CoreError::NoLaunch(def.id.clone()))?;
         let exe = exe_rel.to_path(root);
         let meta = fs::metadata(&exe).ctx(|| format!("reading {}", exe.display()))?;
-        let modified = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map_or(0, |d| d.as_nanos());
+        let modified = umm_store::fsutil::modified(&meta).as_nanos();
         let mut key = format!("exe {} {} {modified}\n", exe_rel.as_str(), meta.len());
         let mut sorted: Vec<&PlannedFile> = loader.iter().collect();
         sorted.sort_by_key(|f| f.target.key());
@@ -195,10 +192,7 @@ impl Session {
         let cache = self.data.game(&def.id).generated_dir().join(CACHE);
         let list_path = cache.join(LIST_FILE);
         let cached = fs::read_to_string(cache.join(KEY_FILE)).ok().as_deref() == Some(&key);
-        let list: Vec<(String, u64, String)> = match cached
-            .then(|| fs::read(&list_path).ok())
-            .flatten()
-            .and_then(|b| serde_json::from_slice(&b).ok())
+        let list: Vec<(String, u64, String)> = match cached.then(|| read_json(&list_path)).flatten()
         {
             Some(l) => l,
             None => self.make_godotml_setup(def, root, &exe_rel, loader, &cache, &key)?,

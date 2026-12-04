@@ -382,10 +382,7 @@ fn describe(p: &Path, rel: &str) -> ConfigFile {
         version,
         guid,
         size: meta.as_ref().map_or(0, |m| m.len()),
-        modified_unix: meta
-            .and_then(|m| m.modified().ok())
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map_or(0, |d| d.as_secs()),
+        modified_unix: meta.map_or(0, |m| umm_store::fsutil::modified(&m).as_secs()),
         bepinex,
     }
 }

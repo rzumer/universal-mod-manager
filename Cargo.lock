@@ -4366,6 +4366,7 @@ dependencies = [
  "lzma-rust2",
  "ruzstd",
  "serde",
+ "serde_json",
  "sevenz-rust2",
  "tempfile",
  "thiserror 2.0.21",

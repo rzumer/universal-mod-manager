@@ -603,13 +603,9 @@ pub async fn nexus_download_start<R: Runtime>(
         .map_err(|e| format!("reading {}: {e}", dir.display()))?
         .with_size(size);
     let url = Session::nexus_download_page(&domain, mod_id, file_id);
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or_default();
     let temp = std::env::temp_dir()
         .join("umm-downloads")
-        .join(format!("{}-{stamp}", std::process::id()));
+        .join(umm_core::unique_suffix());
     let previous = state
         .nexus_download
         .lock()

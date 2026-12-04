@@ -11,7 +11,8 @@ use std::fs;
 use std::path::Path;
 use umm_deploy::PlannedFile;
 use umm_gamedef::RelPath;
-use umm_store::fsutil::{clear_readonly, hash_file, remove_file_force, write_atomic, IoCtx};
+use umm_store::fsutil::{clear_readonly, hash_file, remove_file_force, IoCtx};
+use umm_store::fsutil::{read_json, write_json};
 
 const MANIFEST: &str = ".umm-runtime.json";
 
@@ -53,10 +54,7 @@ fn remove_empty_parents(file: &Path, root: &Path) {
 pub fn sync(dir: &Path, files: &[PlannedFile]) -> Result<SyncReport> {
     fs::create_dir_all(dir).ctx(|| format!("creating {}", dir.display()))?;
     let mpath = dir.join(MANIFEST);
-    let old: Manifest = fs::read(&mpath)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default();
+    let old: Manifest = read_json(&mpath).unwrap_or_default();
     let mut new = Manifest::default();
     let mut report = SyncReport::default();
 
@@ -113,7 +111,6 @@ pub fn sync(dir: &Path, files: &[PlannedFile]) -> Result<SyncReport> {
         report.placed += 1;
     }
 
-    let bytes = serde_json::to_vec_pretty(&new).expect("manifest serializes");
-    write_atomic(&mpath, &bytes).ctx(|| format!("writing {}", mpath.display()))?;
+    write_json(&mpath, &new)?;
     Ok(report)
 }

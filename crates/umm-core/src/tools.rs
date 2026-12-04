@@ -5,7 +5,6 @@
 //! from where and under which licence ([`Tool::offer`]), which Frosty has too.
 
 use crate::{CoreError, Result, Session};
-use sha2::Digest;
 use std::fs;
 use std::path::{Path, PathBuf};
 use umm_store::fsutil::IoCtx;
@@ -66,27 +65,6 @@ fn find_exe(dir: &Path, exe: &str) -> Option<PathBuf> {
             e.file_type().is_file() && e.file_name().to_string_lossy().eq_ignore_ascii_case(exe)
         })
         .map(|e| e.into_path())
-}
-
-pub(crate) fn sha256_file(path: &Path) -> Result<String> {
-    use std::io::Read;
-    let mut f = fs::File::open(path).ctx(|| format!("opening {}", path.display()))?;
-    let mut h = sha2::Sha256::new();
-    let mut buf = vec![0u8; 1 << 20];
-    loop {
-        let n = f
-            .read(&mut buf)
-            .ctx(|| format!("reading {}", path.display()))?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-    }
-    Ok(h.finalize().iter().fold(String::new(), |mut s, b| {
-        use std::fmt::Write;
-        let _ = write!(s, "{b:02x}");
-        s
-    }))
 }
 
 /// A program the user can have UMM download.
@@ -206,7 +184,7 @@ impl Session {
             .map_err(|e| {
                 CoreError::Invalid(format!("could not download {name} ({url}): {}", e.message))
             })?;
-        let got = sha256_file(&zip)?;
+        let got = crate::digest::sha256_file(&zip)?;
         if got != asset.sha256 {
             let _ = fs::remove_file(&zip);
             return Err(CoreError::Invalid(format!(
@@ -260,10 +238,7 @@ mod tests {
     }
 
     fn sha(bytes: &[u8]) -> String {
-        sha2::Sha256::digest(bytes)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect()
+        crate::digest::sha256_hex(bytes)
     }
 
     fn pinned(sha256: &'static str) -> Pinned {

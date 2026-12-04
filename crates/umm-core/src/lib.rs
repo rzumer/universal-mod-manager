@@ -1,6 +1,7 @@
 //! `Session`: the one API the CLI and the Tauri app both call.
 
 mod config;
+mod digest;
 mod doctor;
 mod fomod;
 mod frosty;
@@ -85,6 +86,7 @@ pub use umm_sources::nexus::graph::{
 };
 pub use umm_sources::nexus::NxmLink;
 pub use umm_sources::thunderstore::index::Package;
+pub use umm_store::fsutil::unique_suffix;
 pub use umm_store::{
     name_archive, DataDir, GameDir, ImportOptions, Layout as ModLayout, ModMeta, Placement,
     Profile, ProfileEntry, StoreError, Verify, DEFAULT_PROFILE,

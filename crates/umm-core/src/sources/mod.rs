@@ -10,3 +10,11 @@ pub mod share;
 pub mod ts;
 pub mod workshop;
 mod workshop_collections;
+
+/// A game's name as sites are matched by it: its letters and digits, in lower case.
+pub(crate) fn name_key(name: &str) -> String {
+    name.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}

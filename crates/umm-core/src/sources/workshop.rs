@@ -439,10 +439,7 @@ fn staged(dir: &Path, a: &mut DownloadActivity) {
 }
 
 fn read_cache(file: &Path) -> Cache {
-    fs::read(file)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+    umm_store::fsutil::read_json(file).unwrap_or_default()
 }
 
 /// What a game on Steam's older Workshop has downloaded into `folder`, by item id.
@@ -569,8 +566,5 @@ impl Session {
 
 /// What Steam's servers said of games' Workshops: by app id, whether it has one and when.
 fn read_available(file: &Path) -> BTreeMap<String, (bool, u64)> {
-    fs::read(file)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+    umm_store::fsutil::read_json(file).unwrap_or_default()
 }

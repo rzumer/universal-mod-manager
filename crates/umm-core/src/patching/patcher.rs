@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use umm_deploy::{GameLock, Plan, PlannedFile, Skipped};
 use umm_gamedef::{CompiledDef, RelPath};
 use umm_store::fsutil::{hash_file, unix_now, IoCtx};
+use umm_store::fsutil::{modified, read_json, write_json};
 use umm_store::{GameDir, ModMeta, Profile};
 
 /// Under the game's generated folder: one folder per patcher mod.
@@ -116,19 +117,11 @@ pub(crate) fn forget_mod(game: &GameDir, mod_id: &str) {
 }
 
 fn load_record(game: &GameDir, mod_id: &str) -> Record {
-    fs::read(patch_dir(game, mod_id).join(RECORD))
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+    read_json(&patch_dir(game, mod_id).join(RECORD)).unwrap_or_default()
 }
 
 fn save_record(game: &GameDir, mod_id: &str, r: &Record) -> Result<()> {
-    let dir = patch_dir(game, mod_id);
-    fs::create_dir_all(&dir).ctx(|| format!("creating {}", dir.display()))?;
-    let p = dir.join(RECORD);
-    let text = serde_json::to_vec_pretty(r).map_err(|e| CoreError::Invalid(e.to_string()))?;
-    umm_store::fsutil::write_atomic(&p, &text).ctx(|| format!("writing {}", p.display()))?;
-    Ok(())
+    Ok(write_json(&patch_dir(game, mod_id).join(RECORD), r)?)
 }
 
 /// The game files a patcher may change, relative to the game folder: those at its top (the
@@ -177,11 +170,7 @@ fn snapshot(root: &Path) -> std::collections::HashMap<String, (u64, u64)> {
             let rel = e.path().strip_prefix(root).ok()?;
             let rel = RelPath::from_path(rel).ok()?;
             let m = e.metadata().ok()?;
-            let modified = m
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                .map_or(0, |d| d.as_nanos() as u64);
+            let modified = modified(&m).as_nanos() as u64;
             Some((rel.as_str().to_string(), (m.len(), modified)))
         })
         .collect()
@@ -245,13 +234,7 @@ impl Session {
             let p = RelPath::parse(&f.target)?.to_path(root);
             // A patched file the game no longer has: changed, as far as the run goes.
             let (len, modified) = match fs::metadata(&p) {
-                Ok(m) => (
-                    m.len(),
-                    m.modified()
-                        .ok()
-                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                        .map_or(0, |d| d.as_secs()),
-                ),
+                Ok(m) => (m.len(), modified(&m).as_secs()),
                 Err(_) => (0, 0),
             };
             key.push_str(&format!("game {} {len} {modified}\n", f.target));

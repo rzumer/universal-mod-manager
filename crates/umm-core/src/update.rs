@@ -3,10 +3,10 @@
 
 use crate::{CoreError, Result};
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use umm_sources::net::{Http, Progress};
+use umm_store::fsutil::IoCtx;
 
 /// UMM's recent releases, pre-releases included, newest first.
 pub const RELEASES_LIST: &str =
@@ -196,8 +196,7 @@ pub fn download(
             installer.name
         )));
     }
-    std::fs::create_dir_all(dir)
-        .map_err(|e| CoreError::Invalid(format!("creating {}: {e}", dir.display())))?;
+    std::fs::create_dir_all(dir).ctx(|| format!("creating {}", dir.display()))?;
     let dest = dir.join(&name);
     http.download(&installer.url, &dest, progress)
         .map_err(|e| CoreError::Invalid(format!("downloading the update: {e}")))?;
@@ -206,7 +205,7 @@ pub fn download(
             .strip_prefix("sha256:")
             .ok_or_else(|| CoreError::Invalid(format!("unknown digest `{digest}`")))?
             .to_lowercase();
-        let got = sha256_file(&dest)?;
+        let got = crate::digest::sha256_file(&dest)?;
         if got != want {
             let _ = std::fs::remove_file(&dest);
             return Err(CoreError::Invalid(
@@ -215,24 +214,6 @@ pub fn download(
         }
     }
     Ok(dest)
-}
-
-fn sha256_file(path: &Path) -> Result<String> {
-    use std::io::Read;
-    let mut f = std::fs::File::open(path)
-        .map_err(|e| CoreError::Invalid(format!("reading {}: {e}", path.display())))?;
-    let mut h = Sha256::new();
-    let mut buf = vec![0u8; 1 << 16];
-    loop {
-        let n = f
-            .read(&mut buf)
-            .map_err(|e| CoreError::Invalid(format!("reading {}: {e}", path.display())))?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-    }
-    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// Whether this is a development build, which never updates itself: a debug build, or one
@@ -411,14 +392,7 @@ mod tests {
     #[test]
     fn a_newer_release_is_offered_with_its_installer_checked() {
         let body = b"installer bytes";
-        let digest = format!("sha256:{}", {
-            let mut h = Sha256::new();
-            h.update(body);
-            h.finalize()
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect::<String>()
-        });
+        let digest = format!("sha256:{}", crate::digest::sha256_hex(body));
         let assets = serde_json::json!([
             {"name": "Universal Mod Manager_9.0.0_x64_en-US.msi", "browser_download_url": "https://dl/msi", "size": 3},
             {"name": "Universal Mod Manager_9.0.0_x64-setup.exe", "browser_download_url": "https://dl/setup", "size": 15, "digest": digest},

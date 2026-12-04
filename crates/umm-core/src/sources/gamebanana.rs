@@ -9,6 +9,7 @@
 //! archive. A newer upload of an installed file (the same file name but for its version
 //! numbers, added later) replaces it.
 
+use super::name_key;
 use crate::{CoreError, Result, Session};
 use std::fs;
 use std::path::Path;
@@ -87,13 +88,6 @@ pub struct GbUpdate {
     pub file_id: u64,
     pub version: Option<String>,
     pub state: GbUpdateState,
-}
-
-fn name_key(name: &str) -> String {
-    name.chars()
-        .filter(|c| c.is_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
 }
 
 /// A file's label among a mod's files: what its author says it is, else its name.
@@ -447,7 +441,7 @@ impl Session {
             })?;
         if !file.md5.is_empty() {
             progress("Checking the download");
-            let got = crate::sources::nexus::md5_file(archive)?;
+            let got = crate::digest::md5_file(archive)?;
             if got != file.md5 {
                 return Err(CoreError::Invalid(format!(
                     "the download of {} does not match GameBanana's checksum (got {got}, expected {}); try again",

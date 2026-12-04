@@ -194,24 +194,6 @@ pub struct IniPreview {
     pub create: bool,
 }
 
-/// The value of `key` in `section`, as the deploy reads it.
-fn ini_get(text: &str, section: &str, key: &str) -> Option<String> {
-    let mut current = String::new();
-    for line in text.lines() {
-        let t = line.trim();
-        if let Some(s) = t.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
-            current = s.trim().to_string();
-        } else if current.eq_ignore_ascii_case(section) && !t.starts_with([';', '#']) {
-            if let Some((k, v)) = t.split_once('=') {
-                if k.trim().eq_ignore_ascii_case(key) {
-                    return Some(v.trim().to_string());
-                }
-            }
-        }
-    }
-    None
-}
-
 impl Session {
     /// The plugin list deploying `files` would write, with the user's file as it is now.
     /// `None` when the game keeps no list, or no mod has an entry to enable.
@@ -240,9 +222,14 @@ impl Session {
         // Some games keep the list in their own folder when an ini of theirs says so.
         if let (Some(c), Some(root)) = (&cfg.in_game_folder_when, &root) {
             let ini = RelPath::parse(&c.ini)?.to_path(root);
-            let set = fs::read(&ini)
-                .ok()
-                .and_then(|b| ini_get(&String::from_utf8_lossy(&b), &c.section, &c.key));
+            let set = fs::read(&ini).ok().and_then(|b| {
+                umm_deploy::setting_value(
+                    umm_gamedef::SettingFormat::Ini,
+                    &String::from_utf8_lossy(&b),
+                    &c.section,
+                    &c.key,
+                )
+            });
             if set.as_deref() == Some(c.value.as_str()) {
                 if let Some(name) = path.file_name() {
                     path = root.join(name);
@@ -432,10 +419,9 @@ impl Session {
                     .ok()
                     .map(|b| String::from_utf8_lossy(&b).into_owned());
                 IniPreview {
-                    current: text.as_deref().and_then(|t| match s.format {
-                        umm_gamedef::SettingFormat::Ini => ini_get(t, &s.section, &s.key),
-                        umm_gamedef::SettingFormat::Json => umm_deploy::json::get_value(t, &s.key),
-                    }),
+                    current: text
+                        .as_deref()
+                        .and_then(|t| umm_deploy::setting_value(s.format, t, &s.section, &s.key)),
                     exists: text.is_some(),
                     create: s.create,
                     path: s.path,

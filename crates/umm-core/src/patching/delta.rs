@@ -28,6 +28,7 @@ use std::path::{Path, PathBuf};
 use umm_deploy::{Plan, PlannedFile, Skipped};
 use umm_gamedef::{CompiledDef, RelPath};
 use umm_store::fsutil::{hash_file, IoCtx};
+use umm_store::fsutil::{read_json, write_json};
 use umm_store::ModMeta;
 
 const RECORD: &str = "delta.json";
@@ -128,11 +129,6 @@ fn pack_g3m(files: &[(String, PathBuf)], out: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The MD5 of a file, lower-case hex.
-fn md5_hex(path: &Path) -> Option<String> {
-    crate::sources::nexus::md5_file(path).ok()
-}
-
 /// Whether a file is a program for applying delta patches by hand (`DeltaPatcher.exe`,
 /// `xdelta3.exe`, `xdeltaUI.exe`), shipped beside the patches.
 fn is_patch_tool(path: &str) -> bool {
@@ -159,13 +155,6 @@ struct Applied {
     input: String,
     hash: String,
     size: u64,
-}
-
-fn load_record(dir: &Path) -> Record {
-    fs::read(dir.join(RECORD))
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
 }
 
 /// The file named `name` (in any case) directly in `root`/`dir`, as spelled on disk, or in
@@ -270,11 +259,7 @@ fn named_targets(root: &Path, plan: &Plan, patch: &RelPath, bytes: &[u8]) -> Vec
 fn game_file(root: &Path, target: &RelPath) -> Option<(PathBuf, String)> {
     let p = target.to_path(root);
     let m = fs::metadata(&p).ok().filter(|m| m.is_file())?;
-    let modified = m
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_secs());
+    let modified = umm_store::fsutil::modified(&m).as_secs();
     Some((p, format!("game {} {modified}", m.len())))
 }
 
@@ -315,7 +300,7 @@ fn resource_target(root: &Path, plan: &Plan, patch: &RelPath, stored: &Path) -> 
                 continue;
             }
             if let Some(want) = &src.md5 {
-                if md5_hex(&path).as_deref() == Some(want.as_str()) {
+                if crate::digest::md5_file(&path).ok().as_deref() == Some(want.as_str()) {
                     return Some(t.clone());
                 }
             }
@@ -508,13 +493,7 @@ impl Session {
                 s.push(';');
                 s
             });
-            let hash = {
-                use md5::Digest;
-                md5::Md5::digest(hash.as_bytes())
-                    .iter()
-                    .map(|b| format!("{b:02x}"))
-                    .collect::<String>()
-            };
+            let hash = crate::digest::md5_hex(hash.as_bytes());
             let packed = dir.join("packed").join(&hash).join("patch.g3mpatch");
             if !packed.is_file() {
                 let list: Vec<(String, PathBuf)> =
@@ -561,7 +540,7 @@ impl Session {
             );
         }
 
-        let old = load_record(&dir);
+        let old: Record = read_json(&dir.join(RECORD)).unwrap_or_default();
         // Each patch by the file it patches.
         let mut by_target: BTreeMap<String, (RelPath, Vec<Patch>)> = BTreeMap::new();
         let mut clashes = Vec::new();
@@ -941,11 +920,7 @@ impl Session {
             record.applied.push(applied);
         }
         if run && record.applied != old.applied {
-            fs::create_dir_all(&dir).ctx(|| format!("creating {}", dir.display()))?;
-            let text = serde_json::to_vec_pretty(&record)
-                .map_err(|e| crate::CoreError::Invalid(e.to_string()))?;
-            umm_store::fsutil::write_atomic(&dir.join(RECORD), &text)
-                .ctx(|| format!("writing {}", dir.join(RECORD).display()))?;
+            write_json(&dir.join(RECORD), &record)?;
         }
         Ok(Some(patched))
     }

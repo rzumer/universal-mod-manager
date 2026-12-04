@@ -5,7 +5,7 @@
 use umm_gamedef::SettingFormat;
 
 /// The key's value, if the file sets it (for JSON, as compact JSON).
-pub(crate) fn get(format: SettingFormat, text: &str, section: &str, key: &str) -> Option<String> {
+pub fn get(format: SettingFormat, text: &str, section: &str, key: &str) -> Option<String> {
     match format {
         SettingFormat::Ini => crate::ini::get(text, section, key),
         SettingFormat::Json => crate::json::get_value(text, key),

@@ -18,6 +18,7 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use umm_gamedef::GameDef;
+use umm_store::fsutil::write_json;
 use umm_store::fsutil::{write_atomic, IoCtx};
 use umm_store::Profile;
 
@@ -183,13 +184,7 @@ fn write_pack(
         default_profile: global.insert("DefaultProfile".into(), Value::String(key)),
         game_path,
     };
-    if let Some(dir) = config_path.parent() {
-        fs::create_dir_all(dir).ctx(|| format!("creating {}", dir.display()))?;
-    }
-    let text =
-        serde_json::to_string_pretty(&config).map_err(|e| CoreError::Invalid(e.to_string()))?;
-    write_atomic(config_path, text.as_bytes())
-        .ctx(|| format!("writing {}", config_path.display()))?;
+    write_json(config_path, &config)?;
     Ok(restore)
 }
 
@@ -228,9 +223,7 @@ impl FrostyRestore {
                 None => global.remove(key),
             };
         }
-        if let Ok(text) = serde_json::to_string_pretty(&config) {
-            let _ = write_atomic(&self.config, text.as_bytes());
-        }
+        let _ = write_json(&self.config, &config);
     }
 }
 

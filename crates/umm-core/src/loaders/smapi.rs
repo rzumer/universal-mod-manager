@@ -163,7 +163,9 @@ fn unpack(dat: &PlannedFile, out: &Path) -> Result<Vec<PlannedFile>> {
     }
     let mut files = Vec::new();
     for entry in WalkDir::new(&dir).follow_links(false) {
-        let entry = entry.map_err(|e| CoreError::Invalid(format!("reading SMAPI's files: {e}")))?;
+        let entry = entry
+            .map_err(std::io::Error::from)
+            .ctx(|| format!("reading {}", dir.display()))?;
         if !entry.file_type().is_file() {
             continue;
         }
