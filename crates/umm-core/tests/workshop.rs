@@ -87,7 +87,7 @@ fn workshop_items_come_from_steams_record_with_their_details() {
     );
     s.set_install_path("g", &root).unwrap();
 
-    let w = s.workshop_items("g", false, false).unwrap();
+    let w = s.workshop_items("g", false).unwrap();
     assert!(!w.stale);
     let summary: Vec<(&str, Option<&str>, bool, bool, bool)> = w
         .items
@@ -130,10 +130,10 @@ fn workshop_items_come_from_steams_record_with_their_details() {
     );
 
     // Kept: not asked again until refreshed, and an old copy serves when Steam is down.
-    s.workshop_items("g", false, false).unwrap();
+    s.workshop_items("g", false).unwrap();
     assert_eq!(http.posts.lock().unwrap().len(), 1, "cached");
     http.post_rules.lock().unwrap().clear();
-    let w = s.workshop_items("g", true, false).unwrap();
+    let w = s.workshop_items("g", true).unwrap();
     assert!(w.stale);
     assert_eq!(
         w.items[0].details.as_ref().map(|d| d.title.as_str()),
@@ -145,7 +145,7 @@ fn workshop_items_come_from_steams_record_with_their_details() {
         &s.data().game("other").def_path(),
         "schema = 1\nname = \"Other\"\n[[install]]\nmatch = \"**\"\ntarget = \"\"\n",
     );
-    assert!(s.workshop_items("other", false, false).is_err());
+    assert!(s.workshop_items("other", false).is_err());
 }
 
 #[test]
@@ -176,7 +176,7 @@ fn items_a_profile_names_are_listed_unsubscribed_and_removed_ones_are_marked() {
     p.mods = vec![umm_core::ProfileEntry::new("workshop:555", true)];
     s.save_profile("g", &p).unwrap();
 
-    let w = s.workshop_items("g", false, false).unwrap();
+    let w = s.workshop_items("g", false).unwrap();
     let get = |id: &str| w.items.iter().find(|i| i.id == id).unwrap();
     let added = get("555");
     assert!(added.added && !added.subscribed && !added.gone);
@@ -220,7 +220,7 @@ fn an_item_hidden_from_steams_api_is_not_taken_for_removed() {
     s.set_install_path("g", &root).unwrap();
     let asked = || http.posts.lock().unwrap().len();
 
-    let w = s.workshop_items("g", false, false).unwrap();
+    let w = s.workshop_items("g", false).unwrap();
     let get = |w: &umm_core::workshop::WorkshopList, id: &str| {
         let i = w.items.iter().find(|i| i.id == id).unwrap();
         (i.details.as_ref().map(|d| d.title.clone()), i.gone)
@@ -230,11 +230,11 @@ fn an_item_hidden_from_steams_api_is_not_taken_for_removed() {
     assert!(w.stale);
     assert_eq!(asked(), 1);
     // 222 still has no details, but Steam is left alone a while.
-    let w = s.workshop_items("g", false, false).unwrap();
+    let w = s.workshop_items("g", false).unwrap();
     assert!(w.stale);
     assert_eq!(asked(), 1);
     // Unless refreshed.
-    s.workshop_items("g", true, false).unwrap();
+    s.workshop_items("g", true).unwrap();
     assert_eq!(asked(), 2);
 }
 
@@ -285,18 +285,18 @@ fn an_item_taken_for_removed_is_corrected_once_its_page_is_read() {
         (i.gone, i.details.as_ref().map(|d| d.title.clone()))
     };
     // As cached: Steam is not asked.
-    let w = s.workshop_items("g", false, false).unwrap();
+    let w = s.workshop_items("g", false).unwrap();
     assert_eq!(get(&w), (true, None));
     assert!(http.posts.lock().unwrap().is_empty());
     // Refreshed while its page cannot be read (too many requests): as it was.
-    let w = s.workshop_items("g", true, false).unwrap();
+    let w = s.workshop_items("g", true).unwrap();
     assert_eq!(get(&w), (true, None));
     assert!(w.stale);
     // Refreshed once its page answers: there.
     let page = umm_sources::workshop::item_web_page("333");
     http.errors.lock().unwrap().remove(&page);
     http.set(&page, "<div class=\"workshopItemTitle\">Hidden One</div>");
-    let w = s.workshop_items("g", true, false).unwrap();
+    let w = s.workshop_items("g", true).unwrap();
     assert_eq!(get(&w), (false, Some("Hidden One".to_string())));
     assert!(!w.stale);
 }
@@ -527,7 +527,7 @@ fn health_checks_a_profiles_workshop_items_against_steam() {
         ],
     );
     // What UMM heard from Steam, and a title it had kept from before.
-    s.workshop_items("ck3", true, false).unwrap();
+    s.workshop_items("ck3", true).unwrap();
     let cache = tmp.path().join("data/steam/workshop/1158310.json");
     let mut c: serde_json::Value = serde_json::from_slice(&fs::read(&cache).unwrap()).unwrap();
     c["items"]["9"] = c["items"]["7"].clone();
@@ -615,4 +615,79 @@ fn a_profile_turns_xcom_2_workshop_items_on_and_off() {
     );
     s.revert("xcom2", false, &mut Faults::none()).unwrap();
     assert_eq!(fs::read_to_string(&ini).unwrap(), original);
+}
+
+/// A game a mod loader app runs (tModLoader, running Terraria) lists the items of the game's
+/// Workshop too, marked as such, and those a profile names there.
+#[test]
+fn the_base_games_workshop_items_are_listed_too() {
+    let tmp = tempfile::tempdir().unwrap();
+    let steamapps = tmp.path().join("lib/steamapps");
+    let root = steamapps.join("common/Game");
+    write(&root.join("Game.exe"), "exe");
+    write(&steamapps.join("workshop/appworkshop_4242.acf"), RECORD);
+    write(
+        &steamapps.join("workshop/appworkshop_105600.acf"),
+        RECORD
+            .replace("\"4242\"", "\"105600\"")
+            .replace("\"111\"", "\"711\"")
+            .replace("\"222\"", "\"722\"")
+            .replace("\"333\"", "\"733\""),
+    );
+    let s =
+        Session::open_with(Some(tmp.path().join("data")), Arc::new(FakeHttp::default())).unwrap();
+    // Details cached just now: Steam is not asked.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    for (app, ids) in [
+        ("4242", ["111", "222", "333"]),
+        ("105600", ["711", "722", "733"]),
+    ] {
+        let items: Vec<String> = ids
+            .iter()
+            .map(|i| format!(r#""{i}":{{"title":"Item {i}","time_updated":1}}"#))
+            .collect();
+        write(
+            &s.data().root().join(format!("steam/workshop/{app}.json")),
+            format!(
+                r#"{{"fetched_unix":{now},"items":{{{}}}}}"#,
+                items.join(",")
+            ),
+        );
+    }
+    write(
+        &s.data().game("g").def_path(),
+        "schema = 1\nname = \"G\"\n[detect]\nsteam_app_id = 4242\nbase_app_id = 105600\n\
+         marker = \"Game.exe\"\n[[install]]\nmatch = \"**\"\ntarget = \"\"\n",
+    );
+    s.set_install_path("g", &root).unwrap();
+    // A profile names one more item of each Workshop.
+    let mut p = s.profile("g", umm_core::DEFAULT_PROFILE).unwrap();
+    p.mods = vec![
+        umm_core::ProfileEntry::new("workshop:999", true),
+        umm_core::ProfileEntry {
+            app: Some(105600),
+            ..umm_core::ProfileEntry::new("workshop:799", true)
+        },
+    ];
+    s.save_profile("g", &p).unwrap();
+
+    let w = s.workshop_items("g", false).unwrap();
+    let mut got: Vec<(&str, bool)> = w.items.iter().map(|i| (i.id.as_str(), i.base)).collect();
+    got.sort();
+    assert_eq!(
+        got,
+        [
+            ("111", false),
+            ("222", false),
+            ("333", false),
+            ("711", true),
+            ("722", true),
+            ("733", true),
+            ("799", true),
+            ("999", false)
+        ]
+    );
 }

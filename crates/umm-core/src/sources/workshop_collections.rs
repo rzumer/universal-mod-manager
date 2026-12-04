@@ -83,15 +83,16 @@ pub struct CollectionAdded {
 }
 
 /// Where Workshop items stand for a profile: what it has of them, what the user subscribes
-/// to, and the game's Workshop (`app`).
+/// to, and the game's Workshops (`apps`: its own, and the one of the game a mod loader app
+/// runs).
 pub(super) struct Standing {
     in_profile: BTreeMap<String, bool>,
     subscribed: BTreeSet<String>,
-    app: u32,
+    apps: Vec<u32>,
 }
 
 impl Standing {
-    pub(super) fn new(s: &Session, def: &umm_gamedef::GameDef, prof: &Profile, app: u32) -> Self {
+    pub(super) fn new(s: &Session, def: &umm_gamedef::GameDef, prof: &Profile) -> Self {
         Standing {
             in_profile: prof.workshop().map(|(i, on)| (i.to_string(), on)).collect(),
             subscribed: s
@@ -99,7 +100,7 @@ impl Standing {
                 .unwrap_or_default()
                 .into_iter()
                 .collect(),
-            app,
+            apps: Session::workshop_apps(def),
         }
     }
 
@@ -115,7 +116,7 @@ impl Standing {
             Some(true) => ItemState::On,
             Some(false) => ItemState::Off,
             None if gone.contains(item) => ItemState::Gone,
-            None if details.is_some_and(|d| d.app_id != 0 && d.app_id != self.app) => {
+            None if details.is_some_and(|d| d.app_id != 0 && !self.apps.contains(&d.app_id)) => {
                 ItemState::OtherGame
             }
             None if self.subscribed.contains(item) => ItemState::Subscribed,
@@ -213,7 +214,7 @@ impl Session {
                 own.app_id, def.name
             )));
         }
-        let standing = Standing::new(self, &def, &prof, app);
+        let standing = Standing::new(self, &def, &prof);
         let item = |i: &String| {
             let d = details.get(i).cloned();
             let state = standing.state(i, d.as_ref(), &gone);

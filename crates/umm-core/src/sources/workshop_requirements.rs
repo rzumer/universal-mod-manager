@@ -22,6 +22,9 @@ pub struct RequiredItem {
     pub state: ItemState,
     /// The titles of the items that require it.
     pub by: Vec<String>,
+    /// The app whose Workshop it is on, when it is the game's a mod loader app runs (see
+    /// [`umm_store::ProfileEntry::app`]).
+    pub app: Option<u32>,
 }
 
 /// What items require, beyond themselves.
@@ -120,7 +123,8 @@ impl Session {
             );
         }
         let prof = umm_store::load_profile(&self.data.game(id), profile)?;
-        let standing = Standing::new(self, &def, &prof, app);
+        let standing = Standing::new(self, &def, &prof);
+        let base = def.detect.base_app_id;
         Ok(Requirements {
             items: found
                 .into_iter()
@@ -128,6 +132,7 @@ impl Session {
                     let d = details.get(&r).cloned();
                     RequiredItem {
                         state: standing.state(&r, d.as_ref(), &gone),
+                        app: d.as_ref().map(|d| d.app_id).filter(|a| Some(*a) == base),
                         details: d,
                         by: by.remove(&r).unwrap_or_default(),
                         id: r,

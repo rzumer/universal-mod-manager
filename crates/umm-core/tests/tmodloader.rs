@@ -320,3 +320,67 @@ fn resource_packs_go_to_its_packs_folder_and_are_turned_on_in_its_settings() {
     assert!(!packs.join("ZipPack.zip").exists());
     assert!(packs.join("Theirs/pack.json").is_file());
 }
+
+/// Resource packs on Terraria's Workshop, which tModLoader loads from Steam's folder for
+/// Terraria, are turned on by item id while deployed when the profile turns them on.
+#[test]
+fn terraria_workshop_packs_the_profile_turns_on_are_turned_on() {
+    let tmp = tempfile::tempdir().unwrap();
+    let steamapps = tmp.path().join("lib/steamapps");
+    let root = steamapps.join("common/tModLoader");
+    write(&root.join("start-tModLoader.bat"), b"@echo off");
+    write(&root.join("tModLoader.dll"), b"dll");
+    write(
+        &steamapps.join("workshop/appworkshop_105600.acf"),
+        record(105600).as_bytes(),
+    );
+    for i in ["1", "2", "3"] {
+        write(
+            &steamapps.join(format!("workshop/content/105600/{i}/pack.json")),
+            b"{}",
+        );
+    }
+    let save = tmp.path().join("docs/tModLoader");
+    let config = save.join("config.json");
+    write(&save.join("ResourcePacks/Theirs/pack.json"), b"{}");
+    write(&config, CONFIG.as_bytes());
+
+    let s = Session::open(Some(tmp.path().join("data"))).unwrap();
+    define(
+        &s,
+        &root,
+        &save,
+        "[detect]\nsteam_app_id = 1281930\nbase_app_id = 105600\nmarker = \"start-tModLoader.bat\"\n",
+    );
+    // 2 on, 3 off; 1 not in the profile.
+    let mut p = s.profile(GAME, DEFAULT_PROFILE).unwrap();
+    let pack = |i: &str, on: bool| umm_core::ProfileEntry {
+        app: Some(105600),
+        ..umm_core::ProfileEntry::new(format!("workshop:{i}"), on)
+    };
+    p.mods = vec![pack("2", true), pack("3", false)];
+    s.save_profile(GAME, &p).unwrap();
+    s.deploy(GAME, DEFAULT_PROFILE, &mut Faults::none())
+        .unwrap();
+    let packs = |config: &Path| -> Vec<(String, bool)> {
+        let v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(config).unwrap()).unwrap();
+        v["ResourcePacks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| {
+                (
+                    p["FileName"].as_str().unwrap().to_string(),
+                    p["Enabled"].as_bool().unwrap(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(
+        packs(&config),
+        [("Theirs".to_string(), true), ("2".to_string(), true)]
+    );
+    s.revert(GAME, false, &mut Faults::none()).unwrap();
+    assert_eq!(packs(&config), [("Theirs".to_string(), true)]);
+}

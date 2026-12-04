@@ -37,6 +37,7 @@ fn removing_a_mod_no_other_profile_has_deletes_it() {
         id: "workshop:123".into(),
         enabled: true,
         version: None,
+        app: None,
     });
     s.save_profile(GAME, &other).unwrap();
     let in_profiles = s.mod_profiles(GAME).unwrap();
@@ -108,11 +109,13 @@ fn deleting_a_profile_deletes_the_mods_no_other_profile_has() {
         id: "shared".into(),
         enabled: true,
         version: None,
+        app: None,
     });
     other.mods.push(ProfileEntry {
         id: "workshop:123".into(),
         enabled: true,
         version: None,
+        app: None,
     });
     s.save_profile(GAME, &other).unwrap();
     assert_eq!(s.mods_only_in(GAME, "Other").unwrap(), ["alone"]);

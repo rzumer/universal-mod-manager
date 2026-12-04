@@ -53,7 +53,7 @@ export async function offerWorkshopRequirements(items, profile = S.profileName) 
   for (const i of addable) {
     const entry = prof.mods.find((e) => e.id === `workshop:${i.id}`);
     if (entry) entry.enabled = true;
-    else prof.mods.push({ id: `workshop:${i.id}`, enabled: true });
+    else prof.mods.push({ id: `workshop:${i.id}`, enabled: true, ...(i.app ? { app: i.app } : {}) });
   }
   if ((await attempt(() => api.saveProfile(game, prof))) === undefined) return;
   toast(`Added ${plural(addable.length, "required item")} to ${profile}: subscribed to while you play`, "ok");

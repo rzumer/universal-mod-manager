@@ -42,6 +42,9 @@ pub struct GameDto {
     /// Its Steam app, and the one its pictures come from (the game a mod loader app runs):
     /// what was fetched for it is kept by these, as switching its mod loader can change them.
     pub steam_app: Option<u32>,
+    /// The Steam app a mod loader app runs (Terraria, for tModLoader), whose Workshop items a
+    /// profile can have too.
+    pub base_app: Option<u32>,
     pub picture_app: Option<u32>,
 }
 
@@ -65,6 +68,7 @@ impl GameDto {
             workshop_available,
             base_workshop: s.def.detect.base_app_id.is_some(),
             steam_app: s.def.detect.steam_app_id,
+            base_app: s.def.detect.base_app_id,
             picture_app: s.def.detect.base_app_id.or(s.def.detect.steam_app_id),
             install: s.install.map(|p| p.display().to_string()),
             found_via: s.found_via.map(umm_core::FoundVia::as_str),
@@ -1117,6 +1121,8 @@ pub struct WorkshopItemDto {
     pub added: bool,
     /// Steam no longer shows it (removed, or private): never unsubscribed from for a session.
     pub gone: bool,
+    /// On the Workshop of the game a mod loader app runs (Terraria's, for tModLoader).
+    pub base: bool,
 }
 
 /// A Workshop collection, checked against a profile.
@@ -1197,6 +1203,8 @@ pub struct RequiredItemDto {
     pub state: &'static str,
     /// The titles of the items that require it.
     pub by: Vec<String>,
+    /// The app whose Workshop it is on, when not the game's own (Terraria's, for tModLoader).
+    pub app: Option<u32>,
 }
 
 impl From<umm_core::workshop::Requirements> for WorkshopRequirementsDto {
@@ -1213,6 +1221,7 @@ impl From<umm_core::workshop::Requirements> for WorkshopRequirementsDto {
                         preview_url: d.preview_url,
                         state: item_state(i.state),
                         by: i.by,
+                        app: i.app,
                     }
                 })
                 .collect(),
@@ -1272,6 +1281,7 @@ impl From<umm_core::workshop::WorkshopList> for WorkshopListDto {
                     WorkshopItemDto {
                         added: i.added,
                         gone: i.gone,
+                        base: i.base,
                         id: i.id,
                         subscribed: i.subscribed,
                         folder: i.folder.map(|f| f.display().to_string()),

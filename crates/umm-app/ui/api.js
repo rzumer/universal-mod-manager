@@ -97,7 +97,8 @@ export const api = {
   tsDependents: (game, modId) => backend.invoke("ts_dependents", { game, modId }),
   tsDependencyIssues: (game, profile) => backend.invoke("ts_dependency_issues", { game, profile }),
   // `base`: the Workshop of the game a mod loader app runs (Terraria's, for tModLoader).
-  workshopItems: (game, refresh, base) => backend.invoke("workshop_items", { game, refresh: !!refresh, base: !!base }),
+  // The game's Workshop items, those of the game a mod loader app runs too (each `base`).
+  workshopItems: (game, refresh) => backend.invoke("workshop_items", { game, refresh: !!refresh }),
   openWorkshopPage: (game, item, base) => backend.invoke("open_workshop_page", { game, item: item || null, base: !!base }),
   openWorkshopWindow: (game, item, base) => backend.invoke("open_workshop_window", { game, item: item || null, base: !!base }),
   openSteamSignIn: (game) => backend.invoke("open_steam_sign_in", { game }),

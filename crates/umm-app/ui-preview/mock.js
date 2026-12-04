@@ -379,6 +379,7 @@ const status = (g) => ({
   workshop: g.id === "example-unity-game" ? q.get("workshop") || "steam" : null,
   workshopAvailable: g.id === "example-unity-game" ? (q.get("workshop") === "ask" ? null : q.get("workshop") !== "none") : null,
   baseWorkshop: g.id === "example-unity-game" && q.has("baseworkshop"),
+  baseApp: g.id === "example-unity-game" && q.has("baseworkshop") ? 105600 : null,
   ...g.steamStatus,
 });
 
@@ -483,7 +484,12 @@ More text.` : "",
           const known = wsKnown.get(id);
           items.push(item(id, known?.title || null, { subscribed: false, folder: null, size: 0, updatedUnix: 0, description: known?.description || "", previewUrl: known?.previewUrl || null }));
         }
-        return items.map((i) => ({ gone: false, ...i, added: !i.subscribed && named.has(i.id) }));
+        // `?baseworkshop`: the game runs another's (as tModLoader runs Terraria), whose
+        // resource packs are subscribed to too.
+        if (status(games[game]).baseWorkshop) {
+          items.push(item("2563309347", "Sharper Tiles", { base: true }), item("2563309348", "Night Palette", { base: true, folder: null, size: 0, updatedUnix: 0 }));
+        }
+        return items.map((i) => ({ gone: false, base: false, ...i, added: !i.subscribed && named.has(i.id) }));
       })(),
     };
   },
@@ -553,7 +559,7 @@ More text.` : "",
       }
       if (i === "2009463077") need("818773962", "Better Lanterns", "Fog Tweaks");
     }
-    return { items: [...out.values()], partial: false };
+    return { items: [...out.values()].map((i) => ({ app: null, ...i })), partial: false };
   },
   add_workshop_collection: async ({ game, profile, collection }) => {
     const c = await handlers.workshop_collection({ game, profile, collection });
@@ -1016,7 +1022,7 @@ More text.` : "",
         inject: ["generic", "loader_app"].includes(setup) ? null : "doorstop",
         setup: label,
         community: g.community,
-        steamStatus: pair ? { steam: true, workshop: viaLoaderApp ? "profile" : "steam", workshopAvailable: true, baseWorkshop: viaLoaderApp } : undefined,
+        steamStatus: pair ? { steam: true, workshop: viaLoaderApp ? "profile" : "steam", workshopAvailable: true, baseWorkshop: viaLoaderApp, baseApp: viaLoaderApp ? 105600 : null } : undefined,
       };
       loaders[id] = { defined: setup, override: null, community: g.community, otherLoader: g.otherLoader, engine: g.engine, setups: pair ? TERRARIA_SETUPS : undefined };
       mods[id] = [];
@@ -1460,7 +1466,7 @@ More text.` : "",
     // Terraria with or without tModLoader: another app's folder and Workshop.
     if (games[game].steamStatus) {
       const viaLoaderApp = setup === "loader_app";
-      games[game].steamStatus = { ...games[game].steamStatus, workshop: viaLoaderApp ? "profile" : "steam", baseWorkshop: viaLoaderApp };
+      games[game].steamStatus = { ...games[game].steamStatus, workshop: viaLoaderApp ? "profile" : "steam", baseWorkshop: viaLoaderApp, baseApp: viaLoaderApp ? 105600 : null };
       games[game].install = viaLoaderApp ? String.raw`D:\SteamLibrary\steamapps\common\tModLoader` : String.raw`D:\SteamLibrary\steamapps\common\Terraria`;
     }
     return loaderChoice(game);

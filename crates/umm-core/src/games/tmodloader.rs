@@ -10,9 +10,12 @@
 //!
 //! Resource packs (Terraria's own, which tModLoader loads too) are folders holding a
 //! `pack.json`, or `.zip` files of one, in `ResourcePacks/` beside the mods folder, enabled in
-//! the `ResourcePacks` array of `config.json` there. UMM puts each pack a mod has there, in a
-//! folder named after the mod, and adds it to that array, on, while deployed; only UMM's
-//! entries are taken out afterwards, the rest of the file being the game's settings.
+//! the `ResourcePacks` array of `config.json` there; and those on Terraria's Workshop, which
+//! tModLoader finds in Steam's folder for Terraria and turns on in the same array by item id.
+//! UMM puts each pack a mod has there, in a folder named after the mod, and adds it to that
+//! array, on, while deployed, with the Terraria Workshop packs the profile turns on (its
+//! entries name that Workshop: see [`umm_store::ProfileEntry::app`]); only UMM's entries are
+//! taken out afterwards, the rest of the file being the game's settings.
 
 use crate::games::plugins::PluginEntry;
 use crate::{CoreError, Result, Session};
@@ -173,7 +176,12 @@ pub fn mods_prefix(def: &CompiledDef) -> Option<String> {
 impl Session {
     /// For tModLoader: each `.tmod` at the top of the mods folder, named after its mod (it
     /// loads no other). Two mods of the same name cannot both be deployed.
-    pub(crate) fn plan_tmodloader(&self, def: &CompiledDef, plan: &mut Plan) -> Result<()> {
+    pub(crate) fn plan_tmodloader(
+        &self,
+        def: &CompiledDef,
+        profile: &umm_store::Profile,
+        plan: &mut Plan,
+    ) -> Result<()> {
         let Some(prefix) = mods_prefix(def) else {
             return Ok(());
         };
@@ -210,6 +218,7 @@ impl Session {
             plan,
             &tml_packs_prefix(&prefix),
             "neither a tModLoader mod nor part of a resource pack",
+            &crate::games::terraria::workshop_packs(&def.def, profile),
         )
     }
 }
@@ -225,10 +234,10 @@ impl crate::games::GameIntegration for TModLoader {
         &self,
         s: &Session,
         def: &CompiledDef,
-        _profile: &umm_store::Profile,
+        profile: &umm_store::Profile,
         plan: &mut Plan,
     ) -> Result<()> {
-        s.plan_tmodloader(def, plan)
+        s.plan_tmodloader(def, profile, plan)
     }
 }
 
@@ -373,7 +382,7 @@ impl umm_gamedef::GameKind for TModLoader {
 const TML_NAME: &str = "tModLoader";
 
 /// Terraria's and tModLoader's Steam apps.
-pub const TERRARIA_APP: u32 = 105600;
+pub use crate::games::terraria::TERRARIA_APP;
 pub const TMODLOADER_APP: u32 = 1281930;
 
 #[cfg(test)]

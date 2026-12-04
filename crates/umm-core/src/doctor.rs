@@ -225,9 +225,8 @@ pub(crate) fn run(s: &Session, id: &str, files: Verify) -> Result<Vec<Finding>> 
     // while the profile is played, unless Steam no longer shows it (removed from the
     // Workshop, or made private).
     let subscribed = s.workshop_subscribed_ids(&def.def);
-    let app = def.def.detect.steam_app_id;
-    let gone = app.map(|a| s.workshop_gone(a)).unwrap_or_default();
-    let titles = app.map(|a| s.workshop_titles(a)).unwrap_or_default();
+    let gone = s.workshop_gone(&def.def);
+    let titles = s.workshop_titles(&def.def);
     for name in umm_store::list_profiles(&game) {
         let p = umm_store::load_profile(&game, &name)?;
         for m in &p.mods {

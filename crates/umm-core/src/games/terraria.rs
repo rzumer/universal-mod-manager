@@ -1,9 +1,11 @@
 //! Terraria. Without a mod loader it loads resource packs: folders holding a `pack.json`, or
 //! `.zip` files of one, in `ResourcePacks/` in its save folder (in Documents), turned on in the
 //! `ResourcePacks` array of `config.json` there; and the ones subscribed to on its Steam
-//! Workshop, which Steam keeps. UMM puts each pack a mod has there, in a folder named after the
-//! mod, and adds it to that array, on, while deployed; only UMM's entries are taken out
-//! afterwards, the rest of the file being the game's settings.
+//! Workshop, which Steam keeps, turned on in the same array by their item id. UMM puts each
+//! pack a mod has there, in a folder named after the mod, and adds it to that array, on, while
+//! deployed, with the Workshop packs the profile turns on; only UMM's entries are taken out
+//! afterwards, the rest of the file being the game's settings. Workshop packs the profile does
+//! not turn on are left as the game has them.
 //!
 //! Code mods need tModLoader, a game of its own on Steam that runs Terraria (see
 //! [`crate::games::tmodloader`]), which loads resource packs the same way from its own save
@@ -175,12 +177,35 @@ fn plan_packs(plan: &mut Plan, prefix: &str, other: &str) -> Result<Vec<String>>
     Ok(names)
 }
 
+/// Terraria's Steam app, whose Workshop holds its resource packs (and worlds).
+pub const TERRARIA_APP: u32 = 105600;
+
+/// The items of Terraria's Workshop the profile turns on (on the game's own Workshop, or, for
+/// tModLoader, on the one of the game it runs), in its order: each is turned on as a resource
+/// pack, which a world on the Workshop is not (the game passes over an entry it cannot find).
+pub(crate) fn workshop_packs(def: &GameDef, profile: &umm_store::Profile) -> Vec<String> {
+    let own = def.detect.steam_app_id;
+    profile
+        .mods
+        .iter()
+        .filter(|e| e.enabled && e.app.or(own) == Some(TERRARIA_APP))
+        .filter_map(|e| e.workshop_item().map(str::to_string))
+        .collect()
+}
+
 /// Puts the resource packs among the plan's files that are in the packs folder (`prefix`,
 /// `@<folder>/.../`, ending in `/`) where the game finds them, and turns them on in the
-/// `config.json` of that folder (the game's save folder) while deployed. Files there that are
-/// not part of a pack are left out, for the reason `other`.
-pub(crate) fn plan_resource_packs(plan: &mut Plan, prefix: &str, other: &str) -> Result<()> {
-    let packs = plan_packs(plan, prefix, other)?;
+/// `config.json` of that folder (the game's save folder) while deployed, with the Workshop
+/// packs `workshop` (by item id). Files there that are not part of a pack are left out, for
+/// the reason `other`.
+pub(crate) fn plan_resource_packs(
+    plan: &mut Plan,
+    prefix: &str,
+    other: &str,
+    workshop: &[String],
+) -> Result<()> {
+    let mut packs = plan_packs(plan, prefix, other)?;
+    packs.extend(workshop.iter().cloned());
     plan.files.sort_by_key(|f| f.target.key());
     let user = prefix
         .strip_prefix('@')
@@ -253,13 +278,23 @@ impl GameKind for Terraria {
 }
 
 impl crate::games::GameIntegration for Terraria {
+    /// Its Workshop's resource packs are on only as its list says, which UMM writes.
+    fn workshop(&self) -> crate::workshop::WorkshopControl {
+        crate::workshop::WorkshopControl::Profile
+    }
+
     fn plan(
         &self,
         _s: &crate::Session,
-        _def: &CompiledDef,
-        _profile: &umm_store::Profile,
+        def: &CompiledDef,
+        profile: &umm_store::Profile,
         plan: &mut Plan,
     ) -> Result<()> {
-        plan_resource_packs(plan, PACKS, "not part of a resource pack")
+        plan_resource_packs(
+            plan,
+            PACKS,
+            "not part of a resource pack",
+            &workshop_packs(&def.def, profile),
+        )
     }
 }

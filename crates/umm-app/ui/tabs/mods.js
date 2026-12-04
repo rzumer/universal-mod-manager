@@ -10,6 +10,7 @@ import { renderMain } from "../main.js";
 import { tsUnpin, tsUnpinAll } from "./thunderstore.js";
 import { checkable, checkUpdates, offeredUpdates, updateAll, updateOne } from "../updates.js";
 import { weiduPanel } from "./weidu.js";
+import { workshopEntry } from "./workshop.js";
 
 // ----- Mods tab -----
 
@@ -39,6 +40,8 @@ export function modsTab(d) {
   const wsNotIn = control === "profile" ? wsItems.filter((i) => !inProfile.has(`workshop:${i.id}`)) : [];
   const wsSubs = control === "steam" ? wsItems : [];
   const wsName = (i) => i.title || `Workshop item ${i.id}`;
+  // Where an item is: the game's Workshop, or (run by a mod loader app) the base game's.
+  const wsSite = (i) => (i.base ? `${d.game.name}'s Steam Workshop` : "Steam Workshop");
   // A subscription listed apart, not in the profile's order.
   const apart = (e) => control === "steam" && !!wsById[workshopId(e.id)]?.subscribed;
   const visible = entries.filter((e) => !apart(e));
@@ -159,10 +162,10 @@ export function modsTab(d) {
           { class: "mod-meta" },
           wi
             ? wi.gone
-              ? `Steam Workshop · ${wi.id} · removed from the Workshop: remove it from the profile`
+              ? `${wsSite(wi)} · ${wi.id} · removed from the Workshop: remove it from the profile`
               : wi.added
-                ? `Steam Workshop · ${wi.id} · subscribed to while you play`
-                : `Steam Workshop · ${wi.id}${wi.folder ? (wi.size ? ` · ${fmtBytes(wi.size)}` : "") : S.workshop.list?.gameDownloads ? " · the game downloads it when it starts" : " · not downloaded by Steam yet"}`
+                ? `${wsSite(wi)} · ${wi.id} · subscribed to while you play`
+                : `${wsSite(wi)} · ${wi.id}${wi.folder ? (wi.size ? ` · ${fmtBytes(wi.size)}` : "") : S.workshop.list?.gameDownloads ? " · the game downloads it when it starts" : " · not downloaded by Steam yet"}`
             : m
               ? `${m.thunderstore ? "Thunderstore · " : m.nexusUrl ? "Nexus Mods · " : m.gamebananaUrl ? "GameBanana · " : ""}${e.id} · ${m.files} file${m.files === 1 ? "" : "s"} · ${fmtBytes(m.size)}`
               : "No longer installed — remove it from the profile or import it again",
@@ -413,12 +416,12 @@ export function modsTab(d) {
               "li",
               {},
               workshopIcon(i, wsName(i)),
-              h("div", { class: "mod-main" }, h("div", { class: "mod-name" }, wsName(i)), h("div", { class: "mod-meta" }, `Steam Workshop · ${i.id}`)),
+              h("div", { class: "mod-main" }, h("div", { class: "mod-name" }, wsName(i)), h("div", { class: "mod-meta" }, `${wsSite(i)} · ${i.id}`)),
               h(
                 "div",
                 { class: "row-actions" },
                 h("button", { class: "small", disabled: playing, onclick: async () => {
-                  entries.push({ id: `workshop:${i.id}`, enabled: true });
+                  entries.push(workshopEntry(i.id, i.base));
                   renderMain();
                   await saveProfile();
                 } }, "Add"),

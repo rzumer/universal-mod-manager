@@ -29,16 +29,17 @@ const RECORD: &str = r#""AppWorkshop"
 	}
 }"#;
 
-/// Answers as told, then `Done`; and keeps what it was asked.
+/// Answers as told, then `Done`; and keeps what it was asked, and on which app's Workshop.
 #[derive(Default)]
 struct FakeSteam {
     answers: VecDeque<Outcome>,
     asked: Vec<(String, bool)>,
+    apps: Vec<u32>,
 }
 
 impl SteamClient for FakeSteam {
     fn set(&mut self, app: u32, item: &str, subscribe: bool) -> Outcome {
-        assert_eq!(app, 4242);
+        self.apps.push(app);
         self.asked.push((item.to_string(), subscribe));
         self.answers.pop_front().unwrap_or(Outcome::Done)
     }
@@ -47,7 +48,7 @@ impl SteamClient for FakeSteam {
 fn steam(answers: impl IntoIterator<Item = Outcome>) -> FakeSteam {
     FakeSteam {
         answers: answers.into_iter().collect(),
-        asked: Vec::new(),
+        ..Default::default()
     }
 }
 
@@ -91,6 +92,39 @@ fn setup(tmp: &Path, extra: &str, items: &[(&str, bool)]) -> Session {
     s
 }
 
+/// An item of the Workshop of the game a mod loader app runs (Terraria's, for tModLoader) is
+/// subscribed to there for a session, and unsubscribed from there after.
+#[test]
+fn an_item_of_the_base_games_workshop_is_subscribed_to_on_its_workshop() {
+    let tmp = tempfile::tempdir().unwrap();
+    let s = setup(tmp.path(), "", &[("333", true)]);
+    let def = s.data().game("g").def_path();
+    let text = std::fs::read_to_string(&def).unwrap().replace(
+        "steam_app_id = 4242\n",
+        "steam_app_id = 4242\nbase_app_id = 105600\n",
+    );
+    write(&def, text);
+    let mut p = s.profile("g", DEFAULT_PROFILE).unwrap();
+    p.mods.push(ProfileEntry {
+        app: Some(105600),
+        ..ProfileEntry::new("workshop:555", true)
+    });
+    s.save_profile("g", &p).unwrap();
+
+    let mut st = steam([]);
+    s.apply_subscriptions("g", DEFAULT_PROFILE, Some(&mut st))
+        .unwrap()
+        .unwrap();
+    assert_eq!(asked(&st), [("333", true), ("555", true)]);
+    assert_eq!(st.apps, [4242, 105600]);
+    let mut st = steam([]);
+    s.restore_subscriptions("g", Some(&mut st))
+        .unwrap()
+        .unwrap();
+    assert_eq!(asked(&st), [("555", false), ("333", false)]);
+    assert_eq!(st.apps, [105600, 4242]);
+}
+
 #[test]
 fn a_session_changes_only_what_the_profile_needs_and_undoes_it() {
     let tmp = tempfile::tempdir().unwrap();
@@ -116,6 +150,7 @@ fn a_session_changes_only_what_the_profile_needs_and_undoes_it() {
     assert_eq!(r.unsubscribed, ["111"]);
     assert!(r.failed.is_empty());
     assert_eq!(asked(&st), [("111", false), ("333", true)]);
+    assert_eq!(st.apps, [4242, 4242]);
     assert!(s.subscriptions_pending("g"));
     assert_eq!(s.games_with_pending_subscriptions(), ["g"]);
     // Another session waits for this one's to be undone.

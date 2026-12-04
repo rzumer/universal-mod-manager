@@ -126,6 +126,10 @@ pub struct Change {
     /// Why it failed, or why undoing it has not worked yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// The app whose Workshop the item is on, when not the record's (the game a mod loader
+    /// app runs: see [`umm_store::ProfileEntry::app`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<u32>,
 }
 
 impl Change {
@@ -243,9 +247,9 @@ impl Session {
     /// count as not made. Returns whether any profile changed.
     pub fn keep_unsubscribed(&self, id: &str) -> Result<bool> {
         let def = self.def(id)?.def;
-        let Some(app) = def.detect.steam_app_id else {
+        if def.detect.steam_app_id.is_none() {
             return Ok(false);
-        };
+        }
         if workshop_control(&def) != WorkshopControl::Steam {
             return Ok(false);
         }
@@ -255,7 +259,7 @@ impl Session {
         };
         let mut changed = false;
         if let Some(before) = &before {
-            let gone = self.workshop_gone(app);
+            let gone = self.workshop_gone(&def);
             let left: Vec<&String> = before
                 .items
                 .iter()
@@ -436,12 +440,12 @@ impl Session {
     /// a game not on Steam.
     pub fn plan_subscriptions(&self, id: &str, profile_name: &str) -> Result<Vec<(String, bool)>> {
         let def = self.def(id)?.def;
-        let Some(app) = def.detect.steam_app_id else {
+        if def.detect.steam_app_id.is_none() {
             return Ok(Vec::new());
-        };
+        }
         let profile = umm_store::load_profile(&self.data.game(id), profile_name)?;
         let subscribed = self.workshop_subscribed_ids(&def).unwrap_or_default();
-        let gone = self.workshop_gone(app);
+        let gone = self.workshop_gone(&def);
         let all_load = workshop_control(&def) == WorkshopControl::Steam;
         let mut seen = BTreeSet::new();
         let mut out = Vec::new();
@@ -520,6 +524,16 @@ impl Session {
                 def.name
             )));
         };
+        // Each item on the Workshop the profile names it on.
+        let profile = umm_store::load_profile(&self.data.game(id), profile_name)?;
+        let item_app = |item: &str| {
+            profile
+                .mods
+                .iter()
+                .find(|e| e.workshop_item() == Some(item))
+                .and_then(|e| e.app)
+                .filter(|a| *a != app)
+        };
         let mut r = Record {
             version: VERSION,
             app_id: app,
@@ -528,6 +542,7 @@ impl Session {
             changes: plan
                 .into_iter()
                 .map(|(item, subscribe)| Change {
+                    app: item_app(&item),
                     item,
                     subscribe,
                     state: State::Planned,
@@ -540,6 +555,7 @@ impl Session {
         let mut halted: Option<String> = None;
         for i in 0..r.changes.len() {
             let (item, subscribe) = (r.changes[i].item.clone(), r.changes[i].subscribe);
+            let on = r.changes[i].app.unwrap_or(app);
             if let Some(why) = &halted {
                 r.changes[i].state = State::Failed;
                 r.changes[i].why = Some(why.clone());
@@ -549,7 +565,7 @@ impl Session {
             // Recorded as sent before it is: should UMM stop before Steam's answer, it is undone.
             r.changes[i].state = State::Sent;
             self.save_record(id, &r)?;
-            match self.send(client, app, &item, subscribe, &mut first) {
+            match self.send(client, on, &item, subscribe, &mut first) {
                 Outcome::Done => {
                     r.changes[i].state = State::Applied;
                     report.done(&item, subscribe);
@@ -604,7 +620,8 @@ impl Session {
                 continue;
             }
             let (item, undo) = (r.changes[i].item.clone(), !r.changes[i].subscribe);
-            match self.send(client, r.app_id, &item, undo, &mut first) {
+            let on = r.changes[i].app.unwrap_or(r.app_id);
+            match self.send(client, on, &item, undo, &mut first) {
                 Outcome::Done => {
                     // Noted before the record forgets it: Steam's own files show it a moment
                     // later.

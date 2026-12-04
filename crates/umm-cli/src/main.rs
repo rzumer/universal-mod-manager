@@ -1073,7 +1073,7 @@ fn run(cli: Cli) -> Result<()> {
             );
         }
         Cmd::Workshop { game, refresh, .. } => {
-            let w = s.workshop_items(&game, refresh, false)?;
+            let w = s.workshop_items(&game, refresh)?;
             if w.stale {
                 eprintln!("note: Steam could not be reached; details may be missing or old");
             }
@@ -1093,7 +1093,9 @@ fn run(cli: Cli) -> Result<()> {
                 } else {
                     ""
                 };
-                println!("{:<12} {title}  [{state}{pending}]", i.id);
+                // On the Workshop of the game a mod loader app runs (Terraria's, for tModLoader).
+                let base = if i.base { ", base game's Workshop" } else { "" };
+                println!("{:<12} {title}  [{state}{pending}{base}]", i.id);
             }
             match &w.content_dir {
                 Some(d) => println!("{} item(s), in {}", w.items.len(), d.display()),

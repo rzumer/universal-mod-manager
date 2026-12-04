@@ -51,6 +51,9 @@ pub struct WorkshopItem {
     pub added: bool,
     /// Steam no longer shows it (removed from the Workshop, or made private), as UMM last heard.
     pub gone: bool,
+    /// It is on the Workshop of the game a mod loader app runs (Terraria's, for tModLoader),
+    /// not the game's own.
+    pub base: bool,
 }
 
 impl WorkshopItem {
@@ -174,19 +177,38 @@ impl Session {
         activity
     }
 
+    /// Steam's records of the game's Workshops: its own, then the one of the game a mod loader
+    /// app runs (see [`WorkshopItem::base`]), when it has one.
+    fn workshop_records(&self, def: &GameDef) -> Vec<GameRecord> {
+        let bases: &[bool] = if def.detect.base_app_id.is_some() {
+            &[false, true]
+        } else {
+            &[false]
+        };
+        bases
+            .iter()
+            .filter_map(|b| self.workshop_record(def, *b).ok())
+            .collect()
+    }
+
     /// The folder of each downloaded Workshop item of the game, by item id: from disk only,
     /// for deploys. Empty for a game not on Steam.
     pub(crate) fn workshop_folders(&self, def: &GameDef) -> BTreeMap<String, PathBuf> {
-        let Ok((_, Some(content), record)) = self.workshop_record(def, false) else {
-            return BTreeMap::new();
-        };
-        record
-            .into_iter()
-            .filter(|(_, r)| r.downloaded)
-            .map(|(id, _)| (content.join(&id), id))
-            .filter(|(f, _)| f.is_dir())
-            .map(|(f, id)| (id, f))
-            .collect()
+        let mut out = BTreeMap::new();
+        for (_, content, record) in self.workshop_records(def) {
+            let Some(content) = content else {
+                continue;
+            };
+            out.extend(
+                record
+                    .into_iter()
+                    .filter(|(_, r)| r.downloaded)
+                    .map(|(id, _)| (content.join(&id), id))
+                    .filter(|(f, _)| f.is_dir())
+                    .map(|(f, id)| (id, f)),
+            );
+        }
+        out
     }
 
     /// Steam's files that change when one of the game's items is subscribed to, downloaded
@@ -224,13 +246,14 @@ impl Session {
         &self,
         def: &GameDef,
     ) -> Option<std::collections::BTreeSet<String>> {
-        let (_, _, record) = self.workshop_record(def, false).ok()?;
-        if record.is_empty() {
+        let records = self.workshop_records(def);
+        if records.iter().all(|(_, _, r)| r.is_empty()) {
             return None;
         }
         Some(
-            record
+            records
                 .into_iter()
+                .flat_map(|(_, _, r)| r)
                 .filter(|(_, r)| r.subscribed)
                 .map(|(id, _)| id)
                 .collect(),
@@ -246,22 +269,43 @@ impl Session {
     }
 
     /// The game's subscribed and downloaded Workshop items, with their details (asked of
-    /// Steam when missing, older than a few hours, or with `refresh`). Refused for a game
-    /// not on Steam. `base`: the items of the game a mod loader app runs, which Steam keeps.
-    pub fn workshop_items(&self, id: &str, refresh: bool, base: bool) -> Result<WorkshopList> {
+    /// Steam when missing, older than a few hours, or with `refresh`): those of its own
+    /// Workshop, then those of the game a mod loader app runs (see [`WorkshopItem::base`]).
+    /// Refused for a game not on Steam.
+    pub fn workshop_items(&self, id: &str, refresh: bool) -> Result<WorkshopList> {
         let compiled = self.def(id)?;
-        let def = &compiled.def;
         // Subscriptions the user dropped stay on in the profiles that had them on. Not worth
         // failing the list over.
-        let profiles_changed = !base && self.keep_unsubscribed(id).unwrap_or(false);
-        let (app_id, content_dir, mut record) = self.workshop_record(def, base)?;
-        let legacy = self.legacy_mod_folder(&compiled).filter(|_| !base);
+        let profiles_changed = self.keep_unsubscribed(id).unwrap_or(false);
         // The items the game's profiles name, Steam's or not: those added in UMM are listed too.
-        let named = if base {
-            std::collections::BTreeSet::new()
-        } else {
-            self.profile_workshop_items(id)
-        };
+        let named = self.profile_workshop_items(id);
+        let mut list = self.workshop_items_of(&compiled, false, refresh, &named)?;
+        if compiled.def.detect.base_app_id.is_some() {
+            let base = self.workshop_items_of(&compiled, true, refresh, &named)?;
+            list.items.extend(base.items);
+            list.stale |= base.stale;
+        }
+        list.profiles_changed = profiles_changed;
+        Ok(list)
+    }
+
+    /// The items of one of the game's Workshops (`base`: see [`WorkshopItem::base`]); `named`,
+    /// the items the game's profiles name, by the Workshop each is on.
+    fn workshop_items_of(
+        &self,
+        compiled: &CompiledDef,
+        base: bool,
+        refresh: bool,
+        named: &BTreeMap<String, u32>,
+    ) -> Result<WorkshopList> {
+        let def = &compiled.def;
+        let (app_id, content_dir, mut record) = self.workshop_record(def, base)?;
+        let legacy = self.legacy_mod_folder(compiled).filter(|_| !base);
+        let named: std::collections::BTreeSet<String> = named
+            .iter()
+            .filter(|(_, a)| **a == app_id)
+            .map(|(i, _)| i.clone())
+            .collect();
         for item in &named {
             if !record.iter().any(|(i, _)| i == item) {
                 record.push((item.clone(), Recorded::default()));
@@ -328,6 +372,7 @@ impl Session {
                     details: cache.items.get(&item).cloned(),
                     added: !r.subscribed && named.contains(&item),
                     gone: cache.gone.contains(&item),
+                    base,
                     id: item,
                     subscribed: r.subscribed,
                     folder,
@@ -353,7 +398,7 @@ impl Session {
             content_dir: content_dir.filter(|c| c.is_dir()),
             stale,
             game_downloads: legacy.is_some(),
-            profiles_changed,
+            profiles_changed: false,
         })
     }
 
@@ -378,32 +423,52 @@ impl Session {
         )
     }
 
-    /// The Workshop items any of the game's profiles names, on or off.
-    pub(crate) fn profile_workshop_items(&self, id: &str) -> std::collections::BTreeSet<String> {
+    /// The Workshop items any of the game's profiles names, on or off, with the app whose
+    /// Workshop each is on.
+    pub(crate) fn profile_workshop_items(&self, id: &str) -> BTreeMap<String, u32> {
         let game = self.data.game(id);
+        let own = self
+            .game_def(id)
+            .ok()
+            .and_then(|d| d.detect.steam_app_id)
+            .unwrap_or_default();
         umm_store::list_profiles(&game)
             .into_iter()
             .filter_map(|p| umm_store::load_profile(&game, &p).ok())
             .flat_map(|p| p.mods)
-            .filter_map(|e| e.workshop_item().map(str::to_string))
+            .filter_map(|e| Some((e.workshop_item()?.to_string(), e.app.unwrap_or(own))))
             .collect()
     }
 
-    /// The titles of the app's Workshop items, as UMM last heard them from Steam: from disk only.
-    pub(crate) fn workshop_titles(&self, app_id: u32) -> BTreeMap<String, String> {
-        read_cache(&self.workshop_cache(app_id))
-            .items
+    /// The Steam apps whose Workshop items the game uses: its own, and the game a mod loader
+    /// app runs.
+    pub(super) fn workshop_apps(def: &GameDef) -> Vec<u32> {
+        def.detect
+            .steam_app_id
             .into_iter()
+            .chain(def.detect.base_app_id)
+            .collect()
+    }
+
+    /// The titles of the game's Workshop items, as UMM last heard them from Steam: from disk
+    /// only.
+    pub(crate) fn workshop_titles(&self, def: &GameDef) -> BTreeMap<String, String> {
+        Self::workshop_apps(def)
+            .into_iter()
+            .flat_map(|a| read_cache(&self.workshop_cache(a)).items)
             .filter(|(_, d)| !d.title.is_empty())
             .map(|(id, d)| (id, d.title))
             .collect()
     }
 
-    /// The items of the app's Workshop that Steam no longer shows (removed, or made private), as
-    /// UMM last heard: never unsubscribed from for a session, since they could not be
-    /// subscribed to again.
-    pub(crate) fn workshop_gone(&self, app_id: u32) -> std::collections::BTreeSet<String> {
-        read_cache(&self.workshop_cache(app_id)).gone
+    /// The game's Workshop items that Steam no longer shows (removed, or made private), as UMM
+    /// last heard: never unsubscribed from for a session, since they could not be subscribed
+    /// to again.
+    pub(crate) fn workshop_gone(&self, def: &GameDef) -> std::collections::BTreeSet<String> {
+        Self::workshop_apps(def)
+            .into_iter()
+            .flat_map(|a| read_cache(&self.workshop_cache(a)).gone)
+            .collect()
     }
 }
 

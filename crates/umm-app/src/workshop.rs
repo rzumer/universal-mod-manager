@@ -576,18 +576,16 @@ pub async fn remove_collection_dropped(
     .await
 }
 
-/// A Steam game's subscribed and downloaded Workshop items (`refresh` asks Steam for their
-/// details again; `base`: those of the game its mod loader app runs).
+/// A Steam game's subscribed and downloaded Workshop items, those of the game its mod loader
+/// app runs too (`refresh` asks Steam for their details again).
 #[tauri::command]
 pub async fn workshop_items(
     state: State<'_, AppState>,
     game: String,
     refresh: bool,
-    base: Option<bool>,
 ) -> Res<WorkshopListDto> {
     blocking(&state, move |s| {
-        Ok(s.workshop_items(&game, refresh, base.unwrap_or(false))?
-            .into())
+        Ok(s.workshop_items(&game, refresh)?.into())
     })
     .await
 }

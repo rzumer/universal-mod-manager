@@ -48,6 +48,10 @@ pub struct ProfileEntry {
     /// latest installed version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    /// For a Workshop item on another Steam app's Workshop than the game's own (Terraria's,
+    /// for tModLoader, which loads its resource packs): that app.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<u32>,
 }
 
 impl ProfileEntry {
@@ -64,6 +68,7 @@ impl ProfileEntry {
             id: id.into(),
             enabled,
             version: None,
+            app: None,
         }
     }
 }

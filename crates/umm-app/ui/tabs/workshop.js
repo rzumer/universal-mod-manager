@@ -26,8 +26,9 @@ export async function loadWorkshop(refresh, quiet = false) {
   const base = same && S.workshop.base && !!S.details?.game.baseWorkshop;
   S.workshop = { ...S.workshop, game, app, base, list: quiet && same ? S.workshop.list : "loading" };
   renderMain();
-  const list = await attempt(() => api.workshopItems(game, refresh, base));
-  if (S.gameId !== game || S.workshop.base !== base) return;
+  // Both Workshops' items, each marked `base` for the game a mod loader app runs.
+  const list = await attempt(() => api.workshopItems(game, refresh));
+  if (S.gameId !== game) return;
   // Subscriptions the user dropped were added to the profiles that had them on: the profile
   // shown is read again, so saving it does not drop them.
   if (list?.profilesChanged) S.profile = (await attempt(() => api.getProfile(game, S.profileName))) || S.profile;
@@ -55,6 +56,13 @@ export function workshopMerge(game, list) {
     else delete pend[id];
   }
   return { ...list, items };
+}
+
+/// A profile entry turning on a Workshop item, of the game's own Workshop or (`base`) of the
+/// game a mod loader app runs, which the entry names.
+export function workshopEntry(id, base) {
+  const app = base ? S.details?.game.baseApp : null;
+  return { id: `workshop:${id}`, enabled: true, ...(app ? { app } : {}) };
 }
 
 /// Searches the game's Workshop (`append`: the next page, after the ones shown).
@@ -194,6 +202,8 @@ export async function workshopSubscribe(g, item, on) {
       subscriptions: item.subscriptions || 0,
       favorited: item.favorited || 0,
       createdUnix: 0,
+      // Shown in the view of the Workshop it is on.
+      base: W.base,
     };
     if (W.game === g.id && Array.isArray(W.list?.items)) W.list = workshopMerge(g.id, W.list);
   } else if (r === "login") {
@@ -221,7 +231,7 @@ async function setInProfile(item, on) {
   if (!entries) return;
   const id = `workshop:${item.id}`;
   const at = entries.findIndex((e) => e.id === id);
-  if (on && at < 0) entries.push({ id, enabled: true });
+  if (on && at < 0) entries.push(workshopEntry(item.id, S.workshop.base));
   if (!on && at >= 0) entries.splice(at, 1);
   await saveProfile();
   toast(on ? `Added ${item.title || `item ${item.id}`} to ${S.profileName}: subscribed to while you play` : `Removed ${item.title || `item ${item.id}`} from ${S.profileName}`, "ok");
@@ -251,14 +261,15 @@ export function workshopTab(d) {
     search();
   };
   const list = W.list;
-  const local = list && list !== "loading" && Array.isArray(list.items) ? list.items : [];
+  // The items of the Workshop shown: the game's own, or that of the game a mod loader app runs.
+  const local = list && list !== "loading" && Array.isArray(list.items) ? list.items.filter((i) => !!i.base === !!W.base) : [];
   const p = W.found;
   const banners = [];
   if (mine && list?.stale) banners.push(storeBanner("Steam could not be reached: some titles and pictures may be missing or out of date.", null, true));
-  // Items of the game's own Workshop can be added to the profile instead of subscribed to:
+  // Items of either Workshop can be added to the profile instead of subscribed to:
   // subscribed to only while it is played.
   const inProfile = (i) => (S.profile?.mods || []).some((e) => e.id === `workshop:${i.id}`);
-  const canAdd = !W.base && !!S.profile;
+  const canAdd = !!S.profile;
   const subscribeButton = (i, subscribed) => {
     const busy = W.busy?.[i.id];
     const it = { ...i, title: i.title || `Item ${i.id}` };
