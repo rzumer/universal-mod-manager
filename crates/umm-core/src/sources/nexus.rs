@@ -13,7 +13,7 @@
 //! Archives have no install rules of their own: they go through the game's, like an imported
 //! archive. A newer version of an installed file (same file group on Nexus) replaces it.
 
-use super::name_key;
+use super::{check_archive, name_key, SiteInstallReport};
 use crate::{CoreError, Result, Session};
 use std::path::Path;
 use umm_deploy::GameLock;
@@ -39,15 +39,6 @@ pub struct NexusGame {
     pub mod_count: Option<u64>,
     /// Found by name; not yet written into the game's `game.toml`.
     pub guessed: bool,
-}
-
-#[derive(Debug, Clone)]
-pub struct NexusInstallReport {
-    pub meta: ModMeta,
-    /// The install replaced an earlier version of this file (an update).
-    pub replaced: bool,
-    /// The game's `[nexus] domain` was set by this install.
-    pub domain_set: bool,
 }
 
 /// One mod in search results, with what is installed of it.
@@ -601,13 +592,8 @@ impl Session {
         files: &[ModFile],
         profile: &str,
         domain_set: bool,
-    ) -> Result<NexusInstallReport> {
-        if umm_store::archive_kind(archive).is_none() {
-            return Err(CoreError::Invalid(format!(
-                "{} is not an archive UMM can open (.zip, .7z or .rar)",
-                archive.display()
-            )));
-        }
+    ) -> Result<SiteInstallReport> {
+        check_archive(archive, &archive.display().to_string())?;
         let (umm_id, name, replace) =
             self.nexus_target(id, domain, mod_name, mod_id, file, files)?;
         let meta = self.import(
@@ -636,10 +622,10 @@ impl Session {
         if domain_set {
             self.set_nexus_domain(id, Some(domain))?;
         }
-        Ok(NexusInstallReport {
+        Ok(SiteInstallReport {
             meta,
             replaced: replace,
-            domain_set,
+            game_set: domain_set,
         })
     }
 
@@ -655,7 +641,7 @@ impl Session {
         trust: bool,
         profile: &str,
         progress: &mut dyn FnMut(&str),
-    ) -> Result<NexusInstallReport> {
+    ) -> Result<SiteInstallReport> {
         progress("Checking the file with Nexus Mods");
         let md5 = crate::digest::md5_file(archive)?;
         let hits = self.graph().by_hash(&md5).unwrap_or_default();

@@ -127,3 +127,70 @@ export function storePage(old, page, append) {
   if (append && old && !old.error) return { ...page, items: [...old.items, ...page.items] };
   return page;
 }
+
+// ----- Finding the game on a mod site (Nexus Mods, GameBanana) -----
+
+/// Searches the site for games by `name` with `find`, the results going in `state.picker`.
+export async function storeFindGames(state, find, name) {
+  const game = S.gameId;
+  state.picker = { name, results: null };
+  renderMain();
+  const r = await attempt(() => find(name));
+  if (S.gameId === game && state.picker) {
+    state.picker.results = r || [];
+    renderMain();
+  }
+}
+
+/// The tab while its game on the site (`site`) is not known: being looked up (`found`
+/// unset), or the site not reached (`retry` tries again). `null` once it is known.
+export function storeGameLookup(site, found, retry) {
+  if (!found) return h("section", { class: "panel" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), `Looking for this game on ${site}...`));
+  if (found.error) return h("section", { class: "panel" }, h("p", { class: "muted" }, `${site} could not be reached.`, " ", h("button", { class: "link", onclick: retry }, "Try again")));
+  return null;
+}
+
+/// Asks which game `g` is on the site (`site`), when it was not found by its name: a search
+/// (`search(name)`), and the games found (`state.picker`), each shown by `describe(r)` and
+/// picked with `use(r)`.
+export function storeGamePicker(g, { site, state, search, describe, use }) {
+  const P = state.picker || { name: g.name, results: null };
+  const field = h("input", { type: "search", value: P.name, placeholder: "Game name", "aria-label": `Game name on ${site}` });
+  field.addEventListener("keydown", (e) => e.key === "Enter" && search(field.value));
+  return h(
+    "section",
+    { class: "panel" },
+    h("h2", {}, `Which game is this on ${site}?`),
+    h("p", { class: "muted" }, `UMM did not find "${g.name}" on ${site} by its name. Search for it and pick it; UMM saves the choice in this game's game.toml.`),
+    h("div", { class: "ts-toolbar" }, field, h("button", { onclick: () => search(field.value) }, "Search")),
+    P.results === null
+      ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Searching...")
+      : P.results.length
+        ? h(
+            "ul",
+            { class: "nexus-games" },
+            P.results.map((r) => h("li", {}, describe(r), h("button", { class: "small", onclick: () => use(r) }, "Use this game"))),
+          )
+        : h("p", { class: "muted" }, "No games found by that name."),
+  );
+}
+
+// ----- Collections (Nexus Mods, Steam Workshop) -----
+
+/// The button back from a collection to the list of them.
+export function collectionsBack(onclick, disabled = false) {
+  return h("button", { class: "ghost small", disabled, onclick }, "← Collections");
+}
+
+/// A collection's checklist while it loads (`open.data` unset), or when it could not be
+/// loaded (`open.error`; `retry` tries again).
+export function collectionLoading(header, back, open, retry) {
+  return storeTab({
+    header,
+    toolbar: [back],
+    banners: [],
+    list: open.error
+      ? h("p", { class: "muted" }, "The collection could not be loaded.", " ", h("button", { class: "link", onclick: () => ((open.error = false), renderMain(), retry()) }, "Try again"))
+      : h("div", { class: "loading" }, h("span", { class: "spinner" }), "Loading the collection..."),
+  });
+}

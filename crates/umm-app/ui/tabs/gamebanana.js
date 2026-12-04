@@ -5,7 +5,7 @@ import { $, action, fmtBytes, h, icon, plural } from "../dom.js";
 import { renderMain } from "../main.js";
 import { modal } from "../modals.js";
 import { S, attempt, toast } from "../state.js";
-import { storeBanner, storeBanners, storeCheck, storeList, storeMore, storePage, storeRow, storeRun, storeSearch, storeSelect, storeTab } from "./store.js";
+import { storeBanner, storeBanners, storeCheck, storeList, storeMore, storePage, storeRow, storeRun, storeSearch, storeSelect, storeTab, storeFindGames, storeGameLookup, storeGamePicker } from "./store.js";
 
 import { fmtCount } from "./thunderstore.js";
 
@@ -50,16 +50,7 @@ export async function loadGb(reset, append = false) {
   if (S.tab === "gamebanana") renderMain();
 }
 
-export async function gbFindGames(name) {
-  const game = S.gameId;
-  S.gb.picker = { name, results: null };
-  renderMain();
-  const r = await attempt(() => api.gbFindGames(name));
-  if (S.gameId === game && S.gb.picker) {
-    S.gb.picker.results = r || [];
-    renderMain();
-  }
-}
+export const gbFindGames = (name) => storeFindGames(S.gb, api.gbFindGames, name);
 
 export async function gbUseGame(gameId) {
   const g = await attempt(() => api.setGbGame(S.gameId, gameId), "GameBanana game saved");
@@ -67,38 +58,14 @@ export async function gbUseGame(gameId) {
 }
 
 export function gbPicker(g) {
-  const P = S.gb.picker || { name: g.name, results: null };
-  const field = h("input", { type: "search", value: P.name, placeholder: "Game name", "aria-label": "Game name on GameBanana" });
-  field.addEventListener("keydown", (e) => e.key === "Enter" && gbFindGames(field.value));
-  return h(
-    "section",
-    { class: "panel" },
-    h("h2", {}, "Which game is this on GameBanana?"),
-    h("p", { class: "muted" }, `UMM did not find "${g.name}" on GameBanana by its name. Search for it and pick it; UMM saves the choice in this game's game.toml.`),
-    h("div", { class: "ts-toolbar" }, field, h("button", { onclick: () => gbFindGames(field.value) }, "Search")),
-    P.results === null
-      ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Searching...")
-      : P.results.length
-        ? h(
-            "ul",
-            { class: "nexus-games" },
-            P.results.map((r) =>
-              h(
-                "li",
-                {},
-                h(
-                  "span",
-                  {},
-                  h("strong", {}, r.name),
-                  " ",
-                  h("button", { class: "link small", onclick: () => attempt(() => api.openGbPage(r.url)) }, `gamebanana.com/games/${r.gameId}`, icon("external")),
-                ),
-                h("button", { class: "small", onclick: () => gbUseGame(r.gameId) }, "Use this game"),
-              ),
-            ),
-          )
-        : h("p", { class: "muted" }, "No games found by that name."),
-  );
+  return storeGamePicker(g, {
+    site: "GameBanana",
+    state: S.gb,
+    search: gbFindGames,
+    describe: (r) =>
+      h("span", {}, h("strong", {}, r.name), " ", h("button", { class: "link small", onclick: () => attempt(() => api.openGbPage(r.url)) }, `gamebanana.com/games/${r.gameId}`, icon("external"))),
+    use: (r) => gbUseGame(r.gameId),
+  });
 }
 
 export const fmtDate = (unix) => (unix ? new Date(unix * 1000).toISOString().slice(0, 10) : "");
@@ -106,9 +73,8 @@ export const fmtDate = (unix) => (unix ? new Date(unix * 1000).toISOString().sli
 export function gbTab(d) {
   const g = d.game;
   const G = S.gb;
-  if (!G.game || G.game.game !== g.id) return h("section", { class: "panel" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Looking for this game on GameBanana..."));
-  if (G.game.error)
-    return h("section", { class: "panel" }, h("p", { class: "muted" }, "GameBanana could not be reached.", " ", h("button", { class: "link", onclick: () => loadGb(true) }, "Try again")));
+  const lookup = storeGameLookup("GameBanana", G.game?.game === g.id && G.game, () => loadGb(true));
+  if (lookup) return lookup;
   if (!G.game.gameId) return gbPicker(g);
 
   const playing = S.session.phase !== "idle" && S.session.game === g.id;

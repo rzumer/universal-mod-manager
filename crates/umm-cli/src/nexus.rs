@@ -6,8 +6,8 @@ use std::io::{BufRead, Write};
 use std::path::PathBuf;
 use std::time::Duration;
 use umm_core::{
-    DownloadWatch, ExpectedFile, NexusInstallReport, NexusSearch, NexusSort, NexusUpdateState,
-    Session, DEFAULT_PROFILE,
+    DownloadWatch, ExpectedFile, NexusSearch, NexusSort, NexusUpdateState, Session,
+    SiteInstallReport, DEFAULT_PROFILE,
 };
 
 #[derive(Subcommand)]
@@ -70,20 +70,14 @@ pub enum NexusCmd {
     },
 }
 
-fn print_install(r: &NexusInstallReport) {
-    let what = if r.replaced { "updated" } else { "installed" };
-    let version = r
-        .meta
-        .version
-        .as_deref()
-        .map(|v| format!(" {v}"))
-        .unwrap_or_default();
-    println!("{what} {} ({}){version}", r.meta.name, r.meta.id);
-    if r.domain_set {
-        if let Some(n) = &r.meta.nexus {
-            println!("this game is now set to the Nexus Mods game `{}`", n.domain);
-        }
-    }
+fn print_install(r: &SiteInstallReport) {
+    crate::print_site_install(
+        r,
+        r.meta
+            .nexus
+            .as_ref()
+            .map(|n| format!("the Nexus Mods game `{}`", n.domain)),
+    );
 }
 
 /// A mod named by a page link or a number.
@@ -102,7 +96,7 @@ fn download_on_site(
     want: &ExpectedFile,
     profile: &str,
     dir: Option<PathBuf>,
-) -> Result<NexusInstallReport> {
+) -> Result<SiteInstallReport> {
     let dir = match dir.or_else(umm_core::downloads_dir) {
         Some(d) => d,
         None => bail!("cannot find your Downloads folder; give it with --dir"),

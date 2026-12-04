@@ -179,7 +179,7 @@ fn browses_and_installs_downloads_without_an_account() {
             &mut |_| {},
         )
         .unwrap();
-    assert!(!r.replaced && r.domain_set);
+    assert!(!r.replaced && r.game_set);
     assert_eq!(r.meta.id, "glow");
     // Stored as extracted; the placement installs from inside the wrapper folder.
     assert_eq!(
@@ -236,7 +236,7 @@ fn browses_and_installs_downloads_without_an_account() {
     let r = s
         .nexus_install_download("glow", &p, None, false, DEFAULT_PROFILE, &mut |_| {})
         .unwrap();
-    assert!(r.replaced && !r.domain_set);
+    assert!(r.replaced && !r.game_set);
     assert_eq!(
         (r.meta.id.as_str(), r.meta.nexus.as_ref().unwrap().file_id),
         ("glow", 507)

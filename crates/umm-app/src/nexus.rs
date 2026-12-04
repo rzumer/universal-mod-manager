@@ -1,14 +1,15 @@
 //! Tauri commands for Nexus Mods.
 
 use crate::commands::{blocking, open_url, Res};
+use crate::dto::SiteInstallDto;
 use crate::AppState;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{AppHandle, Runtime, State};
 use umm_core::{
-    CollectionFileState, CoreError, DownloadWatch, ExpectedFile, NexusInstallReport, NexusModFile,
-    NexusSearch, NexusSort, NexusUpdateState, Session,
+    CollectionFileState, CoreError, DownloadWatch, ExpectedFile, NexusModFile, NexusSearch,
+    NexusSort, NexusUpdateState, Session,
 };
 
 /// A download the user is making on the website, which UMM waits for: in its own window
@@ -206,38 +207,12 @@ pub struct NexusFilesDto {
     pub requirements: Vec<NexusRequirementDto>,
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NexusInstallDto {
-    pub id: String,
-    pub name: String,
-    pub version: Option<String>,
-    pub replaced: bool,
-    /// UMM could not tell where the files go: the interface asks.
-    pub placement_guessed: bool,
-    /// Its FOMOD installer's options need choosing.
-    pub installer_waiting: bool,
-}
-
-impl From<NexusInstallReport> for NexusInstallDto {
-    fn from(r: NexusInstallReport) -> Self {
-        NexusInstallDto {
-            placement_guessed: r.meta.placement.as_ref().is_some_and(|p| p.guessed),
-            installer_waiting: r.meta.fomod.as_ref().is_some_and(|f| !f.done),
-            id: r.meta.id,
-            name: r.meta.name,
-            version: r.meta.version,
-            replaced: r.replaced,
-        }
-    }
-}
-
 /// The outcome of installing a downloaded archive: installed, or not recognised by Nexus
 /// (the interface then asks whether it is the file the user downloaded).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NexusDownloadResultDto {
-    pub installed: Option<NexusInstallDto>,
+    pub installed: Option<SiteInstallDto>,
     pub unrecognised: bool,
     /// The archive was another mod's file (named here): passed over, and the wait goes on.
     pub other: Option<String>,

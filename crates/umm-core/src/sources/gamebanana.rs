@@ -9,7 +9,7 @@
 //! archive. A newer upload of an installed file (the same file name but for its version
 //! numbers, added later) replaces it.
 
-use super::name_key;
+use super::{check_archive, name_key, SiteInstallReport};
 use crate::{CoreError, Result, Session};
 use std::fs;
 use std::path::Path;
@@ -55,15 +55,6 @@ pub struct GbPage {
 pub struct GbModFiles {
     pub details: ModDetails,
     pub installed: Vec<(u64, String)>,
-}
-
-#[derive(Debug, Clone)]
-pub struct GbInstallReport {
-    pub meta: ModMeta,
-    /// The install replaced an earlier version of this file (an update).
-    pub replaced: bool,
-    /// The game's `[gamebanana] game` was set by this install.
-    pub game_set: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -361,7 +352,7 @@ impl Session {
         file_id: u64,
         profile: &str,
         progress: &mut dyn FnMut(&str),
-    ) -> Result<GbInstallReport> {
+    ) -> Result<SiteInstallReport> {
         progress("Looking the mod up on GameBanana");
         let d = self.gamebanana().mod_details(mod_id)?;
         let file = d
@@ -418,7 +409,7 @@ impl Session {
         profile: &str,
         game_set: bool,
         progress: &mut dyn FnMut(&str),
-    ) -> Result<GbInstallReport> {
+    ) -> Result<SiteInstallReport> {
         let label = file_label(file);
         let mut last = 0u64;
         self.http()
@@ -449,12 +440,7 @@ impl Session {
                 )));
             }
         }
-        if umm_store::archive_kind(archive).is_none() {
-            return Err(CoreError::Invalid(format!(
-                "{} is not an archive UMM can open (.zip, .7z or .rar)",
-                file.name
-            )));
-        }
+        check_archive(archive, &file.name)?;
         progress("Unpacking");
         let (umm_id, name, replace) = self.gamebanana_target(id, d, file)?;
         let version = file_version(d, file);
@@ -484,7 +470,7 @@ impl Session {
         if game_set {
             self.set_gamebanana_game(id, Some(d.game_id))?;
         }
-        Ok(GbInstallReport {
+        Ok(SiteInstallReport {
             meta,
             replaced: replace,
             game_set,

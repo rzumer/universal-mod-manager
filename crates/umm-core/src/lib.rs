@@ -48,23 +48,22 @@ pub use runtime::SyncReport;
 pub use setup::LoaderChoice;
 pub use sources::downloads::{downloads_dir, DownloadWatch};
 pub use sources::gamebanana::{
-    GbGame, GbGameInfo, GbInstallReport, GbItem, GbModFiles, GbPage, GbSearch, GbSort, GbUpdate,
-    GbUpdateState,
+    GbGame, GbGameInfo, GbItem, GbModFiles, GbPage, GbSearch, GbSort, GbUpdate, GbUpdateState,
 };
 pub use sources::link::{
     parse_link, system_registry, InstallLink, LinkHandler, SchemeRegistry, LINK_SCHEME,
     LINK_SCHEMES, NXM_SCHEME,
 };
 pub use sources::nexus::{
-    CollectionFileState, ExpectedFile, NexusCollectionCheck, NexusGame, NexusInstallReport,
-    NexusItem, NexusModFiles, NexusPage, NexusRequirement, NexusSearch, NexusSort, NexusUpdate,
-    NexusUpdateState,
+    CollectionFileState, ExpectedFile, NexusCollectionCheck, NexusGame, NexusItem, NexusModFiles,
+    NexusPage, NexusRequirement, NexusSearch, NexusSort, NexusUpdate, NexusUpdateState,
 };
 pub use sources::share::{ProfileExport, ProfileImport};
 pub use sources::ts::{
     package_mod_id, DepIssue, DepProblem, InstalledPackage, PinConflict, PinConflictChoice,
     TsInstallReport, TsItem, TsLookup, TsPage, TsQuery, TsSort, TsVersionChoice,
 };
+pub use sources::SiteInstallReport;
 pub use steam::{
     Draft, Engine, Note, SteamApp, SteamCandidate, SteamList, SteamListed, SteamListing,
 };

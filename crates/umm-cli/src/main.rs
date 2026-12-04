@@ -15,6 +15,22 @@ use umm_core::{
     Session, TsInstallReport, TsQuery, TsSort, DEFAULT_PROFILE,
 };
 
+/// What installing a file from a mod site did; `site_game` names the game's game there, said
+/// when the install set it.
+fn print_site_install(r: &umm_core::SiteInstallReport, site_game: Option<String>) {
+    let what = if r.replaced { "updated" } else { "installed" };
+    let version = r
+        .meta
+        .version
+        .as_deref()
+        .map(|v| format!(" {v}"))
+        .unwrap_or_default();
+    println!("{what} {} ({}){version}", r.meta.name, r.meta.id);
+    if let Some(g) = site_game.filter(|_| r.game_set) {
+        println!("this game is now set to {g}");
+    }
+}
+
 fn print_install(r: &TsInstallReport) {
     if r.installed.is_empty() {
         println!("nothing to install: everything needed is already there");

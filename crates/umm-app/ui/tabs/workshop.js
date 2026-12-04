@@ -7,7 +7,7 @@ import { renderMain } from "../main.js";
 import { storeBanner, storeCheck, storeRow, storeSearch, storeSelect, storeTab } from "./store.js";
 import { fmtCount } from "./thunderstore.js";
 import { bbcode } from "../richtext.js";
-import { collectionsView } from "./collections.js";
+import { workshopCollectionsView } from "./collections.js";
 
 // ----- Workshop tab -----
 
@@ -392,7 +392,7 @@ export function workshopTab(d) {
     W.signedIn !== true && h("button", { class: "link", onclick: () => steamSignIn(g) }, "Sign in to Steam"),
     h("button", { class: "link", onclick: () => attempt(() => api.openWorkshopPage(g.id, null, W.base)) }, "Open in the Steam client"),
   ];
-  if (collections) return collectionsView(g, header, playingHere);
+  if (collections) return workshopCollectionsView(g, header, playingHere);
   return storeTab({
     header,
     toolbar: [

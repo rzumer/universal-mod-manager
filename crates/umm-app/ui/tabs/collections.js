@@ -4,7 +4,7 @@ import { $, fmtBytes, h, icon, plural } from "../dom.js";
 import { modal } from "../modals.js";
 import { S, attempt, toast } from "../state.js";
 import { renderMain } from "../main.js";
-import { storeBanner, storeList, storeMore, storePage, storeRow, storeSearch, storeSelect, storeTab } from "./store.js";
+import { storeBanner, storeList, storeMore, storePage, storeRow, storeSearch, storeSelect, storeTab, collectionsBack, collectionLoading } from "./store.js";
 import { fmtCount } from "./thunderstore.js";
 import { bbcode } from "../richtext.js";
 
@@ -132,9 +132,9 @@ const STATE = {
 
 /// The Workshop tab's collections: a search over the game's collections, or the one open as a
 /// checklist.
-export function collectionsView(g, header, playing) {
+export function workshopCollectionsView(g, header, playing) {
   const W = S.workshop;
-  if (W.open && W.open.game === g.id) return collectionChecklist(g, header, playing);
+  if (W.open && W.open.game === g.id) return workshopCollectionChecklist(g, header, playing);
   const q = W.cquery;
   // Searched again only when the search is not the one shown.
   if (W.cfoundKey !== JSON.stringify([g.id, W.app, q.text.trim(), q.sort]) && !isCollectionLink(q.text.trim())) setTimeout(() => loadWorkshopCollections(false));
@@ -181,32 +181,17 @@ export function collectionsView(g, header, playing) {
 
 /// A collection as a checklist of its items against the profile shown, with what adding it
 /// does, and what changed since the profile last added it.
-function collectionChecklist(g, header, playing) {
+function workshopCollectionChecklist(g, header, playing) {
   const W = S.workshop;
   const o = W.open;
   // Another profile shown: checked against it.
   if (o.data && o.profile !== S.profileName) setTimeout(reloadWorkshopCollection);
-  const back = h(
-    "button",
-    {
-      class: "ghost small",
-      onclick: () => {
-        W.open = null;
-        renderMain();
-      },
-    },
-    "← Collections",
-  );
+  const back = collectionsBack(() => {
+    W.open = null;
+    renderMain();
+  });
   const c = o.data;
-  if (!c)
-    return storeTab({
-      header,
-      toolbar: [back],
-      banners: [],
-      list: o.error
-        ? h("p", { class: "muted" }, "The collection could not be loaded.", " ", h("button", { class: "link", onclick: () => ((o.error = false), renderMain(), reloadWorkshopCollection()) }, "Try again"))
-        : h("div", { class: "loading" }, h("span", { class: "spinner" }), "Loading the collection..."),
-    });
+  if (!c) return collectionLoading(header, back, o, reloadWorkshopCollection);
   const addable = c.items.filter((i) => ["off", "subscribed", "missing"].includes(i.state));
   const have = c.items.filter((i) => i.state === "on").length;
   const fresh = c.items.filter((i) => i.new);

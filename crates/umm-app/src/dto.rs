@@ -1519,6 +1519,36 @@ pub struct StoreProgressDto {
     pub message: String,
 }
 
+/// A file installed from a mod site (Nexus Mods, GameBanana).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteInstallDto {
+    pub id: String,
+    pub name: String,
+    pub version: Option<String>,
+    pub replaced: bool,
+    /// The game's game on the site was saved by this install.
+    pub game_set: bool,
+    /// UMM could not tell where the files go: the interface asks.
+    pub placement_guessed: bool,
+    /// Its FOMOD installer's options need choosing.
+    pub installer_waiting: bool,
+}
+
+impl From<umm_core::SiteInstallReport> for SiteInstallDto {
+    fn from(r: umm_core::SiteInstallReport) -> Self {
+        SiteInstallDto {
+            placement_guessed: r.meta.placement.as_ref().is_some_and(|p| p.guessed),
+            installer_waiting: r.meta.fomod.as_ref().is_some_and(|f| !f.done),
+            id: r.meta.id,
+            name: r.meta.name,
+            version: r.meta.version,
+            replaced: r.replaced,
+            game_set: r.game_set,
+        }
+    }
+}
+
 #[cfg(test)]
 mod session_event_tests {
     use super::*;

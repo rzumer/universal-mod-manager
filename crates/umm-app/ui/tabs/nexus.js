@@ -6,7 +6,7 @@ import { banner, modal } from "../modals.js";
 import { header } from "../panel.js";
 import { S, attempt, toast } from "../state.js";
 import { renderMain } from "../main.js";
-import { storeBanner, storeBanners, storeCheck, storeList, storeMore, storePage, storeRow, storeRun, storeSearch, storeSelect, storeTab } from "./store.js";
+import { storeBanner, storeBanners, storeCheck, storeList, storeMore, storePage, storeRow, storeRun, storeSearch, storeSelect, storeTab, storeFindGames, storeGameLookup, storeGamePicker, collectionsBack, collectionLoading } from "./store.js";
 import { fmtCount } from "./thunderstore.js";
 import { bbcode } from "../richtext.js";
 
@@ -209,16 +209,7 @@ export async function loadNexus(reset, append = false) {
   if (S.tab === "nexus") renderMain();
 }
 
-export async function nexusFindGames(name) {
-  const game = S.gameId;
-  S.nexus.picker = { name, results: null };
-  renderMain();
-  const r = await attempt(() => api.nexusFindGames(name));
-  if (S.gameId === game && S.nexus.picker) {
-    S.nexus.picker.results = r || [];
-    renderMain();
-  }
-}
+export const nexusFindGames = (name) => storeFindGames(S.nexus, api.nexusFindGames, name);
 
 export async function nexusUseGame(domain) {
   const g = await attempt(() => api.setNexusDomain(S.gameId, domain), domain ? "Nexus Mods game saved" : "");
@@ -226,40 +217,20 @@ export async function nexusUseGame(domain) {
 }
 
 export function nexusPicker(g) {
-  const P = S.nexus.picker || { name: g.name, results: null };
-  const field = h("input", { type: "search", value: P.name, placeholder: "Game name", "aria-label": "Game name on Nexus Mods" });
-  field.addEventListener("keydown", (e) => e.key === "Enter" && nexusFindGames(field.value));
-  return h(
-    "section",
-    { class: "panel" },
-    h("h2", {}, "Which game is this on Nexus Mods?"),
-    h("p", { class: "muted" }, `UMM did not find "${g.name}" on Nexus Mods by its name. Search for it and pick it; UMM saves the choice in this game's game.toml.`),
-    h("div", { class: "ts-toolbar" }, field, h("button", { onclick: () => nexusFindGames(field.value) }, "Search")),
-    P.results === null
-      ? h("div", { class: "loading" }, h("span", { class: "spinner" }), "Searching...")
-      : P.results.length
-        ? h(
-            "ul",
-            { class: "nexus-games" },
-            P.results.map((r) =>
-              h(
-                "li",
-                {},
-                h("span", {}, h("strong", {}, r.name), h("span", { class: "muted small" }, ` nexusmods.com/${r.domain} · ${fmtCount(r.modCount || 0)} mods`)),
-                h("button", { class: "small", onclick: () => nexusUseGame(r.domain) }, "Use this game"),
-              ),
-            ),
-          )
-        : h("p", { class: "muted" }, "No games found by that name."),
-  );
+  return storeGamePicker(g, {
+    site: "Nexus Mods",
+    state: S.nexus,
+    search: nexusFindGames,
+    describe: (r) => h("span", {}, h("strong", {}, r.name), h("span", { class: "muted small" }, ` nexusmods.com/${r.domain} · ${fmtCount(r.modCount || 0)} mods`)),
+    use: (r) => nexusUseGame(r.domain),
+  });
 }
 
 export function nexusTab(d) {
   const g = d.game;
   const N = S.nexus;
-  if (!N.game || N.game.game !== g.id) return h("section", { class: "panel" }, h("div", { class: "loading" }, h("span", { class: "spinner" }), "Looking for this game on Nexus Mods..."));
-  if (N.game.error)
-    return h("section", { class: "panel" }, h("p", { class: "muted" }, "Nexus Mods could not be reached.", " ", h("button", { class: "link", onclick: () => loadNexus(true) }, "Try again")));
+  const lookup = storeGameLookup("Nexus Mods", N.game?.game === g.id && N.game, () => loadNexus(true));
+  if (lookup) return lookup;
   if (!N.game.domain) return nexusPicker(g);
 
   const playing = S.session.phase !== "idle" && S.session.game === g.id;
@@ -314,7 +285,7 @@ export function nexusTab(d) {
       "Change...",
     ),
   ];
-  if (N.view === "collections") return collectionsView(g, header, locked, playing);
+  if (N.view === "collections") return nexusCollectionsView(g, header, locked, playing);
 
   const banners = storeBanners(N, g, playing);
   if (pending.length)
@@ -375,9 +346,9 @@ export function nexusTab(d) {
 
 /// The Nexus tab's collections: a search over the game's collections, or the one open as a
 /// checklist.
-export function collectionsView(g, header, locked, playing) {
+export function nexusCollectionsView(g, header, locked, playing) {
   const N = S.nexus;
-  if (N.open && N.open.game === g.id) return collectionChecklist(g, header, locked, playing);
+  if (N.open && N.open.game === g.id) return nexusCollectionChecklist(g, header, locked, playing);
   const q = N.cquery;
   const p = N.cpage;
   const row = (c) =>
@@ -424,32 +395,16 @@ export function collectionsView(g, header, locked, playing) {
 
 /// A collection as a checklist of its files: installed, installed at another version, or
 /// missing, with a button that gets the missing ones in a row.
-export function collectionChecklist(g, header, locked, playing) {
+export function nexusCollectionChecklist(g, header, locked, playing) {
   const N = S.nexus;
   const o = N.open;
-  const back = h(
-    "button",
-    {
-      class: "ghost small",
-      disabled: !!N.walk,
-      onclick: () => {
-        N.open = null;
-        if (!N.cpage) loadCollections();
-        else renderMain();
-      },
-    },
-    "← Collections",
-  );
+  const back = collectionsBack(() => {
+    N.open = null;
+    if (!N.cpage) loadCollections();
+    else renderMain();
+  }, !!N.walk);
   const c = o.data;
-  if (!c)
-    return storeTab({
-      header,
-      toolbar: [back],
-      banners: [],
-      list: o.error
-        ? h("p", { class: "muted" }, "The collection could not be loaded.", " ", h("button", { class: "link", onclick: () => ((o.error = false), renderMain(), reloadCollection()) }, "Try again"))
-        : h("div", { class: "loading" }, h("span", { class: "spinner" }), "Loading the collection..."),
-    });
+  if (!c) return collectionLoading(header, back, o, reloadCollection);
   const required = c.files.filter((f) => !f.optional);
   const optional = c.files.filter((f) => f.optional);
   const have = (fs) => fs.filter((f) => f.state === "installed").length;

@@ -1,10 +1,11 @@
 //! Tauri commands for GameBanana.
 
 use crate::commands::{blocking, open_url, store_progress, Res};
+use crate::dto::SiteInstallDto;
 use crate::AppState;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Runtime, State};
-use umm_core::{GbGame, GbInstallReport, GbSearch, GbSort, GbUpdateState, Session};
+use umm_core::{GbGame, GbSearch, GbSort, GbUpdateState, Session};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -135,35 +136,6 @@ pub struct GbFilesDto {
     pub downloads: u64,
     pub url: String,
     pub files: Vec<GbFileDto>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GbInstallDto {
-    pub id: String,
-    pub name: String,
-    pub version: Option<String>,
-    pub replaced: bool,
-    /// The game's GameBanana game was saved by this install.
-    pub game_set: bool,
-    /// UMM could not tell where the files go: the interface asks.
-    pub placement_guessed: bool,
-    /// Its FOMOD installer's options need choosing.
-    pub installer_waiting: bool,
-}
-
-impl From<GbInstallReport> for GbInstallDto {
-    fn from(r: GbInstallReport) -> Self {
-        GbInstallDto {
-            placement_guessed: r.meta.placement.as_ref().is_some_and(|p| p.guessed),
-            installer_waiting: r.meta.fomod.as_ref().is_some_and(|f| !f.done),
-            id: r.meta.id,
-            name: r.meta.name,
-            version: r.meta.version,
-            replaced: r.replaced,
-            game_set: r.game_set,
-        }
-    }
 }
 
 #[derive(Serialize)]
@@ -322,7 +294,7 @@ pub async fn gb_install<R: Runtime>(
     mod_id: u64,
     file_id: u64,
     profile: String,
-) -> Res<GbInstallDto> {
+) -> Res<SiteInstallDto> {
     blocking(&state, move |s| {
         let mut progress = store_progress(app, "gb-progress", game.clone());
         Ok(

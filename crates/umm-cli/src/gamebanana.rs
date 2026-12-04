@@ -2,7 +2,7 @@
 
 use crate::error::{bail, Context, Result};
 use clap::Subcommand;
-use umm_core::{GbInstallReport, GbSearch, GbSort, GbUpdateState, Session, DEFAULT_PROFILE};
+use umm_core::{GbSearch, GbSort, GbUpdateState, Session, SiteInstallReport, DEFAULT_PROFILE};
 
 #[derive(Subcommand)]
 pub enum GbCmd {
@@ -53,20 +53,14 @@ pub enum GbCmd {
     },
 }
 
-fn print_install(r: &GbInstallReport) {
-    let what = if r.replaced { "updated" } else { "installed" };
-    let version = r
-        .meta
-        .version
-        .as_deref()
-        .map(|v| format!(" {v}"))
-        .unwrap_or_default();
-    println!("{what} {} ({}){version}", r.meta.name, r.meta.id);
-    if r.game_set {
-        if let Some(g) = &r.meta.gamebanana {
-            println!("this game is now set to GameBanana game {}", g.game_id);
-        }
-    }
+fn print_install(r: &SiteInstallReport) {
+    crate::print_site_install(
+        r,
+        r.meta
+            .gamebanana
+            .as_ref()
+            .map(|g| format!("GameBanana game {}", g.game_id)),
+    );
 }
 
 /// A mod named by a page link or a number.
