@@ -315,12 +315,6 @@ pub async fn set_install_path(state: State<'_, AppState>, game: String, path: St
     blocking(&state, move |s| s.set_install_path(&game, Path::new(&path))).await
 }
 
-/// Keeps where Frosty Mod Manager is, for Frosty mods.
-#[tauri::command]
-pub async fn set_frosty_exe(state: State<'_, AppState>, path: String) -> Res<()> {
-    blocking(&state, move |s| s.set_frosty_exe(Path::new(&path))).await
-}
-
 /// Opens Frosty Mod Manager, for its first run, where it asks for the game.
 #[tauri::command]
 pub async fn open_frosty(state: State<'_, AppState>) -> Res<()> {

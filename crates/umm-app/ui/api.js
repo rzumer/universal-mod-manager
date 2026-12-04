@@ -37,9 +37,10 @@ export const api = {
   patcherStatus: (game, id) => backend.invoke("patcher_status", { game, id }),
   weiduStatus: (game, profile) => backend.invoke("weidu_status", { game, profile }),
   runWeidu: (game, profile) => backend.invoke("run_weidu", { game, profile }),
-  setWeiduExe: (path) => backend.invoke("set_weidu_exe", { path }),
   toolOffer: (id) => backend.invoke("tool_offer", { id }),
   downloadTool: (id) => backend.invoke("download_tool", { id }),
+  // Points UMM at the user's own copy of a tool (`weidu`, `frosty`).
+  setToolExe: (id, path) => backend.invoke("set_tool_exe", { id, path }),
   weiduComponents: (game, profile, id, language) => backend.invoke("weidu_components", { game, profile, id, language }),
   setWeiduChoice: (game, profile, id, language, components) => backend.invoke("set_weidu_choice", { game, profile, id, language, components }),
   configFiles: (game, profile) => backend.invoke("config_files", { game, profile }),
@@ -65,7 +66,6 @@ export const api = {
   removeFromProfile: (game, profile, id) => backend.invoke("remove_from_profile", { game, profile, id }),
   setInstallPath: (game, path) => backend.invoke("set_install_path", { game, path }),
   setHelpers: (game, helpers) => backend.invoke("set_helpers", { game, helpers }),
-  setFrostyExe: (path) => backend.invoke("set_frosty_exe", { path }),
   openFrosty: () => backend.invoke("open_frosty"),
   launch: (game, profile) => backend.invoke("launch", { game, profile }),
   stopWaiting: () => backend.invoke("stop_waiting"),
@@ -136,7 +136,6 @@ export const api = {
   nexusCollections: (game, query) => backend.invoke("nexus_collections", { game, query }),
   nexusCollection: (game, slug, revision) => backend.invoke("nexus_collection", { game, slug, revision }),
   nexusCollectionLink: (url) => backend.invoke("nexus_collection_link", { url }),
-  openNexusPage: (url) => backend.invoke("open_nexus_page", { url }),
   gbGame: (game) => backend.invoke("gb_game", { game }),
   gbFindGames: (name) => backend.invoke("gb_find_games", { name }),
   setGbGame: (game, gameId) => backend.invoke("set_gb_game", { game, gameId: gameId ?? null }),
@@ -144,8 +143,6 @@ export const api = {
   gbFiles: (game, modId) => backend.invoke("gb_files", { game, modId }),
   gbInstall: (game, modId, fileId, profile) => backend.invoke("gb_install", { game, modId, fileId, profile }),
   gbUpdates: (game) => backend.invoke("gb_updates", { game }),
-  openGbPage: (url) => backend.invoke("open_gb_page", { url }),
-  openWebPage: (url) => backend.invoke("open_web_page", { url }),
   takePendingLink: () => backend.invoke("take_pending_link"),
   resolveLink: (url) => backend.invoke("resolve_link", { url }),
   storeGames: () => backend.invoke("store_games"),
@@ -155,7 +152,7 @@ export const api = {
   devBuild: () => backend.invoke("dev_build"),
   setWindowTheme: (theme) => backend.invoke("set_window_theme", { theme }),
   openReleasePage: () => backend.invoke("open_release_page"),
-  // A link in text UMM shows (release notes, a mod's description): web addresses only.
+  // Opens a web page in the browser: web addresses only.
   openLink: (url) => backend.invoke("open_link", { url }),
   installUpdate: () => backend.invoke("install_update"),
 };

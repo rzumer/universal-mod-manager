@@ -79,3 +79,12 @@ pub async fn download_tool(state: State<'_, AppState>, id: String) -> Res<()> {
     })
     .await
 }
+
+/// Points UMM at the user's own copy of a tool (WeiDU, Frosty Mod Manager).
+#[tauri::command]
+pub async fn set_tool_exe(state: State<'_, AppState>, id: String, path: String) -> Res<()> {
+    blocking(&state, move |s| {
+        s.set_tool_exe(tool(&id)?, std::path::Path::new(&path))
+    })
+    .await
+}

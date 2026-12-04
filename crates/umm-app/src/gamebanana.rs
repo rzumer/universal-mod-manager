@@ -1,6 +1,6 @@
 //! Tauri commands for GameBanana.
 
-use crate::commands::{blocking, open_url, store_progress, Res};
+use crate::commands::{blocking, store_progress, Res};
 use crate::dto::SiteInstallDto;
 use crate::AppState;
 use serde::{Deserialize, Serialize};
@@ -333,16 +333,4 @@ pub async fn gb_updates(state: State<'_, AppState>, game: String) -> Res<Vec<GbU
             .collect())
     })
     .await
-}
-
-/// Opens a page on gamebanana.com in the browser. Other sites are refused.
-#[tauri::command]
-pub fn open_gb_page(url: String) -> Res<()> {
-    let ok = url.starts_with(&format!("{}/", umm_sources::gamebanana::SITE_URL))
-        && url.len() < 2048
-        && !url.contains(['"', ' ', '\n', '\r', '\\']);
-    if !ok {
-        return Err(format!("not a GameBanana page: {url}"));
-    }
-    open_url(&url)
 }

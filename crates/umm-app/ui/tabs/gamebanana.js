@@ -63,7 +63,7 @@ export function gbPicker(g) {
     state: S.gb,
     search: gbFindGames,
     describe: (r) =>
-      h("span", {}, h("strong", {}, r.name), " ", h("button", { class: "link small", onclick: () => attempt(() => api.openGbPage(r.url)) }, `gamebanana.com/games/${r.gameId}`, icon("external"))),
+      h("span", {}, h("strong", {}, r.name), " ", h("button", { class: "link small", onclick: () => attempt(() => api.openLink(r.url)) }, `gamebanana.com/games/${r.gameId}`, icon("external"))),
     use: (r) => gbUseGame(r.gameId),
   });
 }
@@ -93,7 +93,7 @@ export function gbTab(d) {
 
   const header = [
     h("span", { class: "muted small" }, `GameBanana game: ${G.game.name || G.game.gameId}`),
-    h("button", { class: "link", onclick: () => attempt(() => api.openGbPage(G.game.url)) }, "Open on gamebanana.com", icon("external")),
+    h("button", { class: "link", onclick: () => attempt(() => api.openLink(G.game.url)) }, "Open on gamebanana.com", icon("external")),
     h(
       "button",
       {
@@ -124,7 +124,7 @@ export function gbTab(d) {
       imageClass: "nexus-thumb",
       name: it.name,
       site: "gamebanana.com",
-      onOpen: () => attempt(() => api.openGbPage(it.url)),
+      onOpen: () => attempt(() => api.openLink(it.url)),
       by: it.author,
       version: it.version,
       chips: [
@@ -208,7 +208,7 @@ export async function gbFilesDialog(it) {
     f.text && h("details", {}, h("summary", { class: "muted small" }, "Description"), h("p", { class: "gb-text small" }, f.text)),
     f.files.length ? files : h("p", { class: "muted" }, "This mod has no files."),
     f.files.length > 0 && h("p", { class: "muted small" }, "UMM downloads the file from gamebanana.com, checks it against GameBanana's checksum, and installs it."),
-    h("p", {}, h("button", { class: "link small", onclick: () => attempt(() => api.openGbPage(f.url)) }, "Open its page on gamebanana.com", icon("external"))),
+    h("p", {}, h("button", { class: "link small", onclick: () => attempt(() => api.openLink(f.url)) }, "Open its page on gamebanana.com", icon("external"))),
   ].filter(Boolean);
   const v = await modal({
     title: f.name,

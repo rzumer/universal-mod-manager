@@ -957,27 +957,3 @@ pub async fn nexus_updates(state: State<'_, AppState>, game: String) -> Res<Vec<
     })
     .await
 }
-
-/// Opens the web page of a requirement hosted outside Nexus. Only http(s) addresses, with
-/// nothing a command line could split.
-#[tauri::command]
-pub fn open_web_page(url: String) -> Res<()> {
-    let ok = (url.starts_with("https://") || url.starts_with("http://"))
-        && url.len() < 2048
-        && !url.contains(['"', ' ', '\n', '\r', '\\', '<', '>', '^', '|', '`']);
-    if !ok {
-        return Err(format!("not a web page UMM can open: {url}"));
-    }
-    open_url(&url)
-}
-
-/// Opens a page on nexusmods.com in the browser. Other sites are refused.
-#[tauri::command]
-pub fn open_nexus_page(url: String) -> Res<()> {
-    let ok = url.starts_with(&format!("{}/", umm_sources::nexus::SITE_URL))
-        && !url.contains(['"', ' ', '\n', '\r', '\\']);
-    if !ok {
-        return Err(format!("not a Nexus Mods page: {url}"));
-    }
-    open_url(&url)
-}

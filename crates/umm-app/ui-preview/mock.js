@@ -620,9 +620,6 @@ More text.` : "",
     tools,
   }),
   open_frosty: () => null,
-  set_frosty_exe: ({ path }) => {
-    frostyExe = path;
-  },
   set_helpers: ({ game, helpers: list }) => {
     helpers[game] = [...new Set(list)];
     return clone(helpers[game]);
@@ -770,8 +767,9 @@ More text.` : "",
     else if (weiduState.state === "needsChoices") weiduState.state = "notRun";
     return structuredClone(weiduState);
   },
-  set_weidu_exe: () => {
-    weiduState.needsWeidu = false;
+  set_tool_exe: ({ id, path }) => {
+    if (id === "frosty") frostyExe = path;
+    if (id === "weidu") weiduState.needsWeidu = false;
     return null;
   },
   tool_offer: ({ id }) => {
@@ -1347,7 +1345,6 @@ More text.` : "",
       const newer = m.nexusMod === 77 && m.nexusFile === 3900;
       return { id: m.id, name: m.name, domain: "examplegame", modId: m.nexusMod, version: m.version, state: newer ? "newer" : "current", newFileId: newer ? 4100 : null, newVersion: newer ? "2.0.1" : null };
     }),
-  open_nexus_page: () => null,
   gb_game: ({ game }) => {
     const id = gbGames[game] || (game === "example-unity-game" && !q.has("gbpick") ? 5506 : null);
     return { gameId: id, name: id ? "EXAMPLE UNITY GAME" : null, modCount: id ? 549 : null, guessed: !gbGames[game] && !!id, url: id ? `https://gamebanana.com/games/${id}` : null };
@@ -1413,8 +1410,7 @@ More text.` : "",
       const newer = m.gbMod === 496958 && m.gbFile === 1307994;
       return { id: m.id, name: m.name, modId: m.gbMod, fileId: m.gbFile, version: m.version, state: newer ? "newer" : "current", newFileId: newer ? 1782602 : null, newVersion: newer ? "v1.4.0" : null };
     }),
-  open_gb_page: () => null,
-  open_web_page: () => null,
+  open_link: () => null,
   take_pending_link: () => {
     const l = new URLSearchParams(location.search).get("link");
     return pendingTaken ? null : ((pendingTaken = true), l);

@@ -122,8 +122,8 @@ impl Tool {
         self.pinned().asset.is_some()
     }
 
-    /// Whether the user can point UMM at a copy of their own (`me3` is found where its
-    /// installer puts it instead).
+    /// Whether the user can point UMM at a copy of their own ([`Session::set_tool_exe`];
+    /// `me3` is found where its installer puts it instead).
     pub fn choosable(self) -> bool {
         matches!(self, Tool::Weidu | Tool::Frosty)
     }
@@ -141,6 +141,19 @@ impl Tool {
 }
 
 impl Session {
+    /// Points UMM at the user's own copy of `tool`: WeiDU's is copied into UMM's tools,
+    /// Frosty Mod Manager's used where it is (it keeps its settings beside it).
+    pub fn set_tool_exe(&self, tool: Tool, path: &Path) -> Result<()> {
+        match tool {
+            Tool::Weidu => self.set_weidu_exe(path),
+            Tool::Frosty => self.set_frosty_exe(path),
+            Tool::Me3 => Err(CoreError::Invalid(format!(
+                "{} is found where its installer puts it; there is no copy to choose",
+                tool.name()
+            ))),
+        }
+    }
+
     /// What downloading `tool` means, or `None` when it has no build for this system.
     pub fn tool_offer(&self, tool: Tool) -> Option<ToolOffer> {
         let p = tool.pinned();

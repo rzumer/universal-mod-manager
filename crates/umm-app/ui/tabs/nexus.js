@@ -271,7 +271,7 @@ export function nexusTab(d) {
       ),
     ),
     h("span", { class: "muted small" }, `Nexus Mods game: ${N.game.name || N.game.domain}`),
-    h("button", { class: "link", onclick: () => attempt(() => api.openNexusPage(N.game.url)) }, "Open on nexusmods.com", icon("external")),
+    h("button", { class: "link", onclick: () => attempt(() => api.openLink(N.game.url)) }, "Open on nexusmods.com", icon("external")),
     h(
       "button",
       {
@@ -303,7 +303,7 @@ export function nexusTab(d) {
       imageClass: "nexus-thumb",
       name: it.name,
       site: "nexusmods.com",
-      onOpen: () => attempt(() => api.openNexusPage(it.url)),
+      onOpen: () => attempt(() => api.openLink(it.url)),
       by: it.author,
       version: it.version,
       text: bbcode(it.summary, { inline: true }),
@@ -357,7 +357,7 @@ export function nexusCollectionsView(g, header, locked, playing) {
       imageClass: "nexus-thumb",
       name: c.name,
       site: "nexusmods.com",
-      onOpen: () => attempt(() => api.openNexusPage(c.url)),
+      onOpen: () => attempt(() => api.openLink(c.url)),
       by: c.author,
       version: c.revision && `revision ${c.revision}`,
       text: bbcode(c.summary, { inline: true }),
@@ -433,7 +433,7 @@ export function nexusCollectionChecklist(g, header, locked, playing) {
       imageClass: "nexus-thumb",
       name: f.modName,
       site: "nexusmods.com",
-      onOpen: () => attempt(() => api.openNexusPage(f.url)),
+      onOpen: () => attempt(() => api.openLink(f.url)),
       version: f.version,
       chips: f.optional ? h("span", { class: "chip" }, "Optional") : null,
       text: f.fileName !== f.modName ? f.fileName : "",
@@ -448,7 +448,7 @@ export function nexusCollectionChecklist(g, header, locked, playing) {
       back,
       h("strong", { class: "collection-name" }, c.name),
       h("span", { class: "muted small" }, `revision ${c.revision}`),
-      h("button", { class: "link", onclick: () => attempt(() => api.openNexusPage(c.url)) }, "Open on nexusmods.com", icon("external")),
+      h("button", { class: "link", onclick: () => attempt(() => api.openLink(c.url)) }, "Open on nexusmods.com", icon("external")),
       h("span", { class: "spacer" }),
       optional.length > 0 &&
         storeCheck("Include optional mods", N.optional, (v) => {
@@ -498,7 +498,7 @@ export function requirementList(reqs, onGet) {
           "span",
           {},
           r.url
-            ? h("button", { class: "link inline-link", title: "Open its page", onclick: () => attempt(() => (r.modId ? api.openNexusPage(r.url) : api.openWebPage(r.url))) }, r.name, " ↗")
+            ? h("button", { class: "link inline-link", title: "Open its page", onclick: () => attempt(() => (r.modId ? api.openLink(r.url) : api.openLink(r.url))) }, r.name, " ↗")
             : h("strong", {}, r.name),
           r.notes && h("span", { class: "muted small" }, ` · ${r.notes}`),
           !r.modId && h("span", { class: "muted small" }, " · not on Nexus Mods for this game: install it yourself"),

@@ -169,15 +169,6 @@ pub async fn set_weidu_choice(
     .await
 }
 
-/// Keeps a copy of WeiDU (`weidu.exe`) for mods that come without their installer.
-#[tauri::command]
-pub async fn set_weidu_exe(state: State<'_, AppState>, path: String) -> Res<()> {
-    blocking(&state, move |s| {
-        s.set_weidu_exe(std::path::Path::new(&path))
-    })
-    .await
-}
-
 /// Installs the profile's WeiDU mods on a copy of the game, with their components chosen.
 #[tauri::command]
 pub async fn run_weidu(state: State<'_, AppState>, game: String, profile: String) -> Res<WeiduDto> {

@@ -50,7 +50,7 @@ function frostyAction(d, playing) {
   const choose = async () => {
     const p = await attempt(() => api.pickPath("exe"));
     if (!p) return;
-    if ((await attempt(() => api.setFrostyExe(p), "Frosty Mod Manager chosen")) === undefined) return;
+    if ((await attempt(() => api.setToolExe("frosty", p), "Frosty Mod Manager chosen")) === undefined) return;
     d.frostyExe = p;
     renderMain();
   };

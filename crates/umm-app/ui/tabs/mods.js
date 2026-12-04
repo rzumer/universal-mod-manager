@@ -203,9 +203,9 @@ export function modsTab(d) {
             ? h("button", { class: "icon-btn", title: "Its installer's options, and where its files go", "aria-label": `Install options for ${m.name}`, disabled: playing, onclick: () => fomodDialog(m) }, icon("sliders"))
             : h("button", { class: "icon-btn", title: "Choose where its files go in the game folder", "aria-label": `Where ${m.name} installs`, disabled: playing, onclick: () => placementDialog(m) }, icon("sliders"))),
         m?.nexusUrl &&
-          h("button", { class: "icon-btn", title: "Open its page on Nexus Mods", "aria-label": "Open on Nexus Mods", onclick: () => attempt(() => api.openNexusPage(m.nexusUrl)) }, "↗"),
+          h("button", { class: "icon-btn", title: "Open its page on Nexus Mods", "aria-label": "Open on Nexus Mods", onclick: () => attempt(() => api.openLink(m.nexusUrl)) }, "↗"),
         m?.gamebananaUrl &&
-          h("button", { class: "icon-btn", title: "Open its page on GameBanana", "aria-label": "Open on GameBanana", onclick: () => attempt(() => api.openGbPage(m.gamebananaUrl)) }, "↗"),
+          h("button", { class: "icon-btn", title: "Open its page on GameBanana", "aria-label": "Open on GameBanana", onclick: () => attempt(() => api.openLink(m.gamebananaUrl)) }, "↗"),
         m?.thunderstore &&
           h("button", { class: "icon-btn", title: "Open its page on Thunderstore", "aria-label": "Open on Thunderstore", onclick: () => attempt(() => api.openPackagePage(S.gameId, m.thunderstore)) }, "↗"),
         wi &&
