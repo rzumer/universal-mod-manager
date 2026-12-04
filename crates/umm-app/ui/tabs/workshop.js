@@ -7,7 +7,7 @@ import { renderMain } from "../main.js";
 import { storeBanner, storeCheck, storeRow, storeSearch, storeSelect, storeTab } from "./store.js";
 import { fmtCount } from "./thunderstore.js";
 import { bbcode } from "../richtext.js";
-import { workshopCollectionsView } from "./collections.js";
+import { offerWorkshopRequirements, workshopCollectionsView } from "./collections.js";
 
 // ----- Workshop tab -----
 
@@ -225,6 +225,7 @@ async function setInProfile(item, on) {
   if (!on && at >= 0) entries.splice(at, 1);
   await saveProfile();
   toast(on ? `Added ${item.title || `item ${item.id}`} to ${S.profileName}: subscribed to while you play` : `Removed ${item.title || `item ${item.id}`} from ${S.profileName}`, "ok");
+  if (on) await offerWorkshopRequirements([item.id]);
   await loadWorkshop(false, true);
 }
 

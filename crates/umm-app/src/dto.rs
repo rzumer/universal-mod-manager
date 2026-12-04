@@ -1151,7 +1151,6 @@ pub struct CollectionItemDto {
 
 impl From<umm_core::workshop::CollectionItem> for CollectionItemDto {
     fn from(i: umm_core::workshop::CollectionItem) -> Self {
-        use umm_core::workshop::ItemState;
         let d = i.details.unwrap_or_default();
         CollectionItemDto {
             id: i.id,
@@ -1160,15 +1159,64 @@ impl From<umm_core::workshop::CollectionItem> for CollectionItemDto {
             preview_url: d.preview_url,
             file_size: d.file_size,
             subscriptions: d.subscriptions,
-            state: match i.state {
-                ItemState::On => "on",
-                ItemState::Off => "off",
-                ItemState::Subscribed => "subscribed",
-                ItemState::Missing => "missing",
-                ItemState::Gone => "gone",
-                ItemState::OtherGame => "otherGame",
-            },
+            state: item_state(i.state),
             new: i.new,
+        }
+    }
+}
+
+/// A Workshop item's state for a profile, as the interface names it.
+fn item_state(s: umm_core::workshop::ItemState) -> &'static str {
+    use umm_core::workshop::ItemState;
+    match s {
+        ItemState::On => "on",
+        ItemState::Off => "off",
+        ItemState::Subscribed => "subscribed",
+        ItemState::Missing => "missing",
+        ItemState::Gone => "gone",
+        ItemState::OtherGame => "otherGame",
+    }
+}
+
+/// The items Workshop items require, beyond themselves.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkshopRequirementsDto {
+    pub items: Vec<RequiredItemDto>,
+    /// Some pages could not be read: the items may require more.
+    pub partial: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RequiredItemDto {
+    pub id: String,
+    pub title: Option<String>,
+    pub preview_url: Option<String>,
+    /// As for a collection's item.
+    pub state: &'static str,
+    /// The titles of the items that require it.
+    pub by: Vec<String>,
+}
+
+impl From<umm_core::workshop::Requirements> for WorkshopRequirementsDto {
+    fn from(r: umm_core::workshop::Requirements) -> Self {
+        WorkshopRequirementsDto {
+            items: r
+                .items
+                .into_iter()
+                .map(|i| {
+                    let d = i.details.unwrap_or_default();
+                    RequiredItemDto {
+                        id: i.id,
+                        title: Some(d.title).filter(|t| !t.is_empty()),
+                        preview_url: d.preview_url,
+                        state: item_state(i.state),
+                        by: i.by,
+                    }
+                })
+                .collect(),
+            partial: r.partial,
         }
     }
 }

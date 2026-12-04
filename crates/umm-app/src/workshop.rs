@@ -517,6 +517,21 @@ pub async fn workshop_collection(
     .await
 }
 
+/// The items Workshop items require (and those require in turn), checked against the
+/// profile. Reads the items' pages on Steam that were not read for their current version.
+#[tauri::command]
+pub async fn workshop_requirements(
+    state: State<'_, AppState>,
+    game: String,
+    profile: String,
+    items: Vec<String>,
+) -> Res<crate::dto::WorkshopRequirementsDto> {
+    blocking(&state, move |s| {
+        Ok(s.workshop_requirements(&game, &profile, &items)?.into())
+    })
+    .await
+}
+
 /// Adds a Workshop collection's items to the profile.
 #[tauri::command]
 pub async fn add_workshop_collection(

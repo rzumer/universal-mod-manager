@@ -10,6 +10,7 @@ pub mod share;
 pub mod ts;
 pub mod workshop;
 mod workshop_collections;
+mod workshop_requirements;
 
 /// What installing a file from a mod site (Nexus Mods, GameBanana) did.
 #[derive(Debug, Clone)]

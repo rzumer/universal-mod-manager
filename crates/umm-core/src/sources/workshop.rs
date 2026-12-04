@@ -10,6 +10,7 @@
 pub use super::workshop_collections::{
     parse_item_id, CollectionAdded, CollectionCheck, CollectionItem, ItemState,
 };
+pub use super::workshop_requirements::{RequiredItem, Requirements};
 use crate::{CompiledDef, CoreError, Result, Session};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -83,7 +84,7 @@ pub struct WorkshopList {
 
 /// Details kept between runs, by item id.
 #[derive(Debug, Default, Serialize, Deserialize)]
-struct Cache {
+pub(super) struct Cache {
     fetched_unix: u64,
     items: BTreeMap<String, WorkshopDetails>,
     /// Items Steam does not show (removed, private): not asked about again until refreshed.
@@ -93,6 +94,17 @@ struct Cache {
     /// before [`RETRY_SECS`] after, unless refreshed.
     #[serde(default, skip_serializing_if = "is_zero")]
     partial_unix: u64,
+    /// The items each item requires, as its page said (see [`super::workshop_requirements`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) requires: BTreeMap<String, Required>,
+}
+
+/// The items an item requires, as its page said for the version of it last updated at
+/// `time_updated`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub(super) struct Required {
+    pub time_updated: u64,
+    pub items: Vec<String>,
 }
 
 fn is_zero(n: &u64) -> bool {
@@ -106,7 +118,7 @@ const RETRY_SECS: u64 = 10 * 60;
 type GameRecord = (u32, Option<PathBuf>, Vec<(String, Recorded)>);
 
 impl Session {
-    fn workshop_cache(&self, app_id: u32) -> PathBuf {
+    pub(super) fn workshop_cache(&self, app_id: u32) -> PathBuf {
         self.data
             .root()
             .join("steam")
@@ -438,7 +450,7 @@ fn staged(dir: &Path, a: &mut DownloadActivity) {
     }
 }
 
-fn read_cache(file: &Path) -> Cache {
+pub(super) fn read_cache(file: &Path) -> Cache {
     umm_store::fsutil::read_json(file).unwrap_or_default()
 }
 

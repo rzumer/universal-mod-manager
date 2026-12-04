@@ -10,6 +10,56 @@ import { bbcode } from "../richtext.js";
 
 // ----- Workshop collections -----
 
+/// After Workshop items (`items`, ids) were added to the profile `profile`: offers to add
+/// what they require that it does not have on. Steam's page of each item says, read once for
+/// each version of it.
+export async function offerWorkshopRequirements(items, profile = S.profileName) {
+  const game = S.gameId;
+  if (!items.length) return;
+  const r = await attempt(() => api.workshopRequirements(game, profile, items));
+  if (!r || S.gameId !== game) return;
+  const addable = r.items.filter((i) => ["off", "subscribed", "missing"].includes(i.state));
+  const cannot = r.items.filter((i) => i.state === "gone" || i.state === "otherGame");
+  if (r.partial) toast("Steam did not say what every item requires; some may be missing. Try again later.", "info");
+  if (!addable.length && !cannot.length) return;
+  const name = (i) => i.title || `item ${i.id}`;
+  const row = (i) =>
+    h(
+      "li",
+      {},
+      h("strong", {}, name(i)),
+      h("span", { class: "muted small" }, ` required by ${i.by.join(", ")}`),
+      i.state === "gone" && h("span", { class: "muted small" }, " · no longer on the Workshop"),
+      i.state === "otherGame" && h("span", { class: "muted small" }, " · on another game's Workshop"),
+    );
+  const go = await modal({
+    title: addable.length ? `Add ${plural(addable.length, "required item")}?` : "Required items UMM cannot add",
+    body: [
+      addable.length > 0 && h("p", {}, `These items are required by what was just added, and are not on in ${profile}:`),
+      addable.length > 0 && h("ul", { class: "plain-list" }, addable.map(row)),
+      cannot.length > 0 && h("p", { class: "muted" }, "Also required, but UMM cannot add them:"),
+      cannot.length > 0 && h("ul", { class: "plain-list" }, cannot.map(row)),
+    ],
+    actions: addable.length
+      ? [
+          { label: "Not now", value: null, class: "ghost" },
+          { label: `Add ${plural(addable.length, "item")}`, value: "add", class: "primary", focus: true },
+        ]
+      : [{ label: "OK", value: null, class: "primary", focus: true }],
+  });
+  if (go !== "add") return;
+  const prof = await attempt(() => api.getProfile(game, profile));
+  if (!prof) return;
+  for (const i of addable) {
+    const entry = prof.mods.find((e) => e.id === `workshop:${i.id}`);
+    if (entry) entry.enabled = true;
+    else prof.mods.push({ id: `workshop:${i.id}`, enabled: true });
+  }
+  if ((await attempt(() => api.saveProfile(game, prof))) === undefined) return;
+  toast(`Added ${plural(addable.length, "required item")} to ${profile}: subscribed to while you play`, "ok");
+  await refreshAll();
+}
+
 /// Whether text typed in the collections search is a collection's link or id, to open.
 const isCollectionLink = (t) => /^\d{5,}$/.test(t) || /steamcommunity\.com\/.*[?&]id=\d+/.test(t);
 
@@ -69,8 +119,12 @@ async function addCollection(c) {
   if (!r) return;
   toast(addedText(r, `${c.title} in ${S.profileName}`), "ok");
   await refreshAll();
+  await offerWorkshopRequirements(collectionItems(c));
   await reloadWorkshopCollection();
 }
+
+/// The ids of a collection's items that a profile can have.
+const collectionItems = (c) => c.items.filter((i) => i.state !== "gone" && i.state !== "otherGame").map((i) => i.id);
 
 /// A new profile with the open collection's items, then shown.
 async function newProfileFromCollection(c) {
@@ -108,6 +162,7 @@ async function newProfileFromCollection(c) {
   toast(addedText(r, `New profile ${name}`), "ok");
   S.profileName = name;
   await refreshAll();
+  await offerWorkshopRequirements(collectionItems(c), name);
   await reloadWorkshopCollection();
 }
 
@@ -234,7 +289,7 @@ function workshopCollectionChecklist(g, header, playing) {
       ),
     ],
     banners,
-    count: `${have} of ${plural(c.items.length, "item")} in ${S.profileName} · added items are subscribed to only while you play it · Steam does not say which other items an item requires`,
+    count: `${have} of ${plural(c.items.length, "item")} in ${S.profileName} · added items are subscribed to only while you play it, with the items they require if you choose`,
     list: h("div", { class: "ts-list" }, c.items.map(row)),
   });
 }

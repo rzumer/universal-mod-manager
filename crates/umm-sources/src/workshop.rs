@@ -717,6 +717,57 @@ pub fn read_item_page(html: &str) -> Option<WorkshopDetails> {
     })
 }
 
+/// The Workshop items an item's page lists under "Required items", in its order (not the DLC
+/// it may also require). `None` when the page is not an item's (no title).
+pub fn read_required_items(html: &str) -> Option<Vec<String>> {
+    if !html.contains("class=\"workshopItemTitle\"") {
+        return None;
+    }
+    let Some(at) = html.find("id=\"RequiredItems\"") else {
+        return Some(Vec::new());
+    };
+    // The container: from its tag to the `</div>` that closes it.
+    let start = html[..at].rfind("<div").unwrap_or(at);
+    let mut depth = 0usize;
+    let mut end = html.len();
+    let mut i = start;
+    while i < html.len() {
+        let rest = &html[i..];
+        if rest.starts_with("<div") {
+            depth += 1;
+        } else if rest.starts_with("</div") {
+            depth -= 1;
+            if depth == 0 {
+                end = i;
+                break;
+            }
+        }
+        i += rest.chars().next().map_or(1, char::len_utf8);
+    }
+    let mut out: Vec<String> = Vec::new();
+    for link in html[start..end].split("href=\"").skip(1) {
+        let url = unescape(link.split('"').next().unwrap_or_default());
+        if !url.contains("filedetails") {
+            continue;
+        }
+        if let Some(id) = parse_item_id(&url).filter(|id| !out.contains(id)) {
+            out.push(id);
+        }
+    }
+    Some(out)
+}
+
+/// The items `item` requires, read from its page (see [`read_required_items`]): none for an
+/// item Steam no longer shows, `None` when the page could not be read.
+pub fn fetch_required_items(http: &dyn Http, item: &str) -> Option<Vec<String>> {
+    // Without naming encodings, as for [`check_item_page`].
+    match http.get_with(&item_web_page(item), &[("Accept-Encoding", "")]) {
+        Ok(body) => read_required_items(&String::from_utf8_lossy(&body)),
+        Err(e) if e.status == Some(500) => Some(Vec::new()),
+        Err(_) => None,
+    }
+}
+
 /// Text with the HTML entities a page uses decoded.
 fn unescape(s: &str) -> String {
     s.replace("&quot;", "\"")
@@ -799,6 +850,38 @@ mod tests {
         assert_eq!(read_item_page("<html>Steam Community</html>"), None);
     }
 
+    /// The items a page lists as required, as Steam's page has it (trimmed); DLC is not one.
+    #[test]
+    fn reads_an_items_required_items() {
+        let page = r#"<div class="workshopItemTitle">Vanilla Expanded Framework</div>
+        <div class="panel">
+          <div class="rightSectionTopTitle condensed">Required items</div>
+          <div class="requiredItemsContainer" id="RequiredItems">
+            <a href="https://steamcommunity.com/workshop/filedetails/?id=2009463077" target="_blank" data-subscribed="0">
+              <div class="requiredItem">Harmony</div>
+            </a>
+            <a href="https://store.steampowered.com/app/1149640" target="_blank">
+              <div class="requiredItem">RimWorld - Royalty</div>
+            </a>
+            <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=818773962&amp;searchtext=" target="_blank">
+              <div class="requiredItem">HugsLib</div>
+            </a>
+          </div>
+        </div>
+        <div class="panel"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1">Another item</a></div>"#;
+        assert_eq!(
+            read_required_items(page).unwrap(),
+            ["2009463077", "818773962"]
+        );
+        // An item's page without the section requires nothing; a page that is not an item's
+        // says nothing.
+        assert_eq!(
+            read_required_items(r#"<div class="workshopItemTitle">Harmony</div>"#),
+            Some(Vec::new())
+        );
+        assert_eq!(read_required_items("<html>Steam Community</html>"), None);
+    }
+
     /// Against Steam itself: `UMM_TEST_WORKSHOP_IDS=<id>,<id> cargo test -p umm-sources --
     /// --ignored real_items --nocapture`.
     #[test]
@@ -816,6 +899,10 @@ mod tests {
             );
         }
         println!("gone: {gone:?}; complete: {complete}");
+        for id in &ids {
+            let req = fetch_required_items(&crate::net::UreqHttp::default(), id);
+            println!("{id} requires {req:?}");
+        }
     }
 
     #[test]

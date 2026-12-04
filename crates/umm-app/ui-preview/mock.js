@@ -528,6 +528,33 @@ More text.` : "",
     const dropped = record ? record.items.filter((i) => !items.includes(i) && prof.mods.some((m) => m.id === `workshop:${i}`)) : [];
     return { id: c.id, title: c.title, description: c.description, previewUrl: null, items: items.map(item), dropped: dropped.map(item), addedBefore: !!record, partial: false };
   },
+  // Sample requirements: each Lantern Lights item requires Night Sky 5 and an item removed
+  // from the Workshop, and Fog Tweaks requires Better Lanterns.
+  workshop_requirements: async ({ game, profile, items }) => {
+    await sleep(600);
+    const prof = profiles[game][profile];
+    const state = (i) => {
+      const e = prof.mods.find((m) => m.id === `workshop:${i}`);
+      if (e) return e.enabled ? "on" : "off";
+      if (i === "3000000044") return "gone";
+      return mockSteam.subscribed.has(i) ? "subscribed" : "missing";
+    };
+    const out = new Map();
+    const need = (id, title, by) => {
+      if (items.includes(id)) return;
+      if (!out.has(id)) out.set(id, { id, title, previewUrl: null, state: state(id), by: [] });
+      if (!out.get(id).by.includes(by)) out.get(id).by.push(by);
+    };
+    for (const i of items) {
+      const n = Number(i) - 3000000000;
+      if (n >= 0 && n < 100 && n % 5 === 0) {
+        need("3000000004", "Night Sky 5", `Lantern Lights ${n + 1}`);
+        need("3000000044", null, `Lantern Lights ${n + 1}`);
+      }
+      if (i === "2009463077") need("818773962", "Better Lanterns", "Fog Tweaks");
+    }
+    return { items: [...out.values()], partial: false };
+  },
   add_workshop_collection: async ({ game, profile, collection }) => {
     const c = await handlers.workshop_collection({ game, profile, collection });
     const prof = profiles[game][profile];

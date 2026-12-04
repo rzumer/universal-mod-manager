@@ -105,6 +105,8 @@ export const api = {
   workshopBrowse: (game, q, base, collections) =>
     backend.invoke("workshop_browse", { game, q: { text: q.text, sort: q.sort, tag: q.tag || null, page: q.page, collections: !!collections }, base: !!base }),
   workshopCollection: (game, profile, collection) => backend.invoke("workshop_collection", { game, profile, collection }),
+  // The items Workshop items (ids) require, checked against the profile.
+  workshopRequirements: (game, profile, items) => backend.invoke("workshop_requirements", { game, profile, items }),
   addWorkshopCollection: (game, profile, collection) => backend.invoke("add_workshop_collection", { game, profile, collection }),
   newProfileFromCollection: (game, name, collection) => backend.invoke("new_profile_from_collection", { game, name, collection }),
   removeCollectionDropped: (game, profile, collection) => backend.invoke("remove_collection_dropped", { game, profile, collection }),

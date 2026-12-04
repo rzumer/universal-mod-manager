@@ -6,7 +6,7 @@
 //!
 //! Steam's public `GetCollectionDetails` says what a collection holds, and
 //! `GetPublishedFileDetails` what each item is; neither needs a key. Steam does not say there
-//! which items an item requires, so a collection that leaves one out still needs it added.
+//! which items an item requires: [`super::workshop_requirements`] finds them.
 
 use super::workshop::workshop_app;
 use crate::{CoreError, Result, Session};
@@ -80,6 +80,48 @@ pub struct CollectionAdded {
     pub turned_on: usize,
     /// Items left out: removed from the Workshop, private, or another game's.
     pub skipped: usize,
+}
+
+/// Where Workshop items stand for a profile: what it has of them, what the user subscribes
+/// to, and the game's Workshop (`app`).
+pub(super) struct Standing {
+    in_profile: BTreeMap<String, bool>,
+    subscribed: BTreeSet<String>,
+    app: u32,
+}
+
+impl Standing {
+    pub(super) fn new(s: &Session, def: &umm_gamedef::GameDef, prof: &Profile, app: u32) -> Self {
+        Standing {
+            in_profile: prof.workshop().map(|(i, on)| (i.to_string(), on)).collect(),
+            subscribed: s
+                .workshop_subscribed_ids(def)
+                .unwrap_or_default()
+                .into_iter()
+                .collect(),
+            app,
+        }
+    }
+
+    /// Where `item` stands, with its details if Steam gave them, and the items Steam no
+    /// longer shows (`gone`).
+    pub(super) fn state(
+        &self,
+        item: &str,
+        details: Option<&WorkshopDetails>,
+        gone: &BTreeSet<String>,
+    ) -> ItemState {
+        match self.in_profile.get(item) {
+            Some(true) => ItemState::On,
+            Some(false) => ItemState::Off,
+            None if gone.contains(item) => ItemState::Gone,
+            None if details.is_some_and(|d| d.app_id != 0 && d.app_id != self.app) => {
+                ItemState::OtherGame
+            }
+            None if self.subscribed.contains(item) => ItemState::Subscribed,
+            None => ItemState::Missing,
+        }
+    }
 }
 
 /// A collection's items in its order: the collections it holds expanded where they stand,
@@ -171,19 +213,10 @@ impl Session {
                 own.app_id, def.name
             )));
         }
-        let subscribed = self.workshop_subscribed_ids(&def).unwrap_or_default();
+        let standing = Standing::new(self, &def, &prof, app);
         let item = |i: &String| {
             let d = details.get(i).cloned();
-            let state = match in_profile.get(i.as_str()) {
-                Some(true) => ItemState::On,
-                Some(false) => ItemState::Off,
-                None if gone.contains(i) => ItemState::Gone,
-                None if d.as_ref().is_some_and(|d| d.app_id != 0 && d.app_id != app) => {
-                    ItemState::OtherGame
-                }
-                None if subscribed.contains(i) => ItemState::Subscribed,
-                None => ItemState::Missing,
-            };
+            let state = standing.state(i, d.as_ref(), &gone);
             CollectionItem {
                 id: i.clone(),
                 details: d,
