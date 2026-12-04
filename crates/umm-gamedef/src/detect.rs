@@ -199,8 +199,20 @@ pub fn steam_libraries() -> Vec<PathBuf> {
     libs
 }
 
-#[cfg(windows)]
+/// Steam's install folders: `UMM_STEAM_ROOTS` when set (a list of folders, as `PATH` is
+/// written; empty for none, which keeps tests away from the machine's Steam), else where the
+/// system says Steam is.
 pub fn steam_roots() -> Vec<PathBuf> {
+    match std::env::var_os("UMM_STEAM_ROOTS") {
+        Some(v) => std::env::split_paths(&v)
+            .filter(|p| !p.as_os_str().is_empty())
+            .collect(),
+        None => system_steam_roots(),
+    }
+}
+
+#[cfg(windows)]
+fn system_steam_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
     for spec in [
         r"HKCU\Software\Valve\Steam:SteamPath",
@@ -216,7 +228,7 @@ pub fn steam_roots() -> Vec<PathBuf> {
 }
 
 #[cfg(not(windows))]
-pub fn steam_roots() -> Vec<PathBuf> {
+fn system_steam_roots() -> Vec<PathBuf> {
     let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
         return Vec::new();
     };

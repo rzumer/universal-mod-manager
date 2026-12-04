@@ -11,6 +11,12 @@ use umm_core::Session;
 use umm_sources::net::FakeHttp;
 use umm_sources::thunderstore::ecosystem::ECOSYSTEM_URL;
 
+/// Keeps the test away from the machine's own Steam: no Steam install is found, so only the
+/// libraries a test makes (beside the game it sets up) are read.
+pub fn no_machine_steam() {
+    std::env::set_var("UMM_STEAM_ROOTS", "");
+}
+
 /// Writes a file (text or bytes), creating its folders.
 pub fn write(p: &Path, body: impl AsRef<[u8]>) {
     fs::create_dir_all(p.parent().unwrap()).unwrap();

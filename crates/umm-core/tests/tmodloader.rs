@@ -8,7 +8,7 @@ use umm_core::{Faults, ImportOptions, LoaderSetup, Session, DEFAULT_PROFILE};
 use umm_gamedef::steam::{draft_manual, inspect_folder};
 
 mod common;
-use common::{write, zip_of};
+use common::{no_machine_steam, write, zip_of};
 
 const GAME: &str = "tmodloader";
 
@@ -46,6 +46,7 @@ fn import(s: &Session, tmp: &Path, id: &str, files: &[(&str, Vec<u8>)]) {
 
 /// The game's definition as drafted, with its save folder in `save`.
 fn define(s: &Session, root: &Path, save: &Path, extra: &str) {
+    no_machine_steam();
     let save = save.display().to_string().replace('\\', "/");
     write(
         &s.data().game(GAME).def_path(),
@@ -216,7 +217,7 @@ fn a_profile_turns_tmodloader_workshop_items_on_and_off() {
         umm_core::workshop::workshop_control(&s.def(GAME).unwrap().def),
         umm_core::workshop::WorkshopControl::Profile
     );
-    // 1 on, 2 off; 3 is not in the profile, so it stays as the player's list has it.
+    // 1 on, 2 off; 3 is subscribed to but not in the profile, so it is off too.
     let mut p = s.profile(GAME, DEFAULT_PROFILE).unwrap();
     p.mods = vec![
         umm_core::ProfileEntry::new("workshop:1", true),
@@ -227,7 +228,7 @@ fn a_profile_turns_tmodloader_workshop_items_on_and_off() {
         .unwrap();
     assert_eq!(
         fs::read_to_string(&list).unwrap(),
-        "[\r\n  \"Three\",\r\n  \"Gone\",\r\n  \"One\"\r\n]"
+        "[\r\n  \"Gone\",\r\n  \"One\"\r\n]"
     );
     // Workshop items stay where Steam keeps them.
     assert!(!save.join("Mods/One.tmod").exists());
@@ -358,7 +359,7 @@ fn terraria_workshop_packs_are_on_or_off_as_the_profile_has_them() {
         &save,
         "[detect]\nsteam_app_id = 1281930\nbase_app_id = 105600\nmarker = \"start-tModLoader.bat\"\n",
     );
-    // 2 on, 3 off; 1 not in the profile.
+    // 2 on, 3 off; 1 subscribed to but not in the profile, so off too.
     let mut p = s.profile(GAME, DEFAULT_PROFILE).unwrap();
     let pack = |i: &str, on: bool| umm_core::ProfileEntry {
         app: Some(105600),
@@ -387,13 +388,14 @@ fn terraria_workshop_packs_are_on_or_off_as_the_profile_has_them() {
     let on = |v: Vec<(String, bool, u64)>| -> Vec<(String, bool)> {
         v.into_iter().map(|(n, on, _)| (n, on)).collect()
     };
-    // 3 off in the player's entry's place; 2 added, on.
+    // 3 off in the player's entry's place; 2 added, on; 1 added, off.
     assert_eq!(
         on(packs(&config)),
         [
             ("Theirs".to_string(), true),
             ("3".to_string(), false),
-            ("2".to_string(), true)
+            ("2".to_string(), true),
+            ("1".to_string(), false)
         ]
     );
     s.revert(GAME, false, &mut Faults::none()).unwrap();

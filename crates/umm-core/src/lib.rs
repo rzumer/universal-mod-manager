@@ -864,7 +864,7 @@ impl Session {
     pub fn plan(&self, id: &str, profile: &str) -> Result<Plan> {
         let def = self.def(id)?;
         let game = self.data.game(id);
-        let profile = umm_store::load_profile(&game, profile)?;
+        let profile = self.deployed_profile(&def.def, profile)?;
         let root = self.install_path(&def.def)?.map(|(p, _)| p);
         let mut plan = build_plan(&game, &def, &profile, root.as_deref())?;
         plan.folders = self.resolve_folders(&def)?;

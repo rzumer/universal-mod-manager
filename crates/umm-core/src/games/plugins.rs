@@ -61,7 +61,8 @@ pub(crate) trait ModList: Sync {
     fn entries<'a>(&self, files: &'a [PlannedFile], folder: &RelPath) -> Vec<(&'a str, String)>;
 
     /// Whether a profile turns the game's Steam Workshop items on or off by their entries in
-    /// this list ([`Self::workshop_entry`]); the others are left as the user's list has them.
+    /// this list ([`Self::workshop_entry`]). Items subscribed to that it does not have are off
+    /// (see [`crate::Session::deployed_profile`]).
     fn lists_workshop_items(&self) -> bool {
         false
     }
@@ -241,8 +242,8 @@ impl Session {
         // The mods' entries, by load order. The loader pack (not in the profile) loads first.
         let order = |owner: &str| profile.position(owner).map_or(0, |p| p + 1);
         let mut ours = list.entries(files, &folder);
-        // The Workshop items the profile has: on as it says, by their entries in the list;
-        // the others are left as the user's list has them.
+        // The Workshop items the profile has (with those subscribed to that it does not, off):
+        // on as it says, by their entries in the list.
         let mut off: HashSet<String> = HashSet::new();
         let workshop_ids: Vec<(String, bool)> = profile
             .workshop()

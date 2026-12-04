@@ -440,6 +440,34 @@ impl Session {
             .collect()
     }
 
+    /// The profile as a deploy has it. For a game whose own list turns Workshop items on or off
+    /// (see [`WorkshopControl::Profile`]), every item subscribed to on this machine that the
+    /// profile does not have is in it, off, as on the Workshop it is on: the profile alone
+    /// decides what is on. The profile saved is left as it is.
+    pub(crate) fn deployed_profile(&self, def: &GameDef, name: &str) -> Result<umm_store::Profile> {
+        let mut p = umm_store::load_profile(&self.data.game(&def.id), name)?;
+        if workshop_control(def) != WorkshopControl::Profile {
+            return Ok(p);
+        }
+        let own = def.detect.steam_app_id;
+        let named: std::collections::BTreeSet<String> =
+            p.workshop().map(|(i, _)| i.to_string()).collect();
+        for (app, _, record) in self.workshop_records(def) {
+            for (item, r) in record {
+                if !r.subscribed || named.contains(&item) {
+                    continue;
+                }
+                let mut e = umm_store::ProfileEntry::new(
+                    format!("{}{item}", umm_store::WORKSHOP_PREFIX),
+                    false,
+                );
+                e.app = Some(app).filter(|a| Some(*a) != own);
+                p.mods.push(e);
+            }
+        }
+        Ok(p)
+    }
+
     /// Turns a Workshop item on or off in the profile, adding it when the profile does not have
     /// it, as on the Workshop it is on: the game's own, or that of the game a mod loader app
     /// runs (see [`umm_store::ProfileEntry::app`]), as Steam's records on this machine or its
@@ -604,8 +632,8 @@ pub fn workshop_app(def: &GameDef, base: bool) -> Result<u32> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkshopControl {
     /// The game loads the items its mod list names, and UMM writes that list: each profile
-    /// turns items on or off (RimWorld, Paradox games). Items a profile does not have are left
-    /// as the game has them.
+    /// turns items on or off (RimWorld, Paradox games). Subscribed items a profile does not
+    /// have are off while it is played (see [`Session::deployed_profile`]).
     Profile,
     /// The game loads every subscribed item through Steam (or decides by itself).
     Steam,

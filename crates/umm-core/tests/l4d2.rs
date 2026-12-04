@@ -7,7 +7,7 @@ use umm_core::subscriptions::DownloadEnd;
 use umm_core::{Faults, ImportOptions, ProfileEntry, Session, DEFAULT_PROFILE};
 
 mod common;
-use common::write;
+use common::{no_machine_steam, write};
 
 const GAME: &str = "l4d2";
 
@@ -15,6 +15,7 @@ const GAME: &str = "l4d2";
 const ORIGINAL: &str = "\"AddonList\"\n{\n\t\"theirs.vpk\"\t\t\"1\"\n\t\"workshop\\100.vpk\"\t\t\"0\"\n\t\"workshop\\200.vpk\"\t\t\"1\"\n}\n";
 
 fn game(tmp: &std::path::Path) -> (Session, std::path::PathBuf) {
+    no_machine_steam();
     let root = tmp.join("game");
     write(&root.join("left4dead2.exe"), b"exe");
     write(&root.join("left4dead2/addonlist.txt"), ORIGINAL.as_bytes());

@@ -30,9 +30,10 @@ export function modsTab(d) {
   const entries = S.profile?.mods || [];
   const inProfile = new Set(entries.map((e) => e.id));
   const notIn = d.mods.filter((m) => !inProfile.has(m.id));
-  // Steam Workshop items: in the profile's order where the game's own list loads them; for a
-  // game that loads every subscribed item, the user's subscriptions are listed apart (on
-  // unless the profile turns them off: unsubscribed from for its sessions).
+  // Steam Workshop items: in the profile's order where the game's own list loads them (those
+  // subscribed to that it does not have are listed apart, off while it is played); for a game
+  // that loads every subscribed item, the user's subscriptions are listed apart (on unless the
+  // profile turns them off: unsubscribed from for its sessions).
   const control = d.game.workshop;
   const wsLoaded = S.workshop.game === S.gameId && Array.isArray(S.workshop.list?.items);
   const wsItems = wsLoaded ? S.workshop.list.items.filter((i) => i.subscribed) : [];
@@ -407,7 +408,7 @@ export function modsTab(d) {
         "div",
         { class: "store-section" },
         h("h3", {}, "Subscribed on Steam, not in this profile"),
-        h("p", { class: "muted small" }, "The game keeps these as they are in its own mod list. Add one to turn it on or off with this profile."),
+        h("p", { class: "muted small" }, "Off while you play this profile. Add one to turn it on or off with it."),
         h(
           "ul",
           { class: "store-list" },

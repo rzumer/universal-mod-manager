@@ -9,7 +9,7 @@ use umm_core::subscriptions::{DownloadEnd, DownloadWait, Outcome, Pacing, SteamC
 use umm_core::{Profile, ProfileEntry, Session, DEFAULT_PROFILE};
 
 mod common;
-use common::write;
+use common::{no_machine_steam, write};
 
 /// Steam's record of the game's items: 111, 222 and 444 subscribed to.
 const RECORD: &str = r#""AppWorkshop"
@@ -59,6 +59,7 @@ fn asked(s: &FakeSteam) -> Vec<(&str, bool)> {
 /// A Steam game (app 4242) with `extra` in its definition, Steam's record of its items, 444
 /// gone from the Workshop, and a profile with these Workshop items on or off.
 fn setup(tmp: &Path, extra: &str, items: &[(&str, bool)]) -> Session {
+    no_machine_steam();
     let steamapps = tmp.join("lib/steamapps");
     let root = steamapps.join("common/Game");
     write(&root.join("Game.exe"), "exe");

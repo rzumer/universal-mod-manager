@@ -5,8 +5,8 @@
 //! each pack a mod has there, in a folder named after the mod, and adds it to that array, on,
 //! while deployed, with the Workshop packs the profile has, each on or off as it says (in place
 //! of the game's own entry for it, put back afterwards); only UMM's entries are taken out
-//! afterwards, the rest of the file being the game's settings. Workshop packs the profile does
-//! not have are left as the game has them.
+//! afterwards, the rest of the file being the game's settings. Workshop packs subscribed to that
+//! the profile does not have are off.
 //!
 //! Code mods need tModLoader, a game of its own on Steam that runs Terraria (see
 //! [`crate::games::tmodloader`]), which loads resource packs the same way from its own save

@@ -9,7 +9,7 @@ use umm_core::Session;
 use umm_sources::net::FakeHttp;
 
 mod common;
-use common::write;
+use common::{no_machine_steam, write};
 
 /// Steam's answer to these items' pages: an error, as for an item removed from the Workshop.
 fn removed(http: FakeHttp, items: &[&str]) -> FakeHttp {
@@ -68,6 +68,7 @@ const DETAILS: &str = r#"{"response":{"result":1,"resultcount":3,"publishedfiled
 
 #[test]
 fn workshop_items_come_from_steams_record_with_their_details() {
+    no_machine_steam();
     let tmp = tempfile::tempdir().unwrap();
     let steamapps = tmp.path().join("lib/steamapps");
     let root = steamapps.join("common/Game");
@@ -150,6 +151,7 @@ fn workshop_items_come_from_steams_record_with_their_details() {
 
 #[test]
 fn items_a_profile_names_are_listed_unsubscribed_and_removed_ones_are_marked() {
+    no_machine_steam();
     let tmp = tempfile::tempdir().unwrap();
     let steamapps = tmp.path().join("lib/steamapps");
     let root = steamapps.join("common/Game");
@@ -195,6 +197,7 @@ fn items_a_profile_names_are_listed_unsubscribed_and_removed_ones_are_marked() {
 /// itself; a refresh asks at once.
 #[test]
 fn an_item_hidden_from_steams_api_is_not_taken_for_removed() {
+    no_machine_steam();
     let tmp = tempfile::tempdir().unwrap();
     let steamapps = tmp.path().join("lib/steamapps");
     let root = steamapps.join("common/Game");
@@ -243,6 +246,7 @@ fn an_item_hidden_from_steams_api_is_not_taken_for_removed() {
 /// one that reads its page corrects it.
 #[test]
 fn an_item_taken_for_removed_is_corrected_once_its_page_is_read() {
+    no_machine_steam();
     let tmp = tempfile::tempdir().unwrap();
     let steamapps = tmp.path().join("lib/steamapps");
     let root = steamapps.join("common/Game");
@@ -341,6 +345,7 @@ fn profile_with(s: &Session, game: &str, entries: &[(&str, bool)]) {
 
 #[test]
 fn a_profile_turns_rimworld_workshop_items_on_and_off() {
+    no_machine_steam();
     use umm_core::Faults;
     let tmp = tempfile::tempdir().unwrap();
     let pid = |i: &str| ["a.one", "b.two", "c.three"][i.parse::<usize>().unwrap() - 1];
@@ -367,7 +372,7 @@ fn a_profile_turns_rimworld_workshop_items_on_and_off() {
         ),
     );
     s.set_install_path("rw", &root).unwrap();
-    // 1 on, 2 off; 3 is not in the profile, so it stays as the game has it.
+    // 1 on, 2 off; 3 is subscribed to but not in the profile, so it is off too.
     profile_with(&s, "rw", &[("workshop:1", true), ("workshop:2", false)]);
     assert!(s
         .plan("rw", umm_core::DEFAULT_PROFILE)
@@ -381,13 +386,14 @@ fn a_profile_turns_rimworld_workshop_items_on_and_off() {
         .lines()
         .filter_map(|l| l.trim().strip_prefix("<li>")?.strip_suffix("</li>"))
         .collect();
-    assert_eq!(active, ["ludeon.rimworld", "c.three", "a.one"]);
+    assert_eq!(active, ["ludeon.rimworld", "a.one"]);
     s.revert("rw", false, &mut Faults::none()).unwrap();
     assert_eq!(fs::read_to_string(&list).unwrap(), original);
 }
 
 #[test]
 fn a_profile_turns_paradox_workshop_items_on_and_off() {
+    no_machine_steam();
     use umm_core::Faults;
     let tmp = tempfile::tempdir().unwrap();
     let root = library(tmp.path(), 1158310, &|i| {
@@ -421,7 +427,7 @@ fn a_profile_turns_paradox_workshop_items_on_and_off() {
         serde_json::from_str(&fs::read_to_string(user.join("dlc_load.json")).unwrap()).unwrap();
     assert_eq!(
         v["enabled_mods"],
-        serde_json::json!(["mod/ugc_3.mod", "mod/umm-workshop-1.mod"])
+        serde_json::json!(["mod/umm-workshop-1.mod"])
     );
     let d = fs::read_to_string(user.join("mod/umm-workshop-1.mod")).unwrap();
     assert!(d.contains("name=\"Item 1\""), "{d}");
@@ -445,6 +451,7 @@ fn a_profile_turns_paradox_workshop_items_on_and_off() {
 /// game is not given those it has off, even ticked in its launcher.
 #[test]
 fn a_profile_turns_crusader_kings_ii_workshop_items_on_and_off() {
+    no_machine_steam();
     use umm_core::Faults;
     let tmp = tempfile::tempdir().unwrap();
     let root = library(tmp.path(), 203770, &|_| Vec::new());
@@ -498,6 +505,7 @@ fn a_profile_turns_crusader_kings_ii_workshop_items_on_and_off() {
 /// word, by its title when UMM has it.
 #[test]
 fn health_checks_a_profiles_workshop_items_against_steam() {
+    no_machine_steam();
     let tmp = tempfile::tempdir().unwrap();
     let root = library(tmp.path(), 1158310, &|_| Vec::new());
     // Steam's details: 9 by its title (from before it went), 8 gone, 7 there.
@@ -556,6 +564,7 @@ fn health_checks_a_profiles_workshop_items_against_steam() {
 /// taken out of it, as the profile says; the user's list comes back afterwards.
 #[test]
 fn a_profile_turns_kenshi_workshop_items_on_and_off() {
+    no_machine_steam();
     use umm_core::Faults;
     let tmp = tempfile::tempdir().unwrap();
     let root = library(tmp.path(), 233860, &|i| {
@@ -575,10 +584,7 @@ fn a_profile_turns_kenshi_workshop_items_on_and_off() {
     profile_with(&s, "kenshi", &[("workshop:1", true), ("workshop:2", false)]);
     s.deploy("kenshi", umm_core::DEFAULT_PROFILE, &mut Faults::none())
         .unwrap();
-    assert_eq!(
-        fs::read_to_string(&list).unwrap(),
-        "Item 3.mod\r\nItem 1.mod\r\n"
-    );
+    assert_eq!(fs::read_to_string(&list).unwrap(), "Item 1.mod\r\n");
     s.revert("kenshi", false, &mut Faults::none()).unwrap();
     assert_eq!(fs::read_to_string(&list).unwrap(), original);
 }
@@ -587,6 +593,7 @@ fn a_profile_turns_kenshi_workshop_items_on_and_off() {
 /// names (from their `.XComMod` files), or taken out of it, as the profile says.
 #[test]
 fn a_profile_turns_xcom_2_workshop_items_on_and_off() {
+    no_machine_steam();
     use umm_core::Faults;
     let tmp = tempfile::tempdir().unwrap();
     let root = library(tmp.path(), 268500, &|i| {
@@ -611,7 +618,7 @@ fn a_profile_turns_xcom_2_workshop_items_on_and_off() {
         .unwrap();
     assert_eq!(
         fs::read_to_string(&ini).unwrap(),
-        "[Engine.XComModOptions]\r\nActiveMods=\"Item3\"\r\nActiveMods=\"Item1\"\r\n"
+        "[Engine.XComModOptions]\r\nActiveMods=\"Item1\"\r\n"
     );
     s.revert("xcom2", false, &mut Faults::none()).unwrap();
     assert_eq!(fs::read_to_string(&ini).unwrap(), original);
@@ -621,6 +628,7 @@ fn a_profile_turns_xcom_2_workshop_items_on_and_off() {
 /// Workshop too, marked as such, and those a profile names there.
 #[test]
 fn the_base_games_workshop_items_are_listed_too() {
+    no_machine_steam();
     let tmp = tempfile::tempdir().unwrap();
     let steamapps = tmp.path().join("lib/steamapps");
     let root = steamapps.join("common/Game");

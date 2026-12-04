@@ -171,7 +171,7 @@ impl Session {
         }
         let root = self.require_install(&def.def)?;
         self.ensure_not_running(&def.def)?;
-        let profile = umm_store::load_profile(&game, profile_name)?;
+        let profile = self.deployed_profile(&def.def, profile_name)?;
         let mut plan = build_plan(&game, &def, &profile, Some(&root))?;
         // Folders outside the game folder that mods go to (a Paradox game's user folder).
         plan.folders = self.resolve_folders(&def)?;
@@ -386,7 +386,7 @@ impl Session {
         });
 
         let game = self.data.game(id);
-        let profile = umm_store::load_profile(&game, profile_name)?;
+        let profile = self.deployed_profile(&def.def, profile_name)?;
         // A patched game exe starts its script extender itself (the Fallout Anniversary
         // Patcher's loads FOSE): the extender's own loader would fail on it.
         let patched = self.patched_in(id, &journal);
