@@ -122,6 +122,7 @@ pub(crate) fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<T> {
 }
 
 pub(crate) fn write_toml<T: Serialize>(path: &Path, value: &T) -> Result<()> {
+    mods::forget_read(path);
     let text = toml::to_string_pretty(value)?;
     fsutil::write_atomic(path, text.as_bytes()).ctx(|| format!("writing {}", path.display()))?;
     Ok(())

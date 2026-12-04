@@ -712,7 +712,62 @@ pub fn load_mod(game: &GameDir, id: &str) -> Result<ModMeta> {
     if !is_valid_id(id) || !p.exists() {
         return Err(StoreError::ModNotFound(id.to_string()));
     }
-    read_toml(&p)
+    read_meta(&p)
+}
+
+/// A `mod.toml` as read, with what the file was then: its size and times.
+struct MetaRead {
+    stamp: Stamp,
+    meta: ModMeta,
+}
+
+type Stamp = (
+    u64,
+    Option<std::time::SystemTime>,
+    Option<std::time::SystemTime>,
+);
+
+/// Mods' metadata as last read, by `mod.toml` path. A mod's file is read again whenever its
+/// size or times differ (any change, UMM's or another program's, shows at once); otherwise
+/// what was read is used, which spares parsing a large mod's list of files at every look.
+static READ: std::sync::Mutex<Option<std::collections::HashMap<PathBuf, MetaRead>>> =
+    std::sync::Mutex::new(None);
+
+fn stamp(path: &Path) -> Option<Stamp> {
+    let m = fs::metadata(path).ok()?;
+    Some((m.len(), m.modified().ok(), m.created().ok()))
+}
+
+/// A mod's `mod.toml`, read only when it changed since it was last read.
+fn read_meta(path: &Path) -> Result<ModMeta> {
+    // Taken before reading: a change while it is read leaves a stamp that no longer matches,
+    // so the file is read again next time.
+    let Some(stamp) = stamp(path) else {
+        return read_toml(path);
+    };
+    let mut cache = READ.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(r) = cache.as_ref().and_then(|c| c.get(path)) {
+        if r.stamp == stamp {
+            return Ok(r.meta.clone());
+        }
+    }
+    let meta: ModMeta = read_toml(path)?;
+    cache.get_or_insert_with(Default::default).insert(
+        path.to_path_buf(),
+        MetaRead {
+            stamp,
+            meta: meta.clone(),
+        },
+    );
+    Ok(meta)
+}
+
+/// Forgets what was read of a file UMM is about to write.
+pub(crate) fn forget_read(path: &Path) {
+    let mut cache = READ.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(c) = cache.as_mut() {
+        c.remove(path);
+    }
 }
 
 /// Sets or clears a mod's placement, after checking it against the mod's files. Only the
@@ -789,10 +844,18 @@ pub fn list_mods(game: &GameDir) -> Result<Vec<ModMeta>> {
         return Ok(Vec::new());
     };
     let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     for e in rd.filter_map(|e| e.ok()) {
-        if e.path().join(MOD_META_FILE).is_file() {
-            out.push(read_toml(&e.path().join(MOD_META_FILE))?);
+        let p = e.path().join(MOD_META_FILE);
+        if p.is_file() {
+            out.push(read_meta(&p)?);
+            seen.insert(p);
         }
+    }
+    // What was read of mods no longer there is let go.
+    let dir = game.mods_dir();
+    if let Some(c) = READ.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        c.retain(|p, _| !p.starts_with(&dir) || seen.contains(p));
     }
     out.sort_by(|a: &ModMeta, b| a.id.cmp(&b.id));
     Ok(out)
@@ -857,6 +920,56 @@ mod tests {
         let data = DataDir::open(tmp.path().join("data")).unwrap();
         let g = data.game("g");
         (tmp, g)
+    }
+
+    /// Mods' metadata is kept as read, but any change to the store shows at once, made by
+    /// another program too: a mod's file edited, a mod's folder removed, one added.
+    #[test]
+    fn the_mod_list_follows_changes_made_outside_umm() {
+        let (tmp, g) = game();
+        let src = tmp.path().join("src");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("a.txt"), "a").unwrap();
+        let opts = |id: &str| ImportOptions {
+            id: Some(id.into()),
+            ..Default::default()
+        };
+        import_mod(&g, &src, &opts("one")).unwrap();
+        import_mod(&g, &src, &opts("two")).unwrap();
+        let names = |g: &GameDir| -> Vec<String> {
+            list_mods(g).unwrap().into_iter().map(|m| m.name).collect()
+        };
+        let before = names(&g);
+        assert_eq!(before.len(), 2);
+        // Read twice, the same.
+        assert_eq!(names(&g), before);
+
+        // Its file edited by hand (same size, so only its time tells).
+        let file = g.mod_dir("one").join(MOD_META_FILE);
+        let text = fs::read_to_string(&file).unwrap();
+        let name = load_mod(&g, "one").unwrap().name;
+        let renamed: String = name.chars().rev().collect();
+        assert_ne!(renamed, name);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        fs::write(
+            &file,
+            text.replace(&format!("\"{name}\""), &format!("\"{renamed}\"")),
+        )
+        .unwrap();
+        assert_eq!(load_mod(&g, "one").unwrap().name, renamed);
+        assert!(names(&g).contains(&renamed));
+
+        // A folder removed, and one copied in.
+        fs::remove_dir_all(g.mod_dir("two")).unwrap();
+        assert_eq!(list_mods(&g).unwrap().len(), 1);
+        fs::create_dir_all(g.mod_dir("three")).unwrap();
+        fs::write(
+            g.mod_dir("three").join(MOD_META_FILE),
+            text.replace("id = \"one\"", "id = \"three\""),
+        )
+        .unwrap();
+        let ids: Vec<String> = list_mods(&g).unwrap().into_iter().map(|m| m.id).collect();
+        assert_eq!(ids, ["one", "three"]);
     }
 
     #[test]
