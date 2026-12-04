@@ -46,7 +46,7 @@ pub struct GameDto {
 }
 
 impl GameDto {
-    pub fn new(s: GameStatus, running: bool, workshop_available: Option<bool>) -> Self {
+    pub fn new(s: GameStatus, workshop_available: Option<bool>) -> Self {
         let loader = s.def.loader.as_ref();
         GameDto {
             setup: match s.def.setup() {
@@ -69,7 +69,7 @@ impl GameDto {
             install: s.install.map(|p| p.display().to_string()),
             found_via: s.found_via,
             deployed: s.deployed,
-            running,
+            running: s.running,
             mod_count: s.mod_count,
             profile_mod_counts: s.profile_mod_counts.clone(),
             can_launch: s.def.launch.is_some(),

@@ -172,6 +172,8 @@ pub struct GameStatus {
     /// "manual", "steam" or "registry".
     pub found_via: Option<&'static str>,
     pub deployed: bool,
+    /// One of its processes is running.
+    pub running: bool,
     /// The mods its `Default` profile has on (see [`Self::profile_mod_counts`]).
     pub mod_count: usize,
     /// The mods each of its profiles has on, by profile: its enabled mods, and the Workshop
@@ -374,26 +376,41 @@ impl Session {
         }
     }
 
+    /// Every game's status. The running processes are listed once for all of them.
     pub fn status(&self) -> Result<Vec<GameStatus>> {
+        let running = umm_launch::running_processes().unwrap_or_default();
         let (defs, _) = self.defs();
-        let mut out = Vec::new();
-        for def in defs {
-            let game = self.data.game(&def.id);
-            let found = self.install_path(&def)?.filter(|(p, _)| p.is_dir());
-            let profile_mod_counts = self.profile_mod_counts(&def)?;
-            out.push(GameStatus {
-                deployed: game.journal_path().exists(),
-                mod_count: profile_mod_counts
-                    .get(&umm_store::main_profile(&game))
-                    .copied()
-                    .unwrap_or(0),
-                profile_mod_counts,
-                install: found.as_ref().map(|(p, _)| p.clone()),
-                found_via: found.map(|(_, v)| v),
-                def,
-            });
-        }
-        Ok(out)
+        defs.into_iter()
+            .map(|def| self.status_with(def, &running))
+            .collect()
+    }
+
+    /// One game's status, as [`Self::status`] gives it.
+    pub fn game_status(&self, id: &str) -> Result<GameStatus> {
+        let running = umm_launch::running_processes().unwrap_or_default();
+        self.status_with(self.game_def(id)?, &running)
+    }
+
+    /// A game's status, with the names of the processes running (`running`).
+    fn status_with(&self, def: GameDef, running: &[String]) -> Result<GameStatus> {
+        let game = self.data.game(&def.id);
+        let found = self.install_path(&def)?.filter(|(p, _)| p.is_dir());
+        let profile_mod_counts = self.profile_mod_counts(&def)?;
+        Ok(GameStatus {
+            deployed: game.journal_path().exists(),
+            running: def
+                .process_names()
+                .iter()
+                .any(|n| running.iter().any(|p| p.eq_ignore_ascii_case(n))),
+            mod_count: profile_mod_counts
+                .get(&umm_store::main_profile(&game))
+                .copied()
+                .unwrap_or(0),
+            profile_mod_counts,
+            install: found.as_ref().map(|(p, _)| p.clone()),
+            found_via: found.map(|(_, v)| v),
+            def,
+        })
     }
 
     /// How many mods each of the game's profiles has on, by profile: its enabled mods that are

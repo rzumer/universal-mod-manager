@@ -89,14 +89,12 @@ pub async fn recover_all(state: State<'_, AppState>) -> Res<Vec<RecoveryDto>> {
 }
 
 fn game_dtos(s: &Session) -> Result<Vec<GameDto>, umm_core::CoreError> {
-    Ok(s.status()?
-        .into_iter()
-        .map(|st| {
-            let running = s.is_running(&st.def).unwrap_or(false);
-            let workshop = s.workshop_known(&st.def);
-            GameDto::new(st, running, workshop)
-        })
-        .collect())
+    Ok(s.status()?.into_iter().map(|st| game_dto(s, st)).collect())
+}
+
+fn game_dto(s: &Session, st: umm_core::GameStatus) -> GameDto {
+    let workshop = s.workshop_known(&st.def);
+    GameDto::new(st, workshop)
 }
 
 #[tauri::command]
@@ -107,10 +105,7 @@ pub async fn list_games(state: State<'_, AppState>) -> Res<Vec<GameDto>> {
 #[tauri::command]
 pub async fn game_details(state: State<'_, AppState>, game: String) -> Res<GameDetails> {
     blocking(&state, move |s| {
-        let g = game_dtos(s)?
-            .into_iter()
-            .find(|g| g.id == game)
-            .ok_or_else(|| umm_core::CoreError::UnknownGame(game.clone()))?;
+        let g = game_dto(s, s.game_status(&game)?);
         let mut in_profiles = s.mod_profiles(&game)?;
         Ok(GameDetails {
             game: g,
