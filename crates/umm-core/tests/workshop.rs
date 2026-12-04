@@ -690,4 +690,27 @@ fn the_base_games_workshop_items_are_listed_too() {
             ("999", false)
         ]
     );
+
+    // An item turned on by id (the command-line tool's way) is put in the profile as on the
+    // Workshop Steam's records say; turned off, it keeps it.
+    let app = |item: &str| {
+        s.profile("g", umm_core::DEFAULT_PROFILE)
+            .unwrap()
+            .mods
+            .into_iter()
+            .find(|e| e.id == format!("workshop:{item}"))
+            .map(|e| (e.enabled, e.app))
+    };
+    s.set_workshop_item("g", umm_core::DEFAULT_PROFILE, "722", true)
+        .unwrap();
+    s.set_workshop_item("g", umm_core::DEFAULT_PROFILE, "111", true)
+        .unwrap();
+    assert_eq!(app("722"), Some((true, Some(105600))));
+    assert_eq!(app("111"), Some((true, None)));
+    s.set_workshop_item("g", umm_core::DEFAULT_PROFILE, "722", false)
+        .unwrap();
+    assert_eq!(app("722"), Some((false, Some(105600))));
+    assert!(s
+        .set_workshop_item("g", umm_core::DEFAULT_PROFILE, "x1", true)
+        .is_err());
 }

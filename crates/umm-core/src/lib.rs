@@ -88,7 +88,7 @@ pub use umm_sources::thunderstore::index::Package;
 pub use umm_store::fsutil::unique_suffix;
 pub use umm_store::{
     name_archive, DataDir, GameDir, ImportOptions, Layout as ModLayout, ModMeta, Placement,
-    Profile, ProfileEntry, StoreError, Verify, DEFAULT_PROFILE,
+    Profile, ProfileEntry, StoreError, Verify, DEFAULT_PROFILE, WORKSHOP_PREFIX,
 };
 
 pub use umm_gamedef::{LoaderSetup, SET_BY_HAND};

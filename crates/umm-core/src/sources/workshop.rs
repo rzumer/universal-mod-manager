@@ -440,6 +440,59 @@ impl Session {
             .collect()
     }
 
+    /// Turns a Workshop item on or off in the profile, adding it when the profile does not have
+    /// it, as on the Workshop it is on: the game's own, or that of the game a mod loader app
+    /// runs (see [`umm_store::ProfileEntry::app`]), as Steam's records on this machine or its
+    /// details say. Refused for another game's item.
+    pub fn set_workshop_item(&self, id: &str, profile: &str, item: &str, on: bool) -> Result<()> {
+        if item.is_empty() || !item.chars().all(|c| c.is_ascii_digit()) {
+            return Err(CoreError::Invalid(format!(
+                "`{item}` is not a Workshop item id"
+            )));
+        }
+        let mut p = umm_store::load_profile(&self.data.game(id), profile)?;
+        let entry = format!("{}{item}", umm_store::WORKSHOP_PREFIX);
+        if let Some(e) = p.mods.iter_mut().find(|e| e.id == entry) {
+            e.enabled = on;
+        } else {
+            let def = self.def(id)?.def;
+            let mut e = umm_store::ProfileEntry::new(entry, on);
+            e.app = self.workshop_item_base(&def, item)?;
+            p.mods.push(e);
+        }
+        self.save_profile(id, &p)
+    }
+
+    /// The app of the game a mod loader app runs, when `item` is on its Workshop; `None` for
+    /// the game's own.
+    fn workshop_item_base(&self, def: &GameDef, item: &str) -> Result<Option<u32>> {
+        let own = workshop_app(def, false)?;
+        let Some(base) = def.detect.base_app_id else {
+            return Ok(None);
+        };
+        let known = |base: bool, app: u32| {
+            self.workshop_record(def, base)
+                .is_ok_and(|(_, _, r)| r.iter().any(|(i, _)| i == item))
+                || read_cache(&self.workshop_cache(app))
+                    .items
+                    .contains_key(item)
+        };
+        if known(true, base) {
+            return Ok(Some(base));
+        }
+        if known(false, own) {
+            return Ok(None);
+        }
+        let (details, _, _) = fetch_details(self.http(), &[item]);
+        match details.get(item).map(|d| d.app_id) {
+            Some(a) if a == base => Ok(Some(base)),
+            Some(a) if a != 0 && a != own => Err(CoreError::Invalid(format!(
+                "Workshop item {item} is on another game's Workshop (Steam app {a})"
+            ))),
+            _ => Ok(None),
+        }
+    }
+
     /// The Steam apps whose Workshop items the game uses: its own, and the game a mod loader
     /// app runs.
     pub(super) fn workshop_apps(def: &GameDef) -> Vec<u32> {

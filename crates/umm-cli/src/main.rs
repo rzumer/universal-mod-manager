@@ -741,12 +741,15 @@ enum ProfileCmd {
         #[arg(short, long, default_value = DEFAULT_PROFILE)]
         profile: String,
     },
+    /// Turn a mod on in a profile, or a Steam Workshop item (`workshop:<item id>`), added to it
+    /// when it does not have it, with what the item requires that the profile does not have on
     Enable {
         game: String,
         id: String,
         #[arg(short, long, default_value = DEFAULT_PROFILE)]
         profile: String,
     },
+    /// Turn a mod off in a profile, or a Steam Workshop item (`workshop:<item id>`)
     Disable {
         game: String,
         id: String,
@@ -1724,6 +1727,17 @@ fn profile_cmd(s: &Session, cmd: ProfileCmd) -> Result<()> {
 }
 
 fn set_enabled(s: &Session, game: &str, id: &str, profile: &str, on: bool) -> Result<()> {
+    if let Some(item) = id.strip_prefix(umm_core::WORKSHOP_PREFIX) {
+        s.set_workshop_item(game, profile, item, on)?;
+        println!(
+            "{} Workshop item {item} in profile `{profile}`",
+            if on { "enabled" } else { "disabled" }
+        );
+        if on {
+            print_requirements(s, game, profile, item);
+        }
+        return Ok(());
+    }
     if !s.mods(game)?.iter().any(|m| m.id == id) {
         bail!("mod `{id}` is not installed");
     }
@@ -1740,4 +1754,44 @@ fn set_enabled(s: &Session, game: &str, id: &str, profile: &str, on: bool) -> Re
         );
     }
     Ok(())
+}
+
+/// What a Workshop item requires (and those require in turn) that the profile does not have
+/// on, as the items' Workshop pages say.
+fn print_requirements(s: &Session, game: &str, profile: &str, item: &str) {
+    use umm_core::workshop::ItemState;
+    let r = match s.workshop_requirements(game, profile, &[item.to_string()]) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("warning: could not read what it requires: {e}");
+            return;
+        }
+    };
+    for i in &r.items {
+        let title = i
+            .details
+            .as_ref()
+            .map(|d| d.title.as_str())
+            .filter(|t| !t.is_empty())
+            .unwrap_or("(no title)");
+        let by = i.by.join(", ");
+        match i.state {
+            ItemState::On => {}
+            ItemState::Gone => println!(
+                "required by {by}: {} {title}, no longer on the Workshop",
+                i.id
+            ),
+            ItemState::OtherGame => println!(
+                "required by {by}: {} {title}, on another game's Workshop",
+                i.id
+            ),
+            _ => println!(
+                "required by {by}: {} {title}, not on in `{profile}` (umm profile enable {game} workshop:{} -p \"{profile}\")",
+                i.id, i.id
+            ),
+        }
+    }
+    if r.partial {
+        eprintln!("note: Steam did not say what every item requires; some may be missing");
+    }
 }
