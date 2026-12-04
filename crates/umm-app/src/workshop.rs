@@ -6,8 +6,11 @@
 //! The site has no access to UMM: only the main window may call its commands. Pages of other
 //! sites a Workshop page links to open in the default browser, and `steam://` links in the
 //! Steam client.
+//!
+//! Also the Workshop's commands: its items, searching it, and its collections.
 
 use crate::commands::{blocking, open_url, Res};
+use crate::dto::*;
 use crate::AppState;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -488,6 +491,161 @@ fn open_session<R: Runtime>(app: &AppHandle<R>, url: &str) -> Res<()> {
     Ok(())
 }
 
+/// A search of a game's Steam Workshop: `sort` is `trend`, `subscribers`, `rating`, `recent`
+/// or `updated`; `text` searches; `collections` searches collections rather than items.
+#[derive(serde::Deserialize)]
+pub struct WorkshopSearch {
+    text: String,
+    sort: String,
+    tag: Option<String>,
+    page: u32,
+    #[serde(default)]
+    collections: bool,
+}
+
+/// A Workshop collection (its id or link), checked against the profile.
+#[tauri::command]
+pub async fn workshop_collection(
+    state: State<'_, AppState>,
+    game: String,
+    profile: String,
+    collection: String,
+) -> Res<crate::dto::WorkshopCollectionDto> {
+    blocking(&state, move |s| {
+        Ok(s.workshop_collection(&game, &profile, &collection)?.into())
+    })
+    .await
+}
+
+/// Adds a Workshop collection's items to the profile.
+#[tauri::command]
+pub async fn add_workshop_collection(
+    state: State<'_, AppState>,
+    game: String,
+    profile: String,
+    collection: String,
+) -> Res<crate::dto::CollectionAddedDto> {
+    blocking(&state, move |s| {
+        Ok(s.add_workshop_collection(&game, &profile, &collection)?
+            .into())
+    })
+    .await
+}
+
+/// A new profile with a Workshop collection's items.
+#[tauri::command]
+pub async fn new_profile_from_collection(
+    state: State<'_, AppState>,
+    game: String,
+    name: String,
+    collection: String,
+) -> Res<crate::dto::CollectionAddedDto> {
+    blocking(&state, move |s| {
+        Ok(s.new_profile_from_collection(&game, &name, &collection)?
+            .into())
+    })
+    .await
+}
+
+/// Removes from the profile the items a collection no longer holds: how many.
+#[tauri::command]
+pub async fn remove_collection_dropped(
+    state: State<'_, AppState>,
+    game: String,
+    profile: String,
+    collection: String,
+) -> Res<usize> {
+    blocking(&state, move |s| {
+        s.remove_collection_dropped(&game, &profile, &collection)
+    })
+    .await
+}
+
+/// A Steam game's subscribed and downloaded Workshop items (`refresh` asks Steam for their
+/// details again; `base`: those of the game its mod loader app runs).
+#[tauri::command]
+pub async fn workshop_items(
+    state: State<'_, AppState>,
+    game: String,
+    refresh: bool,
+    base: Option<bool>,
+) -> Res<WorkshopListDto> {
+    blocking(&state, move |s| {
+        Ok(s.workshop_items(&game, refresh, base.unwrap_or(false))?
+            .into())
+    })
+    .await
+}
+
+/// Whether a Steam game has a Workshop (`null` when Steam could not be asked).
+#[tauri::command]
+pub async fn workshop_available(state: State<'_, AppState>, game: String) -> Res<Option<bool>> {
+    blocking(&state, move |s| s.workshop_available(&game)).await
+}
+
+/// A page of the game's Steam Workshop (`base`: the Workshop of the game its mod loader app
+/// runs).
+#[tauri::command]
+pub async fn workshop_browse(
+    state: State<'_, AppState>,
+    game: String,
+    q: WorkshopSearch,
+    base: Option<bool>,
+) -> Res<WorkshopPageDto> {
+    use umm_core::workshop::{WorkshopQuery, WorkshopSort};
+    let WorkshopSearch {
+        text,
+        sort,
+        tag,
+        page,
+        collections,
+    } = q;
+    let sort = match sort.as_str() {
+        "subscribers" => WorkshopSort::MostSubscribed,
+        "rating" => WorkshopSort::TopRated,
+        "recent" => WorkshopSort::Recent,
+        "updated" => WorkshopSort::Updated,
+        _ => WorkshopSort::Trend,
+    };
+    let q = WorkshopQuery {
+        text,
+        sort,
+        tag: tag.filter(|t| !t.is_empty()),
+        page: page.max(1),
+        collections,
+    };
+    blocking(&state, move |s| {
+        Ok(s.workshop_browse(&game, &q, base.unwrap_or(false))?.into())
+    })
+    .await
+}
+
+/// Opens a Workshop item's page (`item`), or the game's Workshop (`base`: that of the game
+/// its mod loader app runs), in the Steam client. The address is built here from numbers only.
+#[tauri::command]
+pub async fn open_workshop_page(
+    state: State<'_, AppState>,
+    game: String,
+    item: Option<String>,
+    base: Option<bool>,
+) -> Res<()> {
+    let url = blocking(&state, move |s| {
+        let def = s.def(&game)?.def;
+        let app = umm_core::workshop::workshop_app(&def, base.unwrap_or(false))?;
+        match item {
+            Some(i) if !i.is_empty() && i.chars().all(|c| c.is_ascii_digit()) => {
+                Ok(umm_core::workshop::item_page(&i))
+            }
+            Some(i) => Err(umm_core::CoreError::Invalid(format!(
+                "`{i}` is not a Workshop item id"
+            ))),
+            None => Ok(umm_core::workshop::workshop_page(app)),
+        }
+    })
+    .await?;
+    open_url(&url)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -521,69 +679,4 @@ mod tests {
         assert!(!is_steam("notsteamcommunity.com"));
         assert!(!is_steam("github.com"));
     }
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StoreGameDto {
-    /// `GOG` or `Epic Games`.
-    pub store: String,
-    pub name: String,
-    pub path: String,
-    /// The exe its store says; else empty until its folder is looked at.
-    pub exe: String,
-    /// Absent until its folder is looked at.
-    pub engine: Option<String>,
-    pub defined_as: Option<String>,
-}
-
-/// What a game folder says, for a store game listed without it.
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FolderDetailsDto {
-    pub path: String,
-    pub engine: String,
-    /// The likely exe, relative to the folder; empty when none was found.
-    pub exe: String,
-}
-
-/// What these store games' folders say (engine, likely exe), looked at in parallel.
-#[tauri::command]
-pub async fn store_game_details(
-    state: State<'_, AppState>,
-    paths: Vec<String>,
-) -> Res<Vec<FolderDetailsDto>> {
-    blocking(&state, move |s| {
-        let folders: Vec<PathBuf> = paths.iter().map(Into::into).collect();
-        Ok(s.folder_details(&folders)
-            .into_iter()
-            .zip(paths)
-            .map(|(d, path)| FolderDetailsDto {
-                path,
-                engine: d.engine.label().to_string(),
-                exe: d.exe,
-            })
-            .collect())
-    })
-    .await
-}
-
-/// Games GOG Galaxy and the Epic Games Launcher have installed; each is added like a game
-/// added by hand, from its folder.
-#[tauri::command]
-pub async fn store_games(state: State<'_, AppState>) -> Res<Vec<StoreGameDto>> {
-    blocking(&state, |s| {
-        Ok(s.store_listing()
-            .into_iter()
-            .map(|l| StoreGameDto {
-                store: l.game.store.label().to_string(),
-                exe: umm_core::store_exe(&l.game).unwrap_or_default(),
-                name: l.game.name,
-                path: l.game.path.display().to_string(),
-                engine: None,
-                defined_as: l.defined_as,
-            })
-            .collect())
-    })
-    .await
 }
