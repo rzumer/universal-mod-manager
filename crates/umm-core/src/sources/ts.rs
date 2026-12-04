@@ -5,6 +5,8 @@
 use crate::{CoreError, Result, Session};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use umm_deploy::GameLock;
 use umm_gamedef::GameDef;
@@ -12,7 +14,8 @@ use umm_sources::thunderstore::ecosystem::{package_index_url, SteamMatch};
 use umm_sources::thunderstore::index::{compare_versions, split_dependency, Package};
 use umm_sources::thunderstore::{layout, resolve, Ecosystem};
 use umm_sources::Site;
-use umm_store::{fsutil, ImportOptions, Layout, ProfileEntry, ThunderstoreMeta};
+use umm_store::fsutil::{self, IoCtx};
+use umm_store::{ImportOptions, Layout, ProfileEntry, ThunderstoreMeta};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum TsSort {
@@ -541,6 +544,27 @@ impl Session {
         Ok(())
     }
 
+    /// Downloads a package version's zip into `dir`, its progress in MB.
+    fn download_package(
+        &self,
+        pkg: &Package,
+        version: &str,
+        dir: &Path,
+        progress: &mut dyn FnMut(&str),
+    ) -> Result<PathBuf> {
+        fs::create_dir_all(dir).ctx(|| format!("creating {}", dir.display()))?;
+        let zip = dir.join(format!("{}-{version}.zip", pkg.full_name));
+        let label = format!("{} {version}", pkg.name);
+        self.http()
+            .download(
+                &pkg.download_url(version),
+                &zip,
+                &mut super::download_progress(&label, None, progress),
+            )
+            .map_err(|e| Site::Thunderstore.net(e))?;
+        Ok(zip)
+    }
+
     /// `updating`: an update of installed packages, which leaves the profile's packages on or
     /// off, and in it or not, as they were (a new dependency is added, on).
     #[allow(clippy::too_many_arguments)]
@@ -679,34 +703,44 @@ impl Session {
             .collect();
 
         // Dependencies come from each package version's manifest: a stored version's record,
-        // or the zip, downloaded once and kept for the install below.
-        let mut zips: HashMap<(String, String), Vec<u8>> = HashMap::new();
+        // or the zip, downloaded once into `downloads` and kept for the install below.
+        let downloads = Downloads(
+            game.staging_dir()
+                .join(format!("downloads-{}", fsutil::unique_suffix())),
+        );
+        let mut zips: HashMap<(String, String), PathBuf> = HashMap::new();
         let net_error: std::cell::RefCell<Option<CoreError>> = Default::default();
         let mut added_loader = None;
         // Packages moved to an older version to suit a pin, and pins removed.
         let mut lowered: HashMap<String, String> = HashMap::new();
         let mut unpinned: HashSet<String> = HashSet::new();
         let settled = {
-            let mut deps_of =
-                |pkg: &Package, version: &str| -> std::result::Result<Vec<String>, String> {
-                    let key = (pkg.full_name.to_lowercase(), version.to_string());
-                    if let Some(deps) = recorded.get(&key) {
-                        return Ok(deps.iter().filter(|d| !other_loader(d)).cloned().collect());
-                    }
-                    let key = (pkg.full_name.clone(), version.to_string());
-                    if !zips.contains_key(&key) {
-                        progress(&format!("Downloading {} {}", pkg.name, version));
-                        let bytes = self.http().get(&pkg.download_url(version)).map_err(|e| {
+            let mut deps_of = |pkg: &Package,
+                               version: &str|
+             -> std::result::Result<Vec<String>, String> {
+                let key = (pkg.full_name.to_lowercase(), version.to_string());
+                if let Some(deps) = recorded.get(&key) {
+                    return Ok(deps.iter().filter(|d| !other_loader(d)).cloned().collect());
+                }
+                let key = (pkg.full_name.clone(), version.to_string());
+                if !zips.contains_key(&key) {
+                    let zip = self
+                        .download_package(pkg, version, &downloads.0, progress)
+                        .map_err(|e| {
                             let msg = e.to_string();
-                            *net_error.borrow_mut() = Some(Site::Thunderstore.net(e).into());
+                            *net_error.borrow_mut() = Some(e);
                             msg
                         })?;
-                        zips.insert(key.clone(), bytes);
-                    }
-                    let manifest = layout::manifest(&zips[&key]).map_err(|e| e.to_string())?;
-                    let deps = manifest.map(|m| m.dependencies).unwrap_or_default();
-                    Ok(deps.into_iter().filter(|d| !other_loader(d)).collect())
-                };
+                    zips.insert(key.clone(), zip);
+                }
+                let manifest = fs::File::open(&zips[&key])
+                    .map_err(|e| format!("reading {}: {e}", zips[&key].display()))
+                    .and_then(|f| {
+                        layout::manifest_from(std::io::BufReader::new(f)).map_err(|e| e.to_string())
+                    })?;
+                let deps = manifest.map(|m| m.dependencies).unwrap_or_default();
+                Ok(deps.into_iter().filter(|d| !other_loader(d)).collect())
+            };
             let mut round = 0;
             loop {
                 round += 1;
@@ -921,17 +955,15 @@ impl Session {
                 }
             }
             let zip_key = (step.full_name.clone(), step.version.clone());
-            let zip = match zips.remove(&zip_key) {
+            let zip_file = match zips.remove(&zip_key) {
                 Some(z) => z,
-                None => {
-                    progress(&format!("Downloading {} {}", pkg.name, step.version));
-                    self.http()
-                        .get(&pkg.download_url(&step.version))
-                        .map_err(|e| Site::Thunderstore.net(e))?
-                }
+                None => self.download_package(pkg, &step.version, &downloads.0, progress)?,
             };
+            let zip = fs::read(&zip_file).ctx(|| format!("reading {}", zip_file.display()))?;
             progress(&format!("Installing {} {}", pkg.name, step.version));
             self.store_package(id, &community, m, &eco, pkg, &step.version, &zip, as_latest)?;
+            drop(zip);
+            let _ = fs::remove_file(&zip_file);
             report.installed.push((
                 step.full_name.clone(),
                 step.version.clone(),
@@ -1477,4 +1509,14 @@ struct Stored {
     mod_id: String,
     latest: ThunderstoreMeta,
     others: Vec<ThunderstoreMeta>,
+}
+
+/// A folder of downloads for one install, removed with what is left in it once the install
+/// is over, however it ends.
+struct Downloads(PathBuf);
+
+impl Drop for Downloads {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
 }

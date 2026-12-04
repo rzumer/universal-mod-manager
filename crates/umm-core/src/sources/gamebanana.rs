@@ -411,20 +411,13 @@ impl Session {
         progress: &mut dyn FnMut(&str),
     ) -> Result<SiteInstallReport> {
         let label = file_label(file);
-        let mut last = 0u64;
+        let size = Some(file.size).filter(|s| *s > 0);
         self.http()
-            .download(&file.download_url, archive, &mut |got, total| {
-                // A line every megabyte, and the last, is plenty.
-                if got > last && (got >= last + (1 << 20) || Some(got) == total) {
-                    last = got;
-                    let mb = |n: u64| format!("{:.1}", n as f64 / f64::from(1 << 20));
-                    let total = total.or(Some(file.size).filter(|s| *s > 0));
-                    progress(&match total {
-                        Some(t) => format!("Downloading {label}: {} of {} MB", mb(got), mb(t)),
-                        None => format!("Downloading {label}: {} MB", mb(got)),
-                    });
-                }
-            })
+            .download(
+                &file.download_url,
+                archive,
+                &mut super::download_progress(&label, size, progress),
+            )
             .map_err(|e| SourceError::Network {
                 site: Site::GameBanana,
                 url: e.url,

@@ -91,15 +91,33 @@ fn read_zip(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>> {
 
 /// The manifest at the zip's root, if any.
 pub fn manifest(zip: &[u8]) -> Result<Option<Manifest>> {
-    let files = read_zip(zip)?;
-    let Some((_, body)) = files
-        .iter()
-        .find(|(k, _)| k.eq_ignore_ascii_case("manifest.json"))
-    else {
+    manifest_from(Cursor::new(zip))
+}
+
+/// The manifest at the root of the zip `zip` reads, if any: only that file is unpacked.
+pub fn manifest_from(zip: impl std::io::Read + std::io::Seek) -> Result<Option<Manifest>> {
+    let bad = |m: String| SourceError::Data {
+        site: Site::Thunderstore,
+        what: "package zip".into(),
+        message: m,
+    };
+    let mut zip = zip::ZipArchive::new(zip).map_err(|e| bad(e.to_string()))?;
+    let mut body = None;
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i).map_err(|e| bad(e.to_string()))?;
+        let name = f.name().map_err(|e| bad(e.to_string()))?;
+        if !f.is_dir() && name.eq_ignore_ascii_case("manifest.json") {
+            let mut buf = Vec::with_capacity(f.size() as usize);
+            f.read_to_end(&mut buf).map_err(|e| bad(e.to_string()))?;
+            body = Some(buf);
+            break;
+        }
+    }
+    let Some(body) = body else {
         return Ok(None);
     };
     // Some manifests start with a byte-order mark.
-    let text = String::from_utf8_lossy(body);
+    let text = String::from_utf8_lossy(&body);
     let text = text.trim_start_matches('\u{feff}');
     serde_json::from_str(text)
         .map(Some)

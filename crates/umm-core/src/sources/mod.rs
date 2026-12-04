@@ -33,6 +33,31 @@ pub(crate) fn check_archive(archive: &std::path::Path, name: &str) -> crate::Res
     Ok(())
 }
 
+/// Download progress for `progress`: a line as it starts, then lines in MB, one a megabyte
+/// and the last. `label` names the download, `size` its size when the server does not say.
+pub(crate) fn download_progress<'a>(
+    label: &'a str,
+    size: Option<u64>,
+    progress: &'a mut dyn FnMut(&str),
+) -> impl FnMut(u64, Option<u64>) + 'a {
+    let mut last = 0u64;
+    let mut started = false;
+    move |got, total| {
+        if !started {
+            started = true;
+            progress(&format!("Downloading {label}"));
+        }
+        if got > last && (got >= last + (1 << 20) || Some(got) == total) {
+            last = got;
+            let mb = |n: u64| format!("{:.1}", n as f64 / f64::from(1 << 20));
+            progress(&match total.or(size) {
+                Some(t) => format!("Downloading {label}: {} of {} MB", mb(got), mb(t)),
+                None => format!("Downloading {label}: {} MB", mb(got)),
+            });
+        }
+    }
+}
+
 /// A game's name as sites are matched by it: its letters and digits, in lower case.
 pub(crate) fn name_key(name: &str) -> String {
     name.chars()

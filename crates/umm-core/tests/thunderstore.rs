@@ -164,10 +164,11 @@ fn search_install_update_and_deploy() {
         )
         .unwrap();
     assert_eq!(report.installed.len(), 2);
-    // The mod is fetched first (its manifest names the dependency), each zip only once.
+    // The mod is fetched first (its manifest names the dependency), each zip only once: one
+    // line as each download starts, before its progress in MB.
     let downloads: Vec<&String> = steps
         .iter()
-        .filter(|m| m.starts_with("Downloading"))
+        .filter(|m| m.starts_with("Downloading") && !m.contains(':'))
         .collect();
     assert_eq!(
         downloads,
@@ -177,6 +178,10 @@ fn search_install_update_and_deploy() {
         ],
         "{steps:?}"
     );
+    // The zips were downloaded to files, removed once installed.
+    let staging = s.game_dir("test-quest").staging_dir();
+    let left = std::fs::read_dir(&staging).map(|d| d.count()).unwrap_or(0);
+    assert_eq!(left, 0, "{}", staging.display());
     let p = s.profile("test-quest", DEFAULT_PROFILE).unwrap();
     let ids: Vec<&str> = p.mods.iter().map(|m| m.id.as_str()).collect();
     assert_eq!(ids, ["bepinex-bepinexpack", "ann-lantern-tweaks"]);
