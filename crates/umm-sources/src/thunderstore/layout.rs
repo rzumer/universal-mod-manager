@@ -13,9 +13,53 @@ use crate::thunderstore::{io_err, Result, SourceError};
 use crate::Site;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{Cursor, Read};
+use std::io::{Cursor, Read, Seek};
 use std::path::Path;
 use umm_gamedef::RelPath;
+use zip::ZipArchive;
+
+/// What a planned file holds: an entry of the package's zip (by its index), the whole zip
+/// (a game that loads packages as zips), or bytes read already (the manifest). Files are
+/// unpacked only when written, one at a time, so a package is never held in memory whole.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Body {
+    Entry(usize),
+    Zip,
+    Bytes(Vec<u8>),
+}
+
+impl Body {
+    /// Its bytes, when read already.
+    fn bytes(&self) -> Option<&[u8]> {
+        match self {
+            Body::Bytes(b) => Some(b),
+            _ => None,
+        }
+    }
+}
+
+/// A package's files by their path, as planned.
+pub type Files = BTreeMap<String, Body>;
+
+/// The error for a zip UMM cannot read.
+fn bad_zip(m: String) -> SourceError {
+    SourceError::Data {
+        site: Site::Thunderstore,
+        what: "package zip".into(),
+        message: m,
+    }
+}
+
+/// Opens a package's zip, from a file or bytes.
+pub fn open<R: Read + Seek>(r: R) -> Result<ZipArchive<R>> {
+    ZipArchive::new(r).map_err(|e| bad_zip(e.to_string()))
+}
+
+/// How much its files take once unpacked, as the zip says; `None` when it does not.
+pub fn unpacked_size<R: Read + Seek>(zip: &ZipArchive<R>) -> Option<u64> {
+    zip.decompressed_size()
+        .map(|n| u64::try_from(n).unwrap_or(u64::MAX))
+}
 
 /// Files every package has at its root, which never go to the game.
 const PACKAGE_FILES: &[&str] = &["manifest.json", "readme.md", "changelog.md", "icon.png"];
@@ -66,27 +110,57 @@ fn flatten(rules: &[InstallRule], prefix: &str, out: &mut Vec<Route>) {
     }
 }
 
-/// The zip's files by their path inside it, `/`-separated, unsafe paths refused.
-fn read_zip(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>> {
-    let bad = |m: String| SourceError::Data {
-        site: Site::Thunderstore,
-        what: "package zip".into(),
-        message: m,
-    };
-    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| bad(e.to_string()))?;
+/// The zip's files by their path inside it, `/`-separated, unsafe paths refused. Only the
+/// manifest at its root is read.
+fn entries<R: Read + Seek>(zip: &mut ZipArchive<R>) -> Result<Files> {
     let mut files = BTreeMap::new();
     for i in 0..zip.len() {
-        let mut f = zip.by_index(i).map_err(|e| bad(e.to_string()))?;
+        let mut f = zip.by_index(i).map_err(|e| bad_zip(e.to_string()))?;
         if f.is_dir() {
             continue;
         }
-        let name = f.name().map_err(|e| bad(e.to_string()))?.replace('\\', "/");
-        let rel = RelPath::parse(&name).map_err(|e| bad(format!("{name}: {e}")))?;
-        let mut buf = Vec::with_capacity(f.size() as usize);
-        f.read_to_end(&mut buf).map_err(|e| bad(e.to_string()))?;
-        files.insert(rel.as_str().to_string(), buf);
+        let name = f
+            .name()
+            .map_err(|e| bad_zip(e.to_string()))?
+            .replace('\\', "/");
+        let rel = RelPath::parse(&name).map_err(|e| bad_zip(format!("{name}: {e}")))?;
+        let body = if rel.as_str().eq_ignore_ascii_case("manifest.json") {
+            let mut buf = Vec::with_capacity(f.size() as usize);
+            f.read_to_end(&mut buf)
+                .map_err(|e| bad_zip(e.to_string()))?;
+            Body::Bytes(buf)
+        } else {
+            Body::Entry(i)
+        };
+        files.insert(rel.as_str().to_string(), body);
     }
     Ok(files)
+}
+
+/// Each of the zip's entries named in `want` (by its path as [`entries`] gives it), read.
+fn read_entries<R: Read + Seek>(
+    zip: &mut ZipArchive<R>,
+    want: impl Fn(&str) -> bool,
+) -> Result<BTreeMap<String, Vec<u8>>> {
+    let mut out = BTreeMap::new();
+    for (path, body) in entries(zip)? {
+        if !want(&path) {
+            continue;
+        }
+        let bytes = match body {
+            Body::Bytes(b) => b,
+            Body::Entry(i) => {
+                let mut f = zip.by_index(i).map_err(|e| bad_zip(e.to_string()))?;
+                let mut buf = Vec::with_capacity(f.size() as usize);
+                f.read_to_end(&mut buf)
+                    .map_err(|e| bad_zip(e.to_string()))?;
+                buf
+            }
+            Body::Zip => continue,
+        };
+        out.insert(path, bytes);
+    }
+    Ok(out)
 }
 
 /// The manifest at the zip's root, if any.
@@ -95,20 +169,20 @@ pub fn manifest(zip: &[u8]) -> Result<Option<Manifest>> {
 }
 
 /// The manifest at the root of the zip `zip` reads, if any: only that file is unpacked.
-pub fn manifest_from(zip: impl std::io::Read + std::io::Seek) -> Result<Option<Manifest>> {
-    let bad = |m: String| SourceError::Data {
-        site: Site::Thunderstore,
-        what: "package zip".into(),
-        message: m,
-    };
-    let mut zip = zip::ZipArchive::new(zip).map_err(|e| bad(e.to_string()))?;
+pub fn manifest_from(zip: impl Read + Seek) -> Result<Option<Manifest>> {
+    manifest_in(&mut open(zip)?)
+}
+
+/// The manifest at the root of an open zip, if any: only that file is unpacked.
+pub fn manifest_in<R: Read + Seek>(zip: &mut ZipArchive<R>) -> Result<Option<Manifest>> {
     let mut body = None;
     for i in 0..zip.len() {
-        let mut f = zip.by_index(i).map_err(|e| bad(e.to_string()))?;
-        let name = f.name().map_err(|e| bad(e.to_string()))?;
+        let mut f = zip.by_index(i).map_err(|e| bad_zip(e.to_string()))?;
+        let name = f.name().map_err(|e| bad_zip(e.to_string()))?;
         if !f.is_dir() && name.eq_ignore_ascii_case("manifest.json") {
             let mut buf = Vec::with_capacity(f.size() as usize);
-            f.read_to_end(&mut buf).map_err(|e| bad(e.to_string()))?;
+            f.read_to_end(&mut buf)
+                .map_err(|e| bad_zip(e.to_string()))?;
             body = Some(buf);
             break;
         }
@@ -130,21 +204,20 @@ pub fn manifest_from(zip: impl std::io::Read + std::io::Seek) -> Result<Option<M
 
 /// The package's own files at the zip's root (`manifest.json`, `icon.png`, `README.md`,
 /// `CHANGELOG.md`), by their names in the zip. Stored beside the mod for the interface.
-pub fn package_files(zip: &[u8]) -> Result<BTreeMap<String, Vec<u8>>> {
-    Ok(read_zip(zip)?
-        .into_iter()
-        .filter(|(k, _)| !k.contains('/') && PACKAGE_FILES.contains(&k.to_lowercase().as_str()))
-        .collect())
+pub fn package_files<R: Read + Seek>(zip: &mut ZipArchive<R>) -> Result<BTreeMap<String, Vec<u8>>> {
+    read_entries(zip, |k| {
+        !k.contains('/') && PACKAGE_FILES.contains(&k.to_lowercase().as_str())
+    })
 }
 
 /// Where each file of the package goes, relative to the game folder.
-pub fn plan(
-    zip: &[u8],
+pub fn plan<R: Read + Seek>(
+    zip: &mut ZipArchive<R>,
     full_name: &str,
     game: &R2modmanGame,
     loader: Option<&ModloaderPackage>,
-) -> Result<BTreeMap<String, Vec<u8>>> {
-    let files = read_zip(zip)?;
+) -> Result<Files> {
+    let files = entries(zip)?;
     let rules = &game.install_rules;
     let mut out = BTreeMap::new();
 
@@ -200,7 +273,7 @@ pub fn plan(
         // As r2modman's "package-zip" tracking: the whole package, as one zip.
         return Ok(BTreeMap::from([(
             format!("{}/{full_name}.ts.zip", umm_gamedef::GODOTML_MODS_DIR),
-            zip.to_vec(),
+            Body::Zip,
         )]));
     }
     if let Some(l) = loader.filter(|l| l.loader == umm_gamedef::GDWEAVE_KIND) {
@@ -357,11 +430,7 @@ pub fn plan(
 /// files, at the game folder's root (`version.dll` there, `MelonLoader/` beside it). For
 /// games whose mods each get a folder (`recursive`), only `MelonLoader/` and the proxy, and
 /// only from MelonLoader 0.7, the first to load mods from subfolders.
-fn melonloader_pack(
-    files: BTreeMap<String, Vec<u8>>,
-    full_name: &str,
-    recursive: bool,
-) -> Result<BTreeMap<String, Vec<u8>>> {
+fn melonloader_pack(files: Files, full_name: &str, recursive: bool) -> Result<Files> {
     let bad = |m: String| SourceError::Data {
         site: Site::Thunderstore,
         what: format!("{full_name} (mod loader)"),
@@ -372,7 +441,7 @@ fn melonloader_pack(
             .iter()
             .find(|(k, _)| k.eq_ignore_ascii_case("manifest.json"))
             .and_then(|(_, b)| {
-                let text = String::from_utf8_lossy(b);
+                let text = String::from_utf8_lossy(b.bytes()?);
                 serde_json::from_str::<Manifest>(text.trim_start_matches('\u{feff}')).ok()
             })
             .map(|m| m.version_number)
@@ -412,10 +481,7 @@ fn melonloader_pack(
 /// r2modman does: the package's `UserData/` goes to `UserData/<Owner-Name>/`, everything else
 /// to `Mods/<Owner-Name>/`, keeping its paths. The package's own files go too: MelonLoader
 /// only loads a mod folder that has a `manifest.json`.
-fn recursive_melonloader_mod(
-    files: BTreeMap<String, Vec<u8>>,
-    full_name: &str,
-) -> Result<BTreeMap<String, Vec<u8>>> {
+fn recursive_melonloader_mod(files: Files, full_name: &str) -> Result<Files> {
     let mut out = BTreeMap::new();
     for (path, body) in files {
         let lower = path.to_lowercase();
@@ -437,10 +503,7 @@ fn recursive_melonloader_mod(
 
 /// Lays out the Lovely package as r2modman does: its proxy DLL at the zip's root goes to the
 /// game folder's root, its `lovely/` folder to `mods/lovely/`. The rest is left out.
-fn lovely_pack(
-    files: BTreeMap<String, Vec<u8>>,
-    full_name: &str,
-) -> Result<BTreeMap<String, Vec<u8>>> {
+fn lovely_pack(files: Files, full_name: &str) -> Result<Files> {
     let mut out = BTreeMap::new();
     for (path, body) in files {
         let lower = path.to_lowercase();
@@ -462,11 +525,8 @@ fn lovely_pack(
 
 /// Lays out a mod for a Lovely game as r2modman does: the whole package, its own files
 /// included, in `mods/<Owner-Name>/` (Lovely needs each mod in its own folder).
-fn lovely_mod(
-    files: BTreeMap<String, Vec<u8>>,
-    full_name: &str,
-) -> Result<BTreeMap<String, Vec<u8>>> {
-    let out: BTreeMap<String, Vec<u8>> = files
+fn lovely_mod(files: Files, full_name: &str) -> Result<Files> {
+    let out: Files = files
         .into_iter()
         .map(|(path, body)| (format!("mods/{full_name}/{path}"), body))
         .collect();
@@ -483,11 +543,7 @@ fn lovely_mod(
 /// Lays out the Rivet package as r2modman does: its proxy, `Rivet.ini` and `Rivet/` folder,
 /// from the package's `RivetPack/` (which r2modman reads, whatever Thunderstore's data names
 /// as its root folder), go to the game folder's root. The rest is left out.
-fn rivet_pack(
-    files: BTreeMap<String, Vec<u8>>,
-    full_name: &str,
-    root_folder: &str,
-) -> Result<BTreeMap<String, Vec<u8>>> {
+fn rivet_pack(files: Files, full_name: &str, root_folder: &str) -> Result<Files> {
     let in_pack = files
         .keys()
         .any(|k| k.to_ascii_lowercase().starts_with("rivetpack/"));
@@ -522,11 +578,7 @@ fn rivet_pack(
 
 /// Lays out the MIO Mod Loader package as r2modman does: its proxy and `mio-mod-loader/`
 /// (under the package's root folder) go to the game folder's root. The rest is left out.
-fn mio_pack(
-    files: BTreeMap<String, Vec<u8>>,
-    full_name: &str,
-    root_folder: &str,
-) -> Result<BTreeMap<String, Vec<u8>>> {
+fn mio_pack(files: Files, full_name: &str, root_folder: &str) -> Result<Files> {
     let root = match root_folder.trim_matches('/') {
         "" => String::new(),
         r => format!("{}/", r.to_ascii_lowercase()),
@@ -557,7 +609,7 @@ fn mio_pack(
 
 /// Lays out a mod for the MIO Mod Loader as r2modman does: the folder holding its
 /// `mod.json` (the shallowest; the package's root included) goes to `mods/<Owner-Name>/`.
-fn mio_mod(files: BTreeMap<String, Vec<u8>>, full_name: &str) -> Result<BTreeMap<String, Vec<u8>>> {
+fn mio_mod(files: Files, full_name: &str) -> Result<Files> {
     let folder = files
         .keys()
         .filter_map(|k| {
@@ -600,11 +652,8 @@ fn mio_mod(files: BTreeMap<String, Vec<u8>>, full_name: &str) -> Result<BTreeMap
 /// Lays out the Unity Mod Manager package as r2modman does: `UMM/Core/` and Unity Doorstop's
 /// files (its proxy, config, version and `doorstop_libs/`) keep their place. The rest
 /// (`run_umm.sh`, for Linux, among it) is left out.
-fn umm_pack(
-    files: BTreeMap<String, Vec<u8>>,
-    full_name: &str,
-) -> Result<BTreeMap<String, Vec<u8>>> {
-    let out: BTreeMap<String, Vec<u8>> = files
+fn umm_pack(files: Files, full_name: &str) -> Result<Files> {
+    let out: Files = files
         .into_iter()
         .filter(|(path, _)| {
             let lower = path.to_ascii_lowercase();
@@ -627,11 +676,7 @@ fn umm_pack(
 /// Lays out the Return of Modding package (or Hell2Modding) as r2modman does: what its root
 /// folder holds, its proxy DLL, goes to the game folder's root; UMM moves the proxy next to
 /// the game's exe when deploying. The package's own files are left out.
-fn rom_pack(
-    files: BTreeMap<String, Vec<u8>>,
-    full_name: &str,
-    root_folder: &str,
-) -> Result<BTreeMap<String, Vec<u8>>> {
+fn rom_pack(files: Files, full_name: &str, root_folder: &str) -> Result<Files> {
     let root = match root_folder.trim_matches('/') {
         "" => String::new(),
         r => format!("{}/", r.to_ascii_lowercase()),
@@ -667,9 +712,9 @@ fn rom_pack(
 /// `config/` folders each go to the loader's folder of that name, in `<Owner-Name>/` (the
 /// mod's GUID to the loader); everything else, its `manifest.json` included (the loader reads
 /// it), goes to `plugins/<Owner-Name>/`.
-fn rom_mod(files: BTreeMap<String, Vec<u8>>, full_name: &str) -> Result<BTreeMap<String, Vec<u8>>> {
+fn rom_mod(files: Files, full_name: &str) -> Result<Files> {
     let dir = umm_gamedef::ROM_DIR;
-    let out: BTreeMap<String, Vec<u8>> = files
+    let out: Files = files
         .into_iter()
         .map(|(path, body)| {
             let inner = path
@@ -704,11 +749,7 @@ fn rom_mod(files: BTreeMap<String, Vec<u8>>, full_name: &str) -> Result<BTreeMap
 /// Lays out the Godot Mod Loader package as r2modman does: its `addons/mod_loader/` and
 /// `addons/JSON_Schema_Validator/` folders (under the package's root folder). The rest is
 /// left out.
-fn godotml_pack(
-    files: BTreeMap<String, Vec<u8>>,
-    full_name: &str,
-    root_folder: &str,
-) -> Result<BTreeMap<String, Vec<u8>>> {
+fn godotml_pack(files: Files, full_name: &str, root_folder: &str) -> Result<Files> {
     let root = match root_folder.trim_matches('/') {
         "" => String::new(),
         r => format!("{}/", r.to_ascii_lowercase()),
@@ -736,11 +777,7 @@ fn godotml_pack(
 
 /// Lays out the GDWeave package as r2modman does: its proxy DLL and its `GDWeave/` folder
 /// (under the package's root folder) keep their place. The rest is left out.
-fn gdweave_pack(
-    files: BTreeMap<String, Vec<u8>>,
-    full_name: &str,
-    root_folder: &str,
-) -> Result<BTreeMap<String, Vec<u8>>> {
+fn gdweave_pack(files: Files, full_name: &str, root_folder: &str) -> Result<Files> {
     let root = match root_folder.trim_matches('/') {
         "" => String::new(),
         r => format!("{}/", r.to_ascii_lowercase()),
@@ -778,10 +815,7 @@ fn gdweave_pack(
 /// Lays out a mod for a GDWeave game as r2modman does: the folder holding the mod's own
 /// `manifest.json` (not Thunderstore's, at the zip's root), the shallowest one, goes to
 /// `GDWeave/mods/`, keeping its name (GDWeave expects it to match the mod's id).
-fn gdweave_mod(
-    files: BTreeMap<String, Vec<u8>>,
-    full_name: &str,
-) -> Result<BTreeMap<String, Vec<u8>>> {
+fn gdweave_mod(files: Files, full_name: &str) -> Result<Files> {
     let folder = files
         .keys()
         .filter_map(|k| {
@@ -813,11 +847,7 @@ fn gdweave_mod(
 /// Lays out Shimloader's pack as r2modman does: the proxy DLL at the zip's root, UE4SS and
 /// its settings go next to the game's real exe (`<project>/Binaries/Win64`); UE4SS's own
 /// mods go to Shimloader's mod folder. Everything else in the zip is left out.
-fn shimloader_pack(
-    files: BTreeMap<String, Vec<u8>>,
-    full_name: &str,
-    project: &str,
-) -> Result<BTreeMap<String, Vec<u8>>> {
+fn shimloader_pack(files: Files, full_name: &str, project: &str) -> Result<Files> {
     let bad = |m: &str| SourceError::Data {
         site: Site::Thunderstore,
         what: format!("{full_name} (mod loader)"),
@@ -854,15 +884,40 @@ fn shimloader_pack(
     Ok(out)
 }
 
-/// Writes planned files under `dir`.
-pub fn write(files: &BTreeMap<String, Vec<u8>>, dir: &Path) -> Result<()> {
+/// Writes planned files under `dir`, unpacking each from the zip they were planned from.
+pub fn write<R: Read + Seek>(files: &Files, zip: ZipArchive<R>, dir: &Path) -> Result<()> {
+    let mut zip = zip;
+    let mut whole = Vec::new();
     for (rel, body) in files {
         let rel = RelPath::parse(rel).map_err(|e| SourceError::Invalid(format!("{rel}: {e}")))?;
         let p = rel.to_path(dir);
         if let Some(parent) = p.parent() {
             fs::create_dir_all(parent).map_err(io_err(format!("creating {}", parent.display())))?;
         }
-        fs::write(&p, body).map_err(io_err(format!("writing {}", p.display())))?;
+        let mut out = fs::File::create(&p).map_err(io_err(format!("creating {}", p.display())))?;
+        match body {
+            Body::Bytes(b) => std::io::Write::write_all(&mut out, b)
+                .map_err(io_err(format!("writing {}", p.display())))?,
+            Body::Entry(i) => {
+                let mut f = zip.by_index(*i).map_err(|e| bad_zip(e.to_string()))?;
+                std::io::copy(&mut f, &mut out)
+                    .map_err(io_err(format!("writing {}", p.display())))?;
+            }
+            // Written last: the zip is let go to copy it.
+            Body::Zip => whole.push(p),
+        }
+    }
+    if !whole.is_empty() {
+        let mut inner = zip.into_inner();
+        for p in whole {
+            inner
+                .seek(std::io::SeekFrom::Start(0))
+                .map_err(io_err(format!("reading the package for {}", p.display())))?;
+            let mut out =
+                fs::File::create(&p).map_err(io_err(format!("creating {}", p.display())))?;
+            std::io::copy(&mut inner, &mut out)
+                .map_err(io_err(format!("writing {}", p.display())))?;
+        }
     }
     Ok(())
 }
@@ -872,6 +927,54 @@ pub(crate) mod tests {
     use super::*;
     use crate::thunderstore::ecosystem::{tests::SAMPLE, Ecosystem};
     use std::io::Write;
+
+    /// [`plan`] for a zip in memory, each file's bytes read: what [`write`] would write.
+    pub fn plan_bytes(
+        zip: &[u8],
+        full_name: &str,
+        game: &R2modmanGame,
+        loader: Option<&ModloaderPackage>,
+    ) -> Result<BTreeMap<String, Vec<u8>>> {
+        let mut archive = open(Cursor::new(zip))?;
+        let files = plan(&mut archive, full_name, game, loader)?;
+        Ok(files
+            .into_iter()
+            .map(|(k, b)| {
+                let bytes = match b {
+                    Body::Bytes(b) => b,
+                    Body::Zip => zip.to_vec(),
+                    Body::Entry(i) => {
+                        let mut f = archive.by_index(i).unwrap();
+                        let mut buf = Vec::new();
+                        f.read_to_end(&mut buf).unwrap();
+                        buf
+                    }
+                };
+                (k, bytes)
+            })
+            .collect())
+    }
+
+    /// Planned files are unpacked from the zip as they are written: entries, bytes read
+    /// already, and the whole zip for a game that loads packages as zips.
+    #[test]
+    fn writes_planned_files_from_the_zip() {
+        let bytes = zip_of(&[("manifest.json", "{}"), ("plugins/a.dll", "aaa")]);
+        let mut zip = open(Cursor::new(bytes.clone())).unwrap();
+        let mut files = entries(&mut zip).unwrap();
+        assert_eq!(files["manifest.json"], Body::Bytes(b"{}".to_vec()));
+        assert!(matches!(files["plugins/a.dll"], Body::Entry(_)));
+        files.insert("mods/Ann-A.ts.zip".into(), Body::Zip);
+        let tmp = tempfile::tempdir().unwrap();
+        write(&files, zip, tmp.path()).unwrap();
+        assert_eq!(fs::read(tmp.path().join("plugins/a.dll")).unwrap(), b"aaa");
+        assert_eq!(fs::read(tmp.path().join("manifest.json")).unwrap(), b"{}");
+        assert_eq!(
+            fs::read(tmp.path().join("mods/Ann-A.ts.zip")).unwrap(),
+            bytes
+        );
+        assert_eq!(unpacked_size(&open(Cursor::new(bytes)).unwrap()), Some(5));
+    }
 
     pub fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
         let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -906,7 +1009,7 @@ pub(crate) mod tests {
         ]);
         let m = manifest(&zip).unwrap().unwrap();
         assert_eq!(m.dependencies, ["BepInEx-BepInExPack-5.4.2100"]);
-        let out = plan(&zip, "Ann-MoreThings", &rules(), None).unwrap();
+        let out = plan_bytes(&zip, "Ann-MoreThings", &rules(), None).unwrap();
         let keys: Vec<&str> = out.keys().map(String::as_str).collect();
         assert_eq!(
             keys,
@@ -930,7 +1033,7 @@ pub(crate) mod tests {
             ("BepInExPack/doorstop_config.ini", "[General]"),
             ("BepInExPack/BepInEx/core/BepInEx.Preloader.dll", "p"),
         ]);
-        let out = plan(
+        let out = plan_bytes(
             &zip,
             "BepInEx-BepInExPack",
             &rules(),
@@ -967,7 +1070,7 @@ pub(crate) mod tests {
             root_folder: String::new(),
             loader: "shimloader".into(),
         };
-        let out = plan(&zip, "Thunderstore-unreal_shimloader", &game, Some(&pack)).unwrap();
+        let out = plan_bytes(&zip, "Thunderstore-unreal_shimloader", &game, Some(&pack)).unwrap();
         let keys: Vec<&str> = out.keys().map(String::as_str).collect();
         assert_eq!(
             keys,
@@ -982,7 +1085,7 @@ pub(crate) mod tests {
         assert_eq!(out["Pal/Binaries/Win64/dwmapi.dll"], b"shim");
 
         game.data_folder_name.clear();
-        assert!(plan(&zip, "Thunderstore-unreal_shimloader", &game, Some(&pack)).is_err());
+        assert!(plan_bytes(&zip, "Thunderstore-unreal_shimloader", &game, Some(&pack)).is_err());
     }
 
     fn shimloader_game() -> R2modmanGame {
@@ -1012,7 +1115,7 @@ pub(crate) mod tests {
             ("RVChat/Scripts/main.lua", "m"),
             ("RVChat/Scripts/rvchat_core.lua", "r"),
         ]);
-        let out = plan(&zip, "siko-RVChat", &shimloader_game(), None).unwrap();
+        let out = plan_bytes(&zip, "siko-RVChat", &shimloader_game(), None).unwrap();
         let keys: Vec<&str> = out.keys().map(String::as_str).collect();
         assert_eq!(
             keys,
@@ -1032,7 +1135,7 @@ pub(crate) mod tests {
             ("pak/Blue.pak", "p"),
             ("cfg/a.cfg", "c"),
         ]);
-        let out = plan(&zip, "Ann-Two", &shimloader_game(), None).unwrap();
+        let out = plan_bytes(&zip, "Ann-Two", &shimloader_game(), None).unwrap();
         let keys: Vec<&str> = out.keys().map(String::as_str).collect();
         assert_eq!(
             keys,
@@ -1076,7 +1179,7 @@ pub(crate) mod tests {
                 {"route": "UserData", "trackingMethod": "state"}]"#,
         )
         .unwrap();
-        let out = plan(
+        let out = plan_bytes(
             &pack("0.6.1"),
             "LavaGang-MelonLoader",
             &bonelab,
@@ -1092,7 +1195,7 @@ pub(crate) mod tests {
             ]
         );
         let zip = zip_of(&[("A.dll", "a"), ("Z.lib.dll", "z"), ("UserData/a.cfg", "c")]);
-        let out = plan(&zip, "Ann-A", &bonelab, None).unwrap();
+        let out = plan_bytes(&zip, "Ann-A", &bonelab, None).unwrap();
         assert_eq!(
             keys(&out),
             ["Mods/A.dll", "UserData/a.cfg", "UserLibs/Z.lib.dll"]
@@ -1103,7 +1206,7 @@ pub(crate) mod tests {
         schedule.package_loader = "recursive-melonloader".into();
         schedule.install_rules.clear();
         let recursive = entry("recursive-melonloader");
-        let out = plan(
+        let out = plan_bytes(
             &pack("0.7.3"),
             "LavaGang-MelonLoader",
             &schedule,
@@ -1114,7 +1217,7 @@ pub(crate) mod tests {
             keys(&out),
             ["MelonLoader/net6/MelonLoader.dll", "version.dll"]
         );
-        let err = plan(
+        let err = plan_bytes(
             &pack("0.6.6"),
             "LavaGang-MelonLoader",
             &schedule,
@@ -1141,17 +1244,17 @@ pub(crate) mod tests {
             ("winmm.dll", "p"),
             ("lovely/config.toml", "c"),
         ]);
-        let out = plan(&pack, "Thunderstore-lovely", &balatro, Some(&entry)).unwrap();
+        let out = plan_bytes(&pack, "Thunderstore-lovely", &balatro, Some(&entry)).unwrap();
         assert_eq!(keys(&out), ["mods/lovely/config.toml", "winmm.dll"]);
         let empty = zip_of(&[("manifest.json", "{}"), ("lovely/config.toml", "c")]);
-        assert!(plan(&empty, "Thunderstore-lovely", &balatro, Some(&entry)).is_err());
+        assert!(plan_bytes(&empty, "Thunderstore-lovely", &balatro, Some(&entry)).is_err());
 
         let zip = zip_of(&[
             ("manifest.json", "{}"),
             ("lovely.toml", "l"),
             ("src/core.lua", "s"),
         ]);
-        let out = plan(&zip, "Steamodded-smods", &balatro, None).unwrap();
+        let out = plan_bytes(&zip, "Steamodded-smods", &balatro, None).unwrap();
         assert_eq!(
             keys(&out),
             [
@@ -1180,7 +1283,7 @@ pub(crate) mod tests {
             ("RivetPack/Rivet/Loader.dll", "l"),
             ("RivetPack/Rivet/Mods/.keep", ""),
         ]);
-        let out = plan(&pack, "ReDoIngMods-Rivet", &sm, Some(&entry)).unwrap();
+        let out = plan_bytes(&pack, "ReDoIngMods-Rivet", &sm, Some(&entry)).unwrap();
         assert_eq!(
             keys(&out),
             [
@@ -1191,12 +1294,12 @@ pub(crate) mod tests {
             ]
         );
         let empty = zip_of(&[("RivetPack/version.dll", "p")]);
-        assert!(plan(&empty, "ReDoIngMods-Rivet", &sm, Some(&entry)).is_err());
+        assert!(plan_bytes(&empty, "ReDoIngMods-Rivet", &sm, Some(&entry)).is_err());
 
         // A mod: the whole package, in its own folder.
         let zip = zip_of(&[("manifest.json", "{}"), ("Mine.dll", "d")]);
         assert_eq!(
-            keys(&plan(&zip, "Me-Mine", &sm, None).unwrap()),
+            keys(&plan_bytes(&zip, "Me-Mine", &sm, None).unwrap()),
             [
                 "Rivet/Mods/Me-Mine/Mine.dll",
                 "Rivet/Mods/Me-Mine/manifest.json"
@@ -1225,7 +1328,7 @@ pub(crate) mod tests {
             ),
             ("MioModLoader/INSTALL.txt", "i"),
         ]);
-        let out = plan(&pack, "MIO_Modding-MioModLoader", &mio, Some(&entry)).unwrap();
+        let out = plan_bytes(&pack, "MIO_Modding-MioModLoader", &mio, Some(&entry)).unwrap();
         assert_eq!(
             keys(&out),
             [
@@ -1235,7 +1338,7 @@ pub(crate) mod tests {
             ]
         );
         let empty = zip_of(&[("MioModLoader/winhttp.dll", "p")]);
-        assert!(plan(&empty, "MIO_Modding-MioModLoader", &mio, Some(&entry)).is_err());
+        assert!(plan_bytes(&empty, "MIO_Modding-MioModLoader", &mio, Some(&entry)).is_err());
 
         // The folder with the mod's mod.json, wherever it is; Thunderstore's own files only
         // when they are in it.
@@ -1261,13 +1364,13 @@ pub(crate) mod tests {
                 (&format!("{prefix}Mine.dll"), "d"),
             ]);
             assert_eq!(
-                keys(&plan(&zip, "Me-Mine", &mio, None).unwrap()),
+                keys(&plan_bytes(&zip, "Me-Mine", &mio, None).unwrap()),
                 expected,
                 "{prefix}"
             );
         }
         let none = zip_of(&[("manifest.json", "{}"), ("Mine.dll", "d")]);
-        assert!(plan(&none, "Me-Mine", &mio, None).is_err());
+        assert!(plan_bytes(&none, "Me-Mine", &mio, None).is_err());
     }
 
     #[test]
@@ -1289,7 +1392,7 @@ pub(crate) mod tests {
             (".doorstop_version", "4"),
             ("run_umm.sh", "s"),
         ]);
-        let out = plan(&pack, "UMM-UMM", &adofai, Some(&entry)).unwrap();
+        let out = plan_bytes(&pack, "UMM-UMM", &adofai, Some(&entry)).unwrap();
         assert_eq!(
             keys(&out),
             [
@@ -1301,7 +1404,7 @@ pub(crate) mod tests {
             ]
         );
         let empty = zip_of(&[("winhttp.dll", "p")]);
-        assert!(plan(&empty, "UMM-UMM", &adofai, Some(&entry)).is_err());
+        assert!(plan_bytes(&empty, "UMM-UMM", &adofai, Some(&entry)).is_err());
     }
 
     #[test]
@@ -1320,7 +1423,7 @@ pub(crate) mod tests {
             ("CHANGELOG.md", "c"),
             ("ReturnOfModdingPack/version.dll", "p"),
         ]);
-        let out = plan(
+        let out = plan_bytes(
             &pack,
             "ReturnOfModding-ReturnOfModding",
             &rorr,
@@ -1329,10 +1432,10 @@ pub(crate) mod tests {
         .unwrap();
         assert_eq!(keys(&out), ["version.dll"]);
         let hell2 = zip_of(&[("ReturnOfModdingPack/d3d12.dll", "p")]);
-        let out = plan(&hell2, "Hell2Modding-Hell2Modding", &rorr, Some(&entry)).unwrap();
+        let out = plan_bytes(&hell2, "Hell2Modding-Hell2Modding", &rorr, Some(&entry)).unwrap();
         assert_eq!(keys(&out), ["d3d12.dll"]);
         let empty = zip_of(&[("manifest.json", "{}")]);
-        assert!(plan(
+        assert!(plan_bytes(
             &empty,
             "ReturnOfModding-ReturnOfModding",
             &rorr,
@@ -1349,7 +1452,7 @@ pub(crate) mod tests {
             ("plugins_data/sprites/a.png", "a"),
             ("config/defaults.cfg", "c"),
         ]);
-        let out = plan(&zip, "Me-Mine", &rorr, None).unwrap();
+        let out = plan_bytes(&zip, "Me-Mine", &rorr, None).unwrap();
         assert_eq!(
             keys(&out),
             [
@@ -1363,7 +1466,7 @@ pub(crate) mod tests {
         );
         // Already laid out from the loader's folder.
         let zip = zip_of(&[("ReturnOfModding/plugins/main.lua", "m")]);
-        let out = plan(&zip, "Me-Mine", &rorr, None).unwrap();
+        let out = plan_bytes(&zip, "Me-Mine", &rorr, None).unwrap();
         assert_eq!(keys(&out), ["ReturnOfModding/plugins/Me-Mine/main.lua"]);
     }
 
@@ -1383,7 +1486,7 @@ pub(crate) mod tests {
             ("addons/JSON_Schema_Validator/v.gd", "v"),
             ("README.md", "r"),
         ]);
-        let out = plan(&pack, "GodotModding-GodotModLoader", &brotato, Some(&entry)).unwrap();
+        let out = plan_bytes(&pack, "GodotModding-GodotModLoader", &brotato, Some(&entry)).unwrap();
         assert_eq!(
             keys(&out),
             [
@@ -1392,7 +1495,7 @@ pub(crate) mod tests {
             ]
         );
         let empty = zip_of(&[("manifest.json", "{}")]);
-        assert!(plan(
+        assert!(plan_bytes(
             &empty,
             "GodotModding-GodotModLoader",
             &brotato,
@@ -1410,7 +1513,7 @@ pub(crate) mod tests {
                 install_rules: rules,
                 ..brotato.clone()
             };
-            let out = plan(&zip, "Me-Mine", &game, None).unwrap();
+            let out = plan_bytes(&zip, "Me-Mine", &game, None).unwrap();
             assert_eq!(keys(&out), ["mods/Me-Mine.ts.zip"]);
             assert_eq!(out["mods/Me-Mine.ts.zip"], zip);
         }
@@ -1434,7 +1537,7 @@ pub(crate) mod tests {
             ("GDWeave/core/GDWeave.dll", "c"),
             ("GDWeave/mods/.keep", ""),
         ]);
-        let out = plan(&pack, "NotNet-GDWeave", &webfishing, Some(&entry)).unwrap();
+        let out = plan_bytes(&pack, "NotNet-GDWeave", &webfishing, Some(&entry)).unwrap();
         assert_eq!(
             keys(&out),
             [
@@ -1444,7 +1547,7 @@ pub(crate) mod tests {
             ]
         );
         let no_core = zip_of(&[("manifest.json", "{}"), ("winmm.dll", "p")]);
-        assert!(plan(&no_core, "NotNet-GDWeave", &webfishing, Some(&entry)).is_err());
+        assert!(plan_bytes(&no_core, "NotNet-GDWeave", &webfishing, Some(&entry)).is_err());
 
         // The mod's folder, wherever it is in the zip; Thunderstore's own files left out.
         for prefix in ["GDWeave/mods/", "", "stuff/"] {
@@ -1455,7 +1558,7 @@ pub(crate) mod tests {
                 (&format!("{prefix}Lure/Lure.dll"), "d"),
                 (&format!("{prefix}Lure/assets/a.pck"), "p"),
             ]);
-            let out = plan(&zip, "Sulayre-Lure", &webfishing, None).unwrap();
+            let out = plan_bytes(&zip, "Sulayre-Lure", &webfishing, None).unwrap();
             assert_eq!(
                 keys(&out),
                 [
@@ -1467,12 +1570,12 @@ pub(crate) mod tests {
             );
         }
         let none = zip_of(&[("manifest.json", "{}"), ("Lure.dll", "d")]);
-        assert!(plan(&none, "Sulayre-Lure", &webfishing, None).is_err());
+        assert!(plan_bytes(&none, "Sulayre-Lure", &webfishing, None).is_err());
     }
 
     #[test]
     fn unsafe_paths_are_refused() {
         let zip = zip_of(&[("../evil.dll", "x")]);
-        assert!(plan(&zip, "A-B", &rules(), None).is_err());
+        assert!(plan_bytes(&zip, "A-B", &rules(), None).is_err());
     }
 }

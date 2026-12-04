@@ -187,6 +187,9 @@ pub struct ImportOptions {
     /// Files kept beside the mod in `package/`, by plain file name (a Thunderstore package's
     /// manifest, icon and readme). Never deployed; names with a path in them are ignored.
     pub package_files: std::collections::BTreeMap<String, Vec<u8>>,
+    /// The source is a folder UMM laid out for this import (on the data folder's drive): it
+    /// is moved into the store, not copied, so the files take their space once.
+    pub move_source: bool,
 }
 
 /// Writes `opts.package_files` into the staged mod's `package/` folder.
@@ -328,7 +331,13 @@ fn stage_mod(
     opts: &ImportOptions,
 ) -> Result<ModMeta> {
     let content = staging.join("content");
-    if src.is_dir() {
+    if src.is_dir() && opts.move_source {
+        fs::create_dir_all(staging).ctx(|| format!("creating {}", staging.display()))?;
+        // Another drive, or something in the way: copied after all.
+        if fsutil::rename_dir(src, &content).is_err() {
+            copy_tree(src, &content)?;
+        }
+    } else if src.is_dir() {
         copy_tree(src, &content)?;
     } else {
         match archive_kind(src) {
@@ -920,6 +929,34 @@ mod tests {
         let data = DataDir::open(tmp.path().join("data")).unwrap();
         let g = data.game("g");
         (tmp, g)
+    }
+
+    /// A folder UMM laid out for an import is moved into the store, not copied.
+    #[test]
+    fn a_staged_folder_is_moved_into_the_store() {
+        let (tmp, g) = game();
+        let src = tmp.path().join("staged");
+        fs::create_dir_all(src.join("BepInEx/plugins")).unwrap();
+        fs::write(src.join("BepInEx/plugins/a.dll"), "a").unwrap();
+        let meta = import_mod(
+            &g,
+            &src,
+            &ImportOptions {
+                id: Some("moved".into()),
+                move_source: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            meta.files.keys().collect::<Vec<_>>(),
+            ["BepInEx/plugins/a.dll"]
+        );
+        assert!(g
+            .mod_files_dir("moved")
+            .join("BepInEx/plugins/a.dll")
+            .is_file());
+        assert!(!src.join("BepInEx").exists(), "moved, not copied");
     }
 
     /// Mods' metadata is kept as read, but any change to the store shows at once, made by

@@ -553,8 +553,12 @@ impl Session {
         progress: &mut dyn FnMut(&str),
     ) -> Result<PathBuf> {
         fs::create_dir_all(dir).ctx(|| format!("creating {}", dir.display()))?;
-        let zip = dir.join(format!("{}-{version}.zip", pkg.full_name));
         let label = format!("{} {version}", pkg.name);
+        if let Some(size) = pkg.version(version).map(|v| v.size).filter(|s| *s > 0) {
+            fsutil::check_space(dir, size, &format!("downloading {label}"))
+                .map_err(|e| CoreError::Invalid(e.to_string()))?;
+        }
+        let zip = dir.join(format!("{}-{version}.zip", pkg.full_name));
         self.http()
             .download(
                 &pkg.download_url(version),
@@ -959,10 +963,19 @@ impl Session {
                 Some(z) => z,
                 None => self.download_package(pkg, &step.version, &downloads.0, progress)?,
             };
-            let zip = fs::read(&zip_file).ctx(|| format!("reading {}", zip_file.display()))?;
             progress(&format!("Installing {} {}", pkg.name, step.version));
-            self.store_package(id, &community, m, &eco, pkg, &step.version, &zip, as_latest)?;
-            drop(zip);
+            let zip =
+                fs::File::open(&zip_file).ctx(|| format!("reading {}", zip_file.display()))?;
+            self.store_package(
+                id,
+                &community,
+                m,
+                &eco,
+                pkg,
+                &step.version,
+                std::io::BufReader::new(zip),
+                as_latest,
+            )?;
             let _ = fs::remove_file(&zip_file);
             report.installed.push((
                 step.full_name.clone(),
@@ -1348,7 +1361,7 @@ impl Session {
         eco: &Ecosystem,
         pkg: &Package,
         version: &str,
-        zip: &[u8],
+        zip: impl std::io::Read + std::io::Seek,
         as_latest: bool,
     ) -> Result<()> {
         let game = self.data.game(id);
@@ -1365,12 +1378,19 @@ impl Session {
                 )));
             }
         }
-        let manifest = layout::manifest(zip)?.unwrap_or_default();
+        let mut zip = layout::open(zip)?;
+        let manifest = layout::manifest_in(&mut zip)?.unwrap_or_default();
         let loader = eco.modloader_for(&pkg.full_name, m.loader());
-        let files = layout::plan(zip, &pkg.full_name, m.r2, loader)?;
+        let files = layout::plan(&mut zip, &pkg.full_name, m.r2, loader)?;
+        let package_files = layout::package_files(&mut zip)?;
+        // Unpacked once into staging, then moved into the store.
+        if let Some(size) = layout::unpacked_size(&zip) {
+            fsutil::check_space(game.root(), size, &format!("{} {version}", pkg.name))
+                .map_err(|e| CoreError::Invalid(e.to_string()))?;
+        }
         let staging = game.staging_dir().join(fsutil::unique_suffix());
         let result = (|| -> Result<()> {
-            layout::write(&files, &staging)?;
+            layout::write(&files, zip, &staging)?;
             let opts = ImportOptions {
                 id: Some(mod_id.clone()),
                 name: Some(pkg.name.replace('_', " ")),
@@ -1395,7 +1415,8 @@ impl Session {
                 gamebanana: None,
                 replace: true,
                 keep_replaced: true,
-                package_files: layout::package_files(zip)?,
+                package_files,
+                move_source: true,
             };
             if as_latest {
                 umm_store::import_mod(&game, &staging, &opts)?;

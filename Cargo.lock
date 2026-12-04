@@ -4363,6 +4363,7 @@ dependencies = [
  "crc32fast",
  "deflate64",
  "dirs",
+ "libc",
  "lzma-rust2",
  "ruzstd",
  "serde",
@@ -4374,6 +4375,7 @@ dependencies = [
  "umm-gamedef",
  "unrar",
  "walkdir",
+ "windows-sys 0.61.2",
  "zip",
 ]
 

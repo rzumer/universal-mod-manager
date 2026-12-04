@@ -109,6 +109,68 @@ fn remove_dirs(dir: &Path) {
     let _ = fs::remove_dir(dir);
 }
 
+/// The space free for this user on the drive holding `path` (an existing file or folder), in
+/// bytes; `None` when the system does not say.
+pub fn free_space(path: &Path) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+        let mut free = 0u64;
+        // SAFETY: a NUL-terminated path, and a pointer to a u64 for the one answer asked for.
+        let ok = unsafe {
+            windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
+                wide.as_ptr(),
+                &mut free,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        (ok != 0).then_some(free)
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let c = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
+        let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+        // SAFETY: a NUL-terminated path, and a statvfs for the answer.
+        if unsafe { libc::statvfs(c.as_ptr(), &mut st) } != 0 {
+            return None;
+        }
+        // The fields' types differ between systems: a plain u64 on 64-bit Linux.
+        #[allow(clippy::unnecessary_cast)]
+        let free = (st.f_bavail as u64).saturating_mul(st.f_frsize as u64);
+        Some(free)
+    }
+    #[cfg(not(any(windows, unix)))]
+    {
+        let _ = path;
+        None
+    }
+}
+
+/// Refuses to go on when the drive holding `path` has less than `need` bytes free, with a
+/// message saying what for (`what`). Goes on when the system does not say.
+pub fn check_space(path: &Path, need: u64, what: &str) -> io::Result<()> {
+    // Some room left over: the file system's own, and files rounded up to its blocks.
+    let need = need.saturating_add(need / 20).saturating_add(16 << 20);
+    match free_space(path) {
+        Some(free) if free < need => {
+            let mb = |n: u64| n.div_ceil(1 << 20);
+            Err(io::Error::new(
+                io::ErrorKind::StorageFull,
+                format!(
+                    "not enough free space for {what}: it needs about {} MB, and the drive of {} has {} MB free",
+                    mb(need),
+                    path.display(),
+                    mb(free)
+                ),
+            ))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// When a file was last changed, as time since the Unix epoch: zero when the system does not
 /// say.
 pub fn modified(meta: &fs::Metadata) -> std::time::Duration {
@@ -256,6 +318,22 @@ pub fn count_files(dir: &Path) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The drive's free space is known, and more than it has is refused with what for.
+    #[test]
+    fn refuses_what_the_drive_cannot_hold() {
+        let tmp = tempfile::tempdir().unwrap();
+        let free = free_space(tmp.path()).expect("the system says");
+        assert!(free > 0);
+        check_space(tmp.path(), 1, "a small file").unwrap();
+        let e = check_space(tmp.path(), free, "Big_Pack 1.0").unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::StorageFull);
+        assert!(
+            e.to_string()
+                .contains("not enough free space for Big_Pack 1.0"),
+            "{e}"
+        );
+    }
 
     #[test]
     fn renames_a_folder() {

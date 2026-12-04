@@ -181,6 +181,14 @@ pub struct GameStatus {
     pub profile_mod_counts: std::collections::BTreeMap<String, usize>,
 }
 
+/// A Thunderstore package zip imported by hand, laid out for its game.
+struct LocalPackage {
+    files: umm_sources::thunderstore::layout::Files,
+    zip: zip::ZipArchive<std::io::BufReader<fs::File>>,
+    manifest: umm_sources::thunderstore::layout::Manifest,
+    package_files: std::collections::BTreeMap<String, Vec<u8>>,
+}
+
 pub struct Session {
     data: DataDir,
     http: Arc<dyn Http>,
@@ -515,11 +523,21 @@ impl Session {
         }
         let meta = match self.thunderstore_layout(&def.def, src)? {
             // A Thunderstore package zip, for a game set up that way: lay it out like one.
-            Some((files, manifest, package_files)) => {
+            Some(LocalPackage {
+                files,
+                zip,
+                manifest,
+                package_files,
+            }) => {
+                if let Some(size) = umm_sources::thunderstore::layout::unpacked_size(&zip) {
+                    umm_store::fsutil::check_space(game.root(), size, &manifest.name)
+                        .map_err(|e| CoreError::Invalid(e.to_string()))?;
+                }
                 let staging = game.staging_dir().join(umm_store::fsutil::unique_suffix());
                 let result = (|| -> Result<ModMeta> {
-                    umm_sources::thunderstore::layout::write(&files, &staging)?;
+                    umm_sources::thunderstore::layout::write(&files, zip, &staging)?;
                     opts.package_files = package_files;
+                    opts.move_source = true;
                     opts.name = opts.name.or(Some(manifest.name.replace('_', " ")));
                     if !manifest.version_number.is_empty() {
                         opts.version = opts.version.or(Some(manifest.version_number.clone()));
@@ -567,18 +585,7 @@ impl Session {
 
     /// For a game set up with its mod loader from Thunderstore, a `.zip` with a `manifest.json` is
     /// laid out the way Thunderstore packages are. `None` for anything else.
-    #[allow(clippy::type_complexity)]
-    fn thunderstore_layout(
-        &self,
-        def: &GameDef,
-        src: &Path,
-    ) -> Result<
-        Option<(
-            std::collections::BTreeMap<String, Vec<u8>>,
-            umm_sources::thunderstore::layout::Manifest,
-            std::collections::BTreeMap<String, Vec<u8>>,
-        )>,
-    > {
+    fn thunderstore_layout(&self, def: &GameDef, src: &Path) -> Result<Option<LocalPackage>> {
         let ts = def.ts_loader().is_some();
         let zip = src
             .extension()
@@ -586,8 +593,10 @@ impl Session {
         let (true, true, Some(community)) = (ts, zip, def.community()) else {
             return Ok(None);
         };
-        let bytes = fs::read(src).ctx(|| format!("reading {}", src.display()))?;
-        let Some(manifest) = umm_sources::thunderstore::layout::manifest(&bytes)? else {
+        use umm_sources::thunderstore::layout;
+        let file = fs::File::open(src).ctx(|| format!("reading {}", src.display()))?;
+        let mut zip = layout::open(std::io::BufReader::new(file))?;
+        let Some(manifest) = layout::manifest_in(&mut zip)? else {
             return Ok(None);
         };
         let eco = self.ecosystem(false)?;
@@ -599,9 +608,14 @@ impl Session {
         } else {
             manifest.name.clone()
         };
-        let files = umm_sources::thunderstore::layout::plan(&bytes, &name, m.r2, None)?;
-        let package = umm_sources::thunderstore::layout::package_files(&bytes)?;
-        Ok(Some((files, manifest, package)))
+        let files = layout::plan(&mut zip, &name, m.r2, None)?;
+        let package_files = layout::package_files(&mut zip)?;
+        Ok(Some(LocalPackage {
+            files,
+            zip,
+            manifest,
+            package_files,
+        }))
     }
 
     pub fn mods(&self, id: &str) -> Result<Vec<ModMeta>> {
