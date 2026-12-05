@@ -40,11 +40,18 @@ if (-not (Test-Path $webview)) {
 }
 Write-Host "WebView2 Runtime $((Get-Item $webview).VersionInfo.ProductVersion)"
 
-# What UMM never uses, about 40 MB of the installer: WebView2's own text (its menus and error
+# What UMM never uses, about 55 MB of the installer: WebView2's own text (its menus and error
 # pages) in languages other than English, which it falls back to, as UMM's interface is in
-# English; and Widevine, which plays DRM-protected video.
+# English; Widevine, which plays DRM-protected video; and Edge's extras, which nothing in the
+# runtime links to, only loads or starts for their feature: Copilot, its AI (ONNX), Windows
+# account sign-in (OneAuth), Microsoft-protected documents (MIP), the PDF viewer, IE mode.
 Get-ChildItem (Join-Path $runtime "Locales") -Exclude "en-US.pak" | Remove-Item -Force
-Remove-Item -Recurse -Force (Join-Path $runtime "WidevineCdm") -ErrorAction SilentlyContinue
+$unused = "WidevineCdm", "mscopilot.exe", "copilotapp.exe", "unified_copilot_telemetry.dll",
+    "onnxruntime.dll", "oneauth.dll", "mip_core_gn.dll", "mspdf.dll", "PdfPreview",
+    "dual_engine_adapter_x64.dll"
+foreach ($u in $unused) {
+    Remove-Item -Recurse -Force (Join-Path $runtime $u) -ErrorAction SilentlyContinue
+}
 
 Push-Location $app
 try {
