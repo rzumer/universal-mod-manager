@@ -6,7 +6,8 @@
 #
 # The runtime is Microsoft's "Fixed Version" one, from the Download section of
 # https://developer.microsoft.com/microsoft-edge/webview2/ (x64). -Cab unpacks it into
-# crates/umm-app/WebView2, which later builds reuse; pass a newer one to update it, as its
+# crates/umm-app/WebView2, which later builds reuse (less what UMM doesn't use, see below);
+# pass a newer one to update it, as its
 # security fixes only reach users with UMM's next release.
 #
 # The installer lands beside the usual one, in target/release/bundle/nsis, named
@@ -38,6 +39,12 @@ if (-not (Test-Path $webview)) {
     throw "no WebView2 runtime in ${runtime}: pass -Cab with Microsoft's Fixed Version Runtime"
 }
 Write-Host "WebView2 Runtime $((Get-Item $webview).VersionInfo.ProductVersion)"
+
+# What UMM never uses, about 40 MB of the installer: WebView2's own text (its menus and error
+# pages) in languages other than English, which it falls back to, as UMM's interface is in
+# English; and Widevine, which plays DRM-protected video.
+Get-ChildItem (Join-Path $runtime "Locales") -Exclude "en-US.pak" | Remove-Item -Force
+Remove-Item -Recurse -Force (Join-Path $runtime "WidevineCdm") -ErrorAction SilentlyContinue
 
 Push-Location $app
 try {
