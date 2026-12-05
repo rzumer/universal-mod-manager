@@ -44,8 +44,9 @@ struct UpdateProgress {
 #[tauri::command]
 pub async fn check_update(state: State<'_, AppState>, prerelease: Option<bool>) -> Res<UpdateDto> {
     let found = state.update.clone();
+    let webview2 = state.webview2;
     blocking(&state, move |s| {
-        let r = s.check_update(prerelease.unwrap_or(false))?;
+        let r = s.check_update(prerelease.unwrap_or(false), webview2)?;
         let dto = UpdateDto {
             current: CURRENT_VERSION.to_string(),
             version: r.as_ref().map(|r| r.version.clone()),

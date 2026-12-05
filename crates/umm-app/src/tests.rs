@@ -78,6 +78,7 @@ fn setup(exe: &str) -> Fx {
         nexus_download: Arc::new(Mutex::new(None)),
         update: Arc::new(Mutex::new(None)),
         window_lost: Arc::new(AtomicBool::new(false)),
+        webview2: false,
     };
     let app = mock_builder()
         .manage(state)

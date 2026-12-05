@@ -890,7 +890,9 @@ fn run(cli: Cli) -> Result<()> {
         }
         Cmd::SelfUpdate { download, pre } => {
             let current = umm_core::update::CURRENT_VERSION;
-            let Some(r) = s.check_update(pre)? else {
+            // The app's usual installer, not the one that brings WebView2 too: which build of
+            // the app is installed is the app's to know.
+            let Some(r) = s.check_update(pre, false)? else {
                 println!("UMM {current} is the latest version");
                 return Ok(());
             };

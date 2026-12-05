@@ -179,6 +179,9 @@ pub struct AppState {
     /// The main window's WebView2 died for good (see [`webview`]): it closes without asking
     /// the page, which cannot answer.
     pub window_lost: Arc<AtomicBool>,
+    /// This build comes with its own WebView2 Runtime, and updates with the installer that
+    /// brings it too.
+    pub webview2: bool,
 }
 
 fn link_in(args: impl IntoIterator<Item = String>) -> Option<String> {
@@ -225,6 +228,12 @@ fn main() {
         std::env::consts::ARCH,
         session.data().root().display()
     ));
+    let context = tauri::generate_context!();
+    // This build comes with its own WebView2 Runtime (see `tauri.webview2.conf.json`).
+    let webview2 = matches!(
+        context.config().bundle.windows.webview_install_mode,
+        tauri::utils::config::WebviewInstallMode::FixedRuntime { .. }
+    );
     let state = AppState {
         session: Arc::new(session),
         active: Arc::new(Mutex::new(None)),
@@ -234,6 +243,7 @@ fn main() {
         nexus_download: Arc::new(Mutex::new(None)),
         update: Arc::new(Mutex::new(None)),
         window_lost: Arc::new(AtomicBool::new(false)),
+        webview2,
     };
     let window_lost = Arc::clone(&state.window_lost);
     let data = state.session.data().root().to_path_buf();
@@ -297,7 +307,7 @@ fn main() {
             }
         })
         .invoke_handler(umm_handlers!())
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building the UMM app");
     // However UMM ends (its window closed, or exiting for an update), the window's place is kept.
     app.run(move |app, event| {

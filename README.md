@@ -60,7 +60,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 
 ## Getting started
 
-1. Download the installer from the [releases](https://github.com/rzumer/universal-mod-manager/releases) and run it.
+1. Download the installer from the [releases](https://github.com/rzumer/universal-mod-manager/releases) and run it. Where Microsoft's WebView2 Runtime, which UMM's window needs, can't be installed or doesn't work, the release's `webview2-setup.exe` installer comes with a copy of its own (much larger).
 2. In UMM, **+ Add from launcher...** lists the games Steam, GOG Galaxy and the Epic Games Launcher have installed, a tab for each; pick some. **+ Add manually...** takes any game folder.
 3. Pick a game. Install mods from the Thunderstore, Nexus Mods or GameBanana tabs, or drop files on the window.
 4. Turn mods on or off and drag them to set their order in the **Mods** tab.
@@ -125,6 +125,6 @@ cargo test --workspace
 
 A development build (a debug build, or one run from Cargo's `target` folder) never checks for or installs updates. Run it with `UMM_DATA` set to a folder of its own, so it doesn't share an installed UMM's data: a newer installed UMM may upgrade that folder past what the development build can read.
 
-Installers come from Tauri's bundler (`cargo install tauri-cli`, then `cargo tauri build` in `crates/umm-app`). On Linux the app needs WebKitGTK (`libwebkit2gtk-4.1-dev` and friends, as for any Tauri app).
+Installers come from Tauri's bundler (`cargo install tauri-cli`, then `cargo tauri build` in `crates/umm-app`). On Linux the app needs WebKitGTK (`libwebkit2gtk-4.1-dev` and friends, as for any Tauri app). `crates/umm-app/webview2-installer.ps1` builds a second Windows installer that comes with its own WebView2 Runtime, for PCs where Microsoft's can't be installed; the script says how.
 
 The pictures in this README are of the interface with sample data. `node crates/umm-app/ui-preview/readme-images.mjs` takes them again, into `docs/images` (it needs Node 22, Edge or Chrome, and ImageMagick).

@@ -89,10 +89,15 @@ pub fn compare_versions(a: &str, b: &str) -> Option<Ordering> {
     Some(x.cmp(&y).then(yp.cmp(&xp)))
 }
 
+/// How the installer that comes with its own WebView2 Runtime ends, which a release may have
+/// beside the usual one. A build from it updates with it, and the usual build with the usual one.
+pub const WEBVIEW2_SETUP_END: &str = "-webview2-setup.exe";
+
 /// The installer UMM can run for this system among a release's files: NSIS's, else the MSI,
 /// on Windows; none elsewhere (Linux packages are updated by their package manager, or the
-/// AppImage by hand).
-fn pick_installer(assets: &[ApiAsset]) -> Option<&ApiAsset> {
+/// AppImage by hand). With `webview2`, for a build that comes with its own WebView2: only the
+/// installer that brings it too, as one without would leave UMM with no window.
+fn pick_installer(assets: &[ApiAsset], webview2: bool) -> Option<&ApiAsset> {
     if !cfg!(windows) {
         return None;
     }
@@ -105,7 +110,10 @@ fn pick_installer(assets: &[ApiAsset]) -> Option<&ApiAsset> {
     let by_end = |end: &str| {
         let candidates: Vec<&ApiAsset> = assets
             .iter()
-            .filter(|a| a.name.to_lowercase().ends_with(end))
+            .filter(|a| {
+                let name = a.name.to_lowercase();
+                name.ends_with(end) && name.ends_with(WEBVIEW2_SETUP_END) == webview2
+            })
             .collect();
         candidates
             .iter()
@@ -133,8 +141,14 @@ fn github(http: &dyn Http, url: &str) -> Result<Option<Vec<u8>>> {
 
 /// The latest release, when it is newer than `current`, with the notes of every release
 /// since `current` (one skipped or missed is in them too). With `prerelease`, pre-releases
-/// count too: the newest of UMM's recent releases, a pre-release or not.
-pub fn check(http: &dyn Http, current: &str, prerelease: bool) -> Result<Option<Release>> {
+/// count too: the newest of UMM's recent releases, a pre-release or not. `webview2` is for a
+/// build that comes with its own WebView2 Runtime (see [`pick_installer`]).
+pub fn check(
+    http: &dyn Http,
+    current: &str,
+    prerelease: bool,
+    webview2: bool,
+) -> Result<Option<Release>> {
     let Some(body) = github(http, RELEASES_LIST)? else {
         return Ok(None);
     };
@@ -158,7 +172,7 @@ pub fn check(http: &dyn Http, current: &str, prerelease: bool) -> Result<Option<
         return Ok(None);
     };
     Ok(Some(Release {
-        installer: pick_installer(&r.assets).map(|a| Installer {
+        installer: pick_installer(&r.assets, webview2).map(|a| Installer {
             name: a.name.clone(),
             url: a.browser_download_url.clone(),
             size: a.size,
@@ -250,12 +264,13 @@ fn no_updates() -> CoreError {
 
 impl crate::Session {
     /// The latest release of UMM, when it is newer than this one; with `prerelease`, a
-    /// pre-release too. Refused in a development build.
-    pub fn check_update(&self, prerelease: bool) -> Result<Option<Release>> {
+    /// pre-release too; with `webview2`, its installer that comes with WebView2 (see
+    /// [`WEBVIEW2_SETUP_END`]). Refused in a development build.
+    pub fn check_update(&self, prerelease: bool, webview2: bool) -> Result<Option<Release>> {
         if is_dev_build() {
             return Err(no_updates());
         }
-        check(self.http(), CURRENT_VERSION, prerelease)
+        check(self.http(), CURRENT_VERSION, prerelease, webview2)
     }
 
     /// Downloads a release's installer into the system's temporary folder (`umm-updates`),
@@ -329,16 +344,19 @@ mod tests {
         ]);
         let http = FakeHttp::default().with(RELEASES_LIST, list.to_string());
         // The draft is no release; the beta is newer than 1.0.1.
-        let r = check(&http, "1.0.0", true).unwrap().unwrap();
+        let r = check(&http, "1.0.0", true, false).unwrap().unwrap();
         assert_eq!(r.version, "1.1.0-beta.2");
         // The stable channel: 1.0.1.
         assert_eq!(
-            check(&http, "1.0.0", false).unwrap().unwrap().version,
+            check(&http, "1.0.0", false, false)
+                .unwrap()
+                .unwrap()
+                .version,
             "1.0.1"
         );
         // Running the beta already, or 1.1.0 itself: nothing newer.
-        assert!(check(&http, "1.1.0-beta.2", true).unwrap().is_none());
-        assert!(check(&http, "1.1.0", true).unwrap().is_none());
+        assert!(check(&http, "1.1.0-beta.2", true, false).unwrap().is_none());
+        assert!(check(&http, "1.1.0", true, false).unwrap().is_none());
     }
 
     #[test]
@@ -358,13 +376,13 @@ mod tests {
             r("v1.1.0", false),
         ]);
         let http = FakeHttp::default().with(RELEASES_LIST, list.to_string());
-        let got = check(&http, "1.0.0", false).unwrap().unwrap();
+        let got = check(&http, "1.0.0", false, false).unwrap().unwrap();
         assert_eq!(got.version, "1.2.0");
         let versions: Vec<&str> = got.notes.iter().map(|n| n.version.as_str()).collect();
         assert_eq!(versions, ["1.2.0", "1.1.0", "1.0.1"]);
         assert_eq!(got.notes[1].text, "In v1.1.0");
         // With pre-releases, the beta in its place.
-        let got = check(&http, "1.1.0", true).unwrap().unwrap();
+        let got = check(&http, "1.1.0", true, false).unwrap().unwrap();
         let versions: Vec<&str> = got.notes.iter().map(|n| n.version.as_str()).collect();
         assert_eq!(versions, ["1.2.0", "1.2.0-beta.1"]);
     }
@@ -395,18 +413,22 @@ mod tests {
         let digest = format!("sha256:{}", crate::digest::sha256_hex(body));
         let assets = serde_json::json!([
             {"name": "Universal Mod Manager_9.0.0_x64_en-US.msi", "browser_download_url": "https://dl/msi", "size": 3},
+            {"name": "Universal.Mod.Manager_9.0.0_x64-webview2-setup.exe", "browser_download_url": "https://dl/webview2", "size": 150},
             {"name": "Universal Mod Manager_9.0.0_x64-setup.exe", "browser_download_url": "https://dl/setup", "size": 15, "digest": digest},
             {"name": "universal-mod-manager_9.0.0_amd64.AppImage", "browser_download_url": "https://dl/appimage", "size": 3}
         ]);
         let http = FakeHttp::default()
             .with(RELEASES_LIST, format!("[{}]", release("v9.0.0", assets)))
             .with("https://dl/setup", body.to_vec());
-        let r = check(&http, "0.4.0", false).unwrap().unwrap();
+        let r = check(&http, "0.4.0", false, false).unwrap().unwrap();
         assert_eq!(r.version, "9.0.0");
         assert_eq!(r.notes[0].text, "Fixes");
         if cfg!(windows) {
             let i = r.installer.unwrap();
-            assert!(i.name.ends_with("-setup.exe"));
+            assert_eq!(i.url, "https://dl/setup");
+            // A build that comes with WebView2 updates with the installer that brings it.
+            let w = check(&http, "0.4.0", false, true).unwrap().unwrap();
+            assert_eq!(w.installer.unwrap().url, "https://dl/webview2");
             let tmp = tempfile::tempdir().unwrap();
             let path = download(&http, &i, tmp.path(), &mut |_, _| {}).unwrap();
             assert_eq!(std::fs::read(&path).unwrap(), body);
@@ -418,6 +440,6 @@ mod tests {
             assert!(r.installer.is_none());
         }
         // Not newer: nothing.
-        assert!(check(&http, "9.0.0", false).unwrap().is_none());
+        assert!(check(&http, "9.0.0", false, false).unwrap().is_none());
     }
 }

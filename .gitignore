@@ -1,3 +1,4 @@
 /.cargo
 /.claude
 /target
+/crates/umm-app/WebView2
