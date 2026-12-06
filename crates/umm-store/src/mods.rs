@@ -19,6 +19,12 @@ pub const MOD_META_FILE: &str = "mod.toml";
 pub struct ModMeta {
     pub id: String,
     pub name: String,
+    /// What the user wrote about the mod (one imported by hand, which comes with none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The user named it: an import over it (an update) keeps its name.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub renamed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -363,6 +369,8 @@ fn stage_mod(
     let meta = ModMeta {
         id: id.to_string(),
         name,
+        description: None,
+        renamed: false,
         version: opts.version.clone(),
         // Only a remote origin is worth recording: an imported file or folder's content is
         // copied into the store, so its original path says nothing useful.
@@ -802,6 +810,31 @@ pub fn set_title(game: &GameDir, id: &str, name: &str, version: Option<&str>) ->
     if let Some(v) = version {
         meta.version = Some(v.to_string());
     }
+    write_toml(&game.mod_dir(id).join(MOD_META_FILE), &meta)?;
+    Ok(meta)
+}
+
+/// Names and describes a mod as the user says; `None` (or blank) clears its description. A new
+/// name marks it renamed, so that an import over it keeps the name. Only the metadata changes.
+pub fn set_info(
+    game: &GameDir,
+    id: &str,
+    name: &str,
+    description: Option<&str>,
+) -> Result<ModMeta> {
+    let mut meta = load_mod(game, id)?;
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(StoreError::InvalidId(name.to_string()));
+    }
+    if name != meta.name {
+        meta.name = name.to_string();
+        meta.renamed = true;
+    }
+    meta.description = description
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+        .map(str::to_string);
     write_toml(&game.mod_dir(id).join(MOD_META_FILE), &meta)?;
     Ok(meta)
 }

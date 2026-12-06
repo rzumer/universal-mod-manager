@@ -513,6 +513,11 @@ impl Session {
             .as_ref()
             .map(|m| m.replaces.clone())
             .unwrap_or_default();
+        // The name the user gave the mod it replaces, and what they wrote about it: kept.
+        let users_info = previous_meta
+            .as_ref()
+            .filter(|m| m.renamed || m.description.is_some())
+            .map(|m| (m.renamed.then(|| m.name.clone()), m.description.clone()));
         opts.keep_top_dirs.extend(def.content_top_dirs());
         if let Ok(Some((root, _))) = self.install_path(&def.def) {
             if let Ok(rd) = fs::read_dir(&root) {
@@ -577,12 +582,44 @@ impl Session {
             )?,
             None => meta,
         };
+        let meta = match users_info {
+            Some((name, description)) if is_by_hand(&meta) => umm_store::set_info(
+                &game,
+                &meta.id,
+                name.as_deref().unwrap_or(&meta.name),
+                description.as_deref(),
+            )?,
+            _ => meta,
+        };
         let mut p = umm_store::load_profile(&game, profile)?;
         if p.position(&meta.id).is_none() {
             p.mods.push(ProfileEntry::new(meta.id.clone(), true));
             umm_store::save_profile(&game, &p)?;
         }
         Ok(meta)
+    }
+
+    /// Names and describes a mod imported by hand, as the user says (`None` or blank clears the
+    /// description). A mod from a site is refused: its name and description are the site's.
+    pub fn set_mod_info(
+        &self,
+        id: &str,
+        mod_id: &str,
+        name: &str,
+        description: Option<&str>,
+    ) -> Result<ModMeta> {
+        let game = self.data.game(id);
+        let meta = umm_store::load_mod(&game, mod_id)?;
+        if !is_by_hand(&meta) {
+            return Err(CoreError::Invalid(format!(
+                "{}'s name and description come from the site it was installed from",
+                meta.name
+            )));
+        }
+        if name.trim().is_empty() {
+            return Err(CoreError::Invalid("a mod needs a name".into()));
+        }
+        Ok(umm_store::set_info(&game, mod_id, name, description)?)
     }
 
     /// For a game set up with its mod loader from Thunderstore, a `.zip` with a `manifest.json` is
@@ -988,6 +1025,11 @@ impl Session {
     pub fn doctor(&self, id: &str, files: Verify) -> Result<Vec<Finding>> {
         doctor::run(self, id, files)
     }
+}
+
+/// A mod imported by hand, not installed from a site (whose name and description it keeps).
+fn is_by_hand(m: &ModMeta) -> bool {
+    m.thunderstore.is_none() && m.nexus.is_none() && m.gamebanana.is_none()
 }
 
 /// Why a game cannot be handled on a system other than Windows, where UMM supports only

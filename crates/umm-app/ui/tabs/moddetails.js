@@ -17,11 +17,14 @@ export const selected = () => (S.modSel?.game === S.gameId ? S.modSel.id : null)
 /// Shows a mod's details, or hides them when they are the ones shown.
 export function selectMod(id) {
   S.modSel = selected() === id ? null : { game: S.gameId, id };
+  // A name or description being edited, left unsaved.
+  S.modEdit = null;
   renderMain();
 }
 
 export function closeDetails() {
   S.modSel = null;
+  S.modEdit = null;
   renderMain();
 }
 
@@ -325,7 +328,12 @@ export function detailsPanel(ctx) {
           : h("p", { class: "details-desc plain" }, text)
         : h("p", { class: "muted small" }, failed ? `${site} could not be reached: ${failed}` : "Its page has none.");
   }
-  // A file imported by hand says neither: those sections are left out.
+  // A file imported by hand knows nothing of what it requires; its name and description are
+  // the user's to write.
+  const byHand = !!m && !wi && !m.thunderstore && !m.nexusUrl && !m.gamebananaUrl;
+  const editing = byHand && S.modEdit?.game === S.gameId && S.modEdit.id === id ? S.modEdit : null;
+  if (byHand && !editing && m.description) description = h("p", { class: "details-desc plain" }, m.description);
+  if (editing) description = editField(editing, "description");
 
   const panel = h(
     "aside",
@@ -334,18 +342,111 @@ export function detailsPanel(ctx) {
       "div",
       { class: "details-head" },
       wi ? workshopIcon(wi, name) : modIcon(S.gameId, id, name),
-      h("div", { class: "details-title" }, h("h3", {}, name), h("div", { class: "muted small" }, [source, version].filter(Boolean).join(" · "))),
+      h(
+        "div",
+        { class: "details-title" },
+        editing ? editField(editing, "name") : h("h3", {}, name),
+        h("div", { class: "muted small" }, [source, version].filter(Boolean).join(" · ")),
+      ),
       h("button", { class: "icon-btn", title: "Close (Esc)", "aria-label": "Close the details", onclick: closeDetails }, "×"),
     ),
     page && h("div", { class: "details-chips" }, h("button", { class: "small ghost", onclick: () => attempt(page) }, `Open on ${wi ? "the Workshop" : source}`, " ↗")),
+    byHand &&
+      h(
+        "div",
+        { class: "details-chips" },
+        editing
+          ? [
+              h("button", { class: "small primary", disabled: !editing.name.trim() || editing.saving, onclick: () => saveEdit() }, editing.saving ? "Saving..." : "Save"),
+              h("button", { class: "small ghost", disabled: editing.saving, onclick: cancelEdit }, "Cancel"),
+            ]
+          : h("button", { class: "small ghost", onclick: () => startEdit(m) }, m.description ? "Edit name and description" : "Edit name, add a description"),
+      ),
     requires && h("section", { class: "details-sec" }, h("h4", {}, "Requires"), requires),
     requiredBy && h("section", { class: "details-sec" }, h("h4", {}, "Required by"), requiredBy),
     description && h("section", { class: "details-sec" }, h("h4", {}, "Description"), description),
   );
-  // It is drawn again with the tab (a mod switched, say): it keeps its place.
+  // It is drawn again with the tab (a mod switched, say): it keeps its place, and the field
+  // being typed in keeps the caret.
   const top = document.querySelector(".mod-details")?.scrollTop;
-  if (top) requestAnimationFrame(() => (panel.scrollTop = top));
+  const typing = document.activeElement?.closest?.(".mod-details") && document.activeElement.dataset.edit;
+  const caret = typing && [document.activeElement.selectionStart, document.activeElement.selectionEnd];
+  // Once the tab is on the page: right after this drawing of it.
+  queueMicrotask(() => {
+    if (top) panel.scrollTop = top;
+    const field = typing && panel.querySelector(`[data-edit="${typing}"]`);
+    if (field) {
+      field.focus();
+      field.setSelectionRange(...caret);
+    }
+  });
   return panel;
+}
+
+/// Starts editing a mod's name and description (one imported by hand): the draft is kept in
+/// `S.modEdit`, so the panel can be drawn again meanwhile.
+function startEdit(m) {
+  S.modEdit = { game: S.gameId, id: m.id, name: m.name, description: m.description || "", saving: false };
+  renderMain();
+  const field = document.querySelector('.mod-details [data-edit="name"]');
+  field?.focus();
+  field?.select();
+}
+
+function cancelEdit() {
+  S.modEdit = null;
+  renderMain();
+}
+
+async function saveEdit() {
+  const e = S.modEdit;
+  if (!e?.name.trim() || e.saving) return;
+  e.saving = true;
+  renderMain();
+  const saved = await attempt(() => api.setModInfo(e.game, e.id, e.name, e.description));
+  if (S.modEdit !== e) return;
+  if (!saved) {
+    e.saving = false;
+    renderMain();
+    return;
+  }
+  // The mod as saved, everywhere it shows; its profiles as they were.
+  const mods = S.details?.game.id === e.game ? S.details.mods : null;
+  const at = mods ? mods.findIndex((x) => x.id === e.id) : -1;
+  if (at >= 0) mods[at] = { ...saved, profiles: mods[at].profiles };
+  S.modEdit = null;
+  renderMain();
+}
+
+/// A field of the draft: the name (a line; Enter saves) or the description (a few lines).
+/// Esc in either cancels.
+function editField(e, key) {
+  const attrs = {
+    "data-edit": key,
+    "aria-label": key === "name" ? "Mod name" : "Description",
+    disabled: e.saving,
+    oninput: (ev) => {
+      e[key] = ev.target.value;
+      // Save works only with a name: said at once, without drawing the panel again.
+      if (key === "name") {
+        const save = ev.target.closest(".mod-details")?.querySelector(".details-chips .primary");
+        if (save) save.disabled = !e.name.trim();
+      }
+    },
+    onkeydown: (ev) => {
+      if (ev.key === "Escape") {
+        ev.stopPropagation();
+        cancelEdit();
+      } else if (ev.key === "Enter" && key === "name") {
+        ev.preventDefault();
+        saveEdit();
+      }
+    },
+  };
+  if (key === "name") return h("input", { ...attrs, type: "text", class: "details-name-field", value: e.name, maxlength: "200" });
+  const area = h("textarea", { ...attrs, class: "details-desc-field", rows: "6" });
+  area.value = e.description;
+  return area;
 }
 
 // Esc closes the panel, unless something else (a dialog, a field) has it.

@@ -258,6 +258,22 @@ pub async fn placement_view(
     .await
 }
 
+/// Names and describes a mod imported by hand; a blank description clears it.
+#[tauri::command]
+pub async fn set_mod_info(
+    state: State<'_, AppState>,
+    game: String,
+    id: String,
+    name: String,
+    description: Option<String>,
+) -> Res<ModDto> {
+    blocking(&state, move |s| {
+        s.set_mod_info(&game, &id, &name, description.as_deref())
+            .map(Into::into)
+    })
+    .await
+}
+
 /// Saves where a mod's files go; `None` goes back to UMM's suggestion.
 #[tauri::command]
 pub async fn set_placement(

@@ -59,6 +59,8 @@ export const api = {
   modIcon: (game, id) => backend.invoke("mod_icon", { game, id }),
   placementView: (game, id, placement) => backend.invoke("placement_view", { game, id, placement }),
   setPlacement: (game, id, placement) => backend.invoke("set_placement", { game, id, placement }),
+  // Names and describes a mod imported by hand; a blank description clears it.
+  setModInfo: (game, id, name, description) => backend.invoke("set_mod_info", { game, id, name, description: description || null }),
   allowReplace: (game, id, target, allow) => backend.invoke("allow_replace", { game, id, target, allow }),
   importMod: (game, path, profile, id) =>
     backend.invoke("import_mod", { game, path, profile, id: id || null }),

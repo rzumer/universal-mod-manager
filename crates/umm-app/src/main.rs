@@ -42,6 +42,7 @@ macro_rules! umm_handlers {
             commands::remove_from_profile,
             commands::placement_view,
             commands::set_placement,
+            commands::set_mod_info,
             commands::allow_replace,
             commands::set_install_path,
             commands::set_helpers,

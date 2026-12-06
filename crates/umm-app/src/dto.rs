@@ -90,6 +90,8 @@ impl GameDto {
 pub struct ModDto {
     pub id: String,
     pub name: String,
+    /// What the user wrote about a mod imported by hand.
+    pub description: Option<String>,
     pub version: Option<String>,
     pub source: Option<String>,
     pub files: usize,
@@ -224,6 +226,7 @@ impl From<ModMeta> for ModDto {
             size: m.files.values().map(|f| f.size).sum(),
             id: m.id,
             name: m.name,
+            description: m.description,
             version: m.version,
             source: m.source,
             imported_unix: m.imported_unix,

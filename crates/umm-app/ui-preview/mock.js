@@ -870,6 +870,14 @@ More text.` : "",
     m.placement = placement ? { ...placement, guessed: false, chosen: true } : { ...(modSuggestions[id] || m.placement), chosen: false };
     return { ...m, source: null, importedUnix: 0 };
   },
+  set_mod_info: ({ game, id, name, description }) => {
+    const m = mods[game].find((x) => x.id === id);
+    if (m.thunderstore || m.nexusUrl || m.gamebananaUrl) throw `${m.name}'s name and description come from the site it was installed from`;
+    if (!name.trim()) throw "a mod needs a name";
+    m.name = name.trim();
+    m.description = description?.trim() || null;
+    return { ...m, source: null, importedUnix: 0 };
+  },
   remove_mod: ({ game, id }) => {
     mods[game] = mods[game].filter((m) => m.id !== id);
     for (const p of Object.values(profiles[game])) p.mods = p.mods.filter((e) => e.id !== id);
