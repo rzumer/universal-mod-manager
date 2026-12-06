@@ -88,6 +88,17 @@ pub enum LaunchError {
 
 const POLL: Duration = Duration::from_millis(250);
 
+/// How often a game that runs is checked: as often as [`POLL`] for its first seconds (a
+/// launcher handing off, a game that fails to start), then once a second, which takes less
+/// from the game while it runs. Its exit is noticed a second later at most.
+fn running_poll(since: Instant) -> Duration {
+    if since.elapsed() < Duration::from_secs(10) {
+        POLL
+    } else {
+        Duration::from_secs(1)
+    }
+}
+
 /// How long following the game's processes may keep failing before the session gives up on
 /// it: a system short of memory refuses to list processes for a while ("the paging file is
 /// too small", os error 1455) while the game goes on running.
@@ -200,6 +211,7 @@ fn run_job(
     let mut launcher_seen = false;
     // A listing refused for a while (the system short of memory) leaves it as it was.
     let (mut ids_ok, mut names_ok) = (Lenient::new(TOLERATED), Lenient::new(TOLERATED));
+    let since = Instant::now();
     loop {
         if !root_gone {
             if let Ok(Some(status)) = child.try_wait() {
@@ -242,7 +254,7 @@ fn run_job(
                 ..Default::default()
             });
         }
-        sleep(POLL);
+        sleep(running_poll(since));
     }
     if !root_gone {
         exit_code = child.wait().ok().and_then(|s| s.code());
@@ -275,6 +287,7 @@ fn run_job(
     on_event(Event::Started { pid: child.id() });
     let mut tree = tree::Tree::new(child.id());
     let mut exit_code = None;
+    let since = Instant::now();
     loop {
         if exit_code.is_none() {
             if let Some(status) = child.try_wait().map_err(LaunchError::Track)? {
@@ -301,7 +314,7 @@ fn run_job(
                 ..Default::default()
             });
         }
-        sleep(POLL);
+        sleep(running_poll(since));
     }
 }
 
@@ -349,6 +362,7 @@ fn wait_running(
         sleep(POLL);
     }
     on_event(Event::ProcessDetected);
+    let since = Instant::now();
     let mut last_seen = Instant::now();
     while last_seen.elapsed() < grace {
         if ok.check(running())? != Some(false) {
@@ -361,7 +375,7 @@ fn wait_running(
                 ..Default::default()
             });
         }
-        sleep(POLL);
+        sleep(running_poll(since));
     }
     Ok(Outcome {
         appeared: true,
@@ -515,7 +529,7 @@ pub fn await_relaunch(
                 ..Default::default()
             }));
         }
-        sleep(POLL);
+        sleep(running_poll(started));
     }
     Ok(Some(Outcome {
         appeared: true,
@@ -601,7 +615,7 @@ pub fn await_app(
                 o.duration += started.elapsed();
                 return Ok(Some(o));
             }
-            sleep(POLL);
+            sleep(running_poll(started));
         }
         let mut o = again.unwrap_or_default();
         o.appeared = true;
