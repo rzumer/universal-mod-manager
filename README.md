@@ -61,7 +61,7 @@ Mod loaders that can be pointed at another folder (BepInEx, MelonLoader, SMAPI a
 ## Getting started
 
 1. Download the installer from the [releases](https://github.com/rzumer/universal-mod-manager/releases) and run it. Where Microsoft's WebView2 Runtime, which UMM's window needs, can't be installed or doesn't work, the release's `webview2-setup.exe` installer comes with a copy of its own (much larger).
-2. In UMM, **+ Add from launcher...** lists the games Steam, GOG Galaxy and the Epic Games Launcher have installed, a tab for each; pick some. **+ Add manually...** takes any game folder.
+2. In UMM, **+ Add games...** lists the games Steam, GOG Galaxy and the Epic Games Launcher have installed, a tab for each; pick some. Its **Add from a folder...** takes any game folder.
 3. Pick a game. Install mods from the Thunderstore, Nexus Mods or GameBanana tabs, or drop files on the window.
 4. Turn mods on or off and drag them to set their order in the **Mods** tab.
 5. Press **Launch**. Play. When the game closes, the game folder is clean again.

@@ -3,10 +3,20 @@ import { S } from "./state.js";
 import { api } from "./api.js";
 import { gameIcon } from "./icons.js";
 import { loadGame } from "./data.js";
-import { addGames, addManually } from "./addgame.js";
+import { addGames } from "./addgame.js";
 import { openSettings, closeSettings } from "./settings.js";
 
 // ---------- sidebar ----------
+
+/// The button adding games: those Steam, GOG Galaxy and the Epic Games Launcher have installed,
+/// or one from its folder (the dialog offers both).
+export function addGamesButton(cls) {
+  return h(
+    "button",
+    { class: cls, title: "Add games Steam, GOG Galaxy or the Epic Games Launcher has installed, or a game from its folder", onclick: () => addGames() },
+    "+ Add games...",
+  );
+}
 
 export function gameStatus(g) {
   if (S.session.game === g.id && S.session.phase !== "idle") return ["live", "Playing"];
@@ -55,27 +65,15 @@ export function renderSidebar() {
         "div",
         { class: "sidebar-empty" },
         h("strong", {}, "No games yet"),
-        h("p", {}, "Pick the games you want to mod from your Steam, GOG or Epic libraries."),
-        h("button", { class: "primary small", onclick: () => addGames() }, "Add from launcher..."),
-        h(
-          "p",
-          { class: "fine" },
-          "For a game from elsewhere, ",
-          h("button", { class: "link inline-link", onclick: addManually }, "add it manually"),
-          " by picking its folder.",
-        ),
+        h("p", {}, "Pick the games you want to mod from your Steam, GOG or Epic libraries, or from a folder."),
+        addGamesButton("primary small"),
       );
 
   $("#sidebar").replaceChildren(
     h("div", { class: "section-label" }, "Games"),
     list,
     S.games?.length > 0
-      ? h(
-          "div",
-          { class: "add-games" },
-          h("button", { class: "ghost small", onclick: () => addGames() }, "+ Add from launcher..."),
-          h("button", { class: "ghost small", onclick: addManually }, "+ Add manually..."),
-        )
+      ? h("div", { class: "add-games" }, addGamesButton("ghost small"))
       : "",
     h(
       "div",

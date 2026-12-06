@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { refreshAll } from "./data.js";
-import { $, h } from "./dom.js";
+import { $, h, icon } from "./dom.js";
 import { renderSidebar } from "./sidebar.js";
 import { banner, modal } from "./modals.js";
 import { S, attempt, toast } from "./state.js";
@@ -34,7 +34,7 @@ export async function addManually() {
       h("p", { class: "muted small path-text" }, info.folder),
       h("p", { class: "muted small" }, `Found: ${found}`),
       info.steamAppId &&
-        h("p", { class: "banner warn" }, `This is ${info.steamName} from Steam. Import it with the Add from launcher option for better support and integration with Steam.`),
+        h("p", { class: "banner warn" }, `This is ${info.steamName} from Steam. Add it from the Steam tab of Add games instead, for better support and integration with Steam.`),
       h("label", { class: "field" }, h("span", {}, "Name"), name),
       h("label", { class: "field" }, h("span", {}, "Exe to launch"), exe),
       h("label", { class: "field" }, h("span", {}, "Mod loader"), setup),
@@ -161,10 +161,10 @@ export async function addGames(first = "steam") {
     const why = shown.map((l) => h("p", { class: "banner warn" }, `${l.label}: ${l.error}`));
     const v = await modal({
       title: "No installed games found",
-      body: [h("p", {}, "UMM found no games installed by Steam, GOG Galaxy or the Epic Games Launcher. Add other games manually by picking their folder."), why],
+      body: [h("p", {}, "UMM found no games installed by Steam, GOG Galaxy or the Epic Games Launcher. Add other games from their folder."), why],
       actions: [
         { label: "Close", value: null, class: "ghost" },
-        { label: "Add manually...", value: "manual", class: "primary", focus: true },
+        { label: "Add from a folder...", value: "manual", class: "primary", focus: true },
       ],
     });
     if (v === "manual") addManually();
@@ -200,7 +200,7 @@ export async function addGames(first = "steam") {
   const tabButtons = panes.map((p) => h("button", { type: "button", role: "tab", onclick: () => show(p) }));
   const label = (p, i) => {
     const n = p.l.picks.filter((x) => x.box.checked).length;
-    tabButtons[i].replaceChildren(p.l.label, h("span", { class: "tab-count" }, n ? `${n} picked` : String(p.l.games.length)));
+    tabButtons[i].replaceChildren(icon(p.l.key), p.l.label, h("span", { class: "tab-count" }, n ? `${n} picked` : String(p.l.games.length)));
   };
   const relabel = () => panes.forEach(label);
   const show = (p) => {
@@ -240,14 +240,14 @@ export async function addGames(first = "steam") {
     if (open) await fillStoreDetails(pick.filter((x) => !x.steam && !x.g.engine));
   };
   const asked = modal({
-    title: "Add from launcher",
+    title: "Add games",
     body: [
       panes.length > 1 && h("div", { class: "tabs launcher-tabs", role: "tablist", "aria-label": "Launcher" }, tabButtons),
       total > 8 && filter,
       ...panes.map((p) => p.el),
     ],
     actions: [
-      { label: "Add manually...", value: "manual", class: "ghost push-left" },
+      { label: "Add from a folder...", value: "manual", class: "ghost push-left" },
       { label: "Cancel", value: null, class: "ghost" },
       { label: "Add selected", value: "add", class: "primary" },
     ],

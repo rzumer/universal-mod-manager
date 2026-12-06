@@ -1,7 +1,7 @@
 import { S } from "./state.js";
 import { $, h } from "./dom.js";
 import { settingsPage } from "./settings.js";
-import { addGames } from "./addgame.js";
+import { addGamesButton } from "./sidebar.js";
 import { modsTab } from "./tabs/mods.js";
 import { workshopTab } from "./tabs/workshop.js";
 import { tsTab } from "./tabs/thunderstore.js";
@@ -59,7 +59,7 @@ export function renderMain() {
         h("img", { src: "icon.png", alt: "", class: "hero-icon" }),
         h("h1", {}, "Universal Mod Manager"),
         h("p", {}, S.games.length ? "Pick a game on the left." : "Add a game to get started."),
-        !S.games.length && h("button", { class: "primary", onclick: () => addGames() }, "Add from launcher..."),
+        !S.games.length && addGamesButton("primary"),
       ),
     );
     return;
