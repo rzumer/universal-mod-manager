@@ -164,14 +164,23 @@ export async function afterInstall(m, fresh = true) {
 }
 
 /// What deleting a Thunderstore package breaks, for its confirmation.
-async function neededBy(m) {
+/// A deletion's warning, with the installed packages that need the mod listed one per line,
+/// by the names the Mods tab shows.
+async function deleteBody(m, why) {
   const dependents = m.thunderstore ? (await attempt(() => api.tsDependents(S.gameId, m.id))) || [] : [];
-  return dependents.length ? ` ${dependents.join(", ")} ${dependents.length === 1 ? "needs" : "need"} it and may stop working.` : "";
+  const named = (full) =>
+    (S.details?.mods || []).find((x) => x.thunderstore?.toLowerCase() === full.toLowerCase())?.name ||
+    full.split("-").slice(1).join("-").replaceAll("_", " ");
+  return [
+    h("p", {}, `${why} This cannot be undone.`),
+    dependents.length > 0 && h("p", {}, dependents.length === 1 ? "This mod needs it and may stop working:" : "These mods need it and may stop working:"),
+    dependents.length > 0 && h("ul", { class: "dependents" }, dependents.map((d) => h("li", {}, named(d)))),
+  ];
 }
 
 /// Deletes a mod no profile has from UMM.
 export async function removeFromStore(m) {
-  const ok = await confirmModal(`Delete ${m.name}?`, `No profile uses it. This cannot be undone.${await neededBy(m)}`, "Delete mod", true);
+  const ok = await confirmModal(`Delete ${m.name}?`, await deleteBody(m, "No profile uses it."), "Delete mod", true);
   if (!ok) return;
   await attempt(() => api.removeMod(S.gameId, m.id), `Deleted ${m.name}`);
   await refreshAll();
@@ -184,7 +193,7 @@ export async function removeFromProfile(m) {
   if (!elsewhere) {
     const ok = await confirmModal(
       `Delete ${m.name}?`,
-      `No other profile uses it, so removing it from this profile deletes it from UMM. This cannot be undone.${await neededBy(m)}`,
+      await deleteBody(m, "No other profile uses it, so removing it from this profile deletes it from UMM."),
       "Delete mod",
       true,
     );

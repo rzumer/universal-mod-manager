@@ -37,10 +37,11 @@ export function modal({ title, body, actions }) {
   });
 }
 
+/// `text`: a paragraph, or the body's elements as they are.
 export const confirmModal = (title, text, okLabel, danger = false) =>
   modal({
     title,
-    body: h("p", {}, text),
+    body: typeof text === "string" ? h("p", {}, text) : text,
     actions: [
       { label: "Cancel", value: false, class: "ghost" },
       { label: okLabel, value: true, class: danger ? "danger" : "primary", focus: true },
