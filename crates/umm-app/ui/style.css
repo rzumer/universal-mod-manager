@@ -256,6 +256,49 @@ button.launch .dot { width: 9px; height: 9px; background: currentColor; }
 .mod-row.dragging { opacity: 0.4; }
 .mod-row.drop-target { box-shadow: inset 0 2px 0 var(--accent); }
 .mod-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+/* A row shows its mod's details when clicked (see the details panel below). */
+.mod-row, .store-list li.clickable { cursor: pointer; }
+.mod-row.locked { cursor: pointer; }
+.mod-row.selected, .store-list li.selected { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); }
+button.icon-btn.active { color: var(--accent); }
+
+/* ---------- mod details: beside the list, or over it when the window is narrow ---------- */
+.mods-split.with-details { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 36%, 460px); gap: 16px; align-items: start; }
+.mods-col { min-width: 0; }
+.mod-details { position: sticky; top: 0; max-height: calc(100vh - 48px); overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px 18px; cursor: auto; }
+.details-head { display: flex; gap: 10px; align-items: flex-start; }
+.details-title { flex: 1; min-width: 0; }
+.details-title h3 { margin: 0 0 2px; font-size: 16px; text-transform: none; letter-spacing: normal; color: var(--text); overflow-wrap: anywhere; }
+.details-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 2px; }
+.details-sec { margin-top: 18px; }
+.details-sec h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.details-sec p { margin: 0; }
+.dep-tree { list-style: none; margin: 0; padding: 0; }
+.dep-tree .dep-tree { margin-left: 3px; padding-left: 14px; border-left: 1px solid var(--border); }
+.dep-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; padding: 3px 0; font-size: 13.5px; }
+/* Lanes joining a dependency several mods need to each of them (see moddetails.js). */
+.dep-laned { position: relative; }
+.dep-lanes { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.dep-lane { fill: none; stroke: var(--muted); stroke-width: 1.25; opacity: 0.55; transition: opacity 0.12s; }
+.dep-lane circle { fill: var(--muted); stroke: none; }
+.dep-lane.hot { stroke: var(--accent); opacity: 1; stroke-width: 1.75; }
+.dep-lane.hot circle { fill: var(--accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dep-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; align-self: center; }
+.dep-dot.ok { background: var(--ok); }
+.dep-dot.warn { background: var(--warn); }
+.dep-name { font-weight: 500; overflow-wrap: anywhere; }
+button.link.dep-name { padding: 0; color: var(--text); text-align: left; }
+button.link.dep-name:hover { color: var(--accent); }
+.dep-state { margin-left: auto; font-size: 12px; white-space: nowrap; }
+.dep-state.ok { color: var(--muted); }
+.dep-state.warn { color: var(--warn); }
+.details-desc { font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.details-desc.plain { white-space: pre-line; }
+@media (max-width: 1100px) {
+  .mods-split.with-details { display: block; }
+  .mod-details { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 92vw); max-height: none; border-radius: 0; border-width: 0 0 0 1px; z-index: 25; box-shadow: -10px 0 28px rgba(0, 0, 0, 0.22); }
+}
 .grip { color: var(--muted); cursor: grab; display: inline-flex; touch-action: none; padding: 4px; margin: -4px; }
 .grip:hover { color: var(--text); }
 .grip:active { cursor: grabbing; }

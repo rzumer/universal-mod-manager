@@ -620,6 +620,14 @@ pub async fn mod_icon(state: State<'_, AppState>, game: String, id: String) -> R
     blocking(&state, move |s| s.mod_icon(&game, &id)).await
 }
 
+/// What a mod's site says about it, for the Mods tab's details panel: its description, and
+/// what it requires where the site lists that. Read from the site each time (Nexus Mods,
+/// GameBanana); a Thunderstore package's from what UMM stored.
+#[tauri::command]
+pub async fn mod_about(state: State<'_, AppState>, game: String, id: String) -> Res<ModAboutDto> {
+    blocking(&state, move |s| Ok(s.mod_about(&game, &id)?.into())).await
+}
+
 /// Sends a store's install progress for `game` to the interface as `event` (`ts-progress`,
 /// `nexus-progress`).
 pub(crate) fn store_progress<R: Runtime>(

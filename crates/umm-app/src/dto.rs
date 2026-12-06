@@ -1394,6 +1394,93 @@ impl From<umm_core::DepIssue> for DepIssueDto {
     }
 }
 
+/// An installed package's description and stated dependencies; see
+/// `umm_core::TsPackageDeps`.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TsPackageDepsDto {
+    pub mod_id: String,
+    pub description: Option<String>,
+    pub dependencies: Vec<TsDependencyDto>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TsDependencyDto {
+    /// `Owner-Name`.
+    pub name: String,
+    pub needs: String,
+    /// The installed mod that meets it.
+    pub mod_id: Option<String>,
+    /// The version the profile uses of it.
+    pub have: Option<String>,
+    /// A mod loader, met by the loader pack on in the profile.
+    pub loader: bool,
+}
+
+impl From<umm_core::TsPackageDeps> for TsPackageDepsDto {
+    fn from(p: umm_core::TsPackageDeps) -> Self {
+        TsPackageDepsDto {
+            mod_id: p.mod_id,
+            description: p.description,
+            dependencies: p
+                .dependencies
+                .into_iter()
+                .map(|d| TsDependencyDto {
+                    name: d.name,
+                    needs: d.needs,
+                    mod_id: d.mod_id,
+                    have: d.have,
+                    loader: d.loader,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// What a mod's site says about it; see `umm_core::ModAbout`.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModAboutDto {
+    pub description: Option<String>,
+    /// `plain` or `bbcode`.
+    pub format: &'static str,
+    pub requires: Option<Vec<ModRequirementDto>>,
+    pub problem: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModRequirementDto {
+    pub name: String,
+    pub mod_id: Option<String>,
+    pub url: Option<String>,
+    pub notes: Option<String>,
+}
+
+impl From<umm_core::ModAbout> for ModAboutDto {
+    fn from(a: umm_core::ModAbout) -> Self {
+        ModAboutDto {
+            description: a.description,
+            format: match a.format {
+                umm_core::TextFormat::Plain => "plain",
+                umm_core::TextFormat::BbCode => "bbcode",
+            },
+            requires: a.requires.map(|r| {
+                r.into_iter()
+                    .map(|r| ModRequirementDto {
+                        name: r.name,
+                        mod_id: r.mod_id,
+                        url: r.url,
+                        notes: r.notes,
+                    })
+                    .collect()
+            }),
+            problem: a.problem,
+        }
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PinConflictDto {

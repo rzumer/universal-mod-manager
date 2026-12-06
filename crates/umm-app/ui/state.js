@@ -15,6 +15,11 @@ export const S = {
   profileName: "Default",
   profile: null,
   tab: "mods",
+  // The Mods tab's details panel: the mod it shows ({ game, id }), the profile's Thunderstore
+  // dependency graph ({ key, byMod }) and what sites said, by key (see tabs/moddetails.js).
+  modSel: null,
+  modGraph: null,
+  modAbout: {},
   plan: null,
   health: null,
   // Whether the health check running reads every mod file ("Verify files").

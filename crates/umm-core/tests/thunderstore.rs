@@ -4,7 +4,7 @@ use std::fs;
 use std::io::{Cursor, Write};
 use std::path::Path;
 use std::sync::Arc;
-use umm_core::{Faults, LoaderSetup, Session, TsQuery, DEFAULT_PROFILE};
+use umm_core::{Faults, LoaderSetup, Session, TsDependency, TsQuery, DEFAULT_PROFILE};
 use umm_sources::net::FakeHttp;
 use umm_sources::thunderstore::ecosystem::ECOSYSTEM_URL;
 
@@ -350,6 +350,86 @@ fn a_pack_of_your_own_replaces_thunderstores_while_on() {
             .map(|f| f.owner.as_str())
     };
     assert_eq!(owner("winhttp.dll"), Some("bepinex-bepinexpack"));
+}
+
+#[test]
+fn the_dependency_graph_says_what_meets_each_dependency() {
+    let tmp = tempfile::tempdir().unwrap();
+    let s = game(&tmp.path().join("data"), &tmp.path().join("game"), fake());
+    s.ts_install(
+        "test-quest",
+        &[("Ann-Lantern_Tweaks".into(), None)],
+        DEFAULT_PROFILE,
+        umm_core::PinConflictChoice::Ask,
+        &mut |_| {},
+    )
+    .unwrap();
+    let deps = |s: &Session| {
+        s.ts_dependency_graph("test-quest", DEFAULT_PROFILE)
+            .unwrap()
+            .into_iter()
+            .find(|p| p.mod_id == "ann-lantern-tweaks")
+            .unwrap()
+            .dependencies
+    };
+    let pack = |mod_id: &str, have: Option<&str>| TsDependency {
+        name: "BepInEx-BepInExPack".into(),
+        needs: "5.4.2305".into(),
+        mod_id: Some(mod_id.into()),
+        have: have.map(Into::into),
+        loader: true,
+    };
+    assert_eq!(deps(&s), [pack("bepinex-bepinexpack", Some("5.4.2305"))]);
+    let graph = s
+        .ts_dependency_graph("test-quest", DEFAULT_PROFILE)
+        .unwrap();
+    let bepinex = graph
+        .iter()
+        .find(|p| p.mod_id == "bepinex-bepinexpack")
+        .unwrap();
+    assert!(bepinex.dependencies.is_empty());
+
+    // A pack of the user's own, on in its place, meets it.
+    let own = tmp.path().join("own-pack");
+    fs::create_dir_all(own.join("BepInEx/core")).unwrap();
+    fs::write(own.join("winhttp.dll"), "own proxy").unwrap();
+    s.import(
+        "test-quest",
+        &own,
+        umm_core::ImportOptions {
+            id: Some("bepinex".into()),
+            unwrap: false,
+            ..Default::default()
+        },
+        DEFAULT_PROFILE,
+    )
+    .unwrap();
+    let set_on = |s: &Session, id: &str, on: bool| {
+        let mut p = s.profile("test-quest", DEFAULT_PROFILE).unwrap();
+        p.mods.iter_mut().find(|m| m.id == id).unwrap().enabled = on;
+        s.save_profile("test-quest", &p).unwrap();
+    };
+    set_on(&s, "bepinex-bepinexpack", false);
+    assert_eq!(deps(&s), [pack("bepinex", None)]);
+    assert!(s
+        .ts_dependency_issues("test-quest", DEFAULT_PROFILE)
+        .unwrap()
+        .is_empty());
+
+    // With no loader on, it is the package, and an issue.
+    set_on(&s, "bepinex", false);
+    assert_eq!(
+        deps(&s),
+        [TsDependency {
+            loader: false,
+            ..pack("bepinex-bepinexpack", Some("5.4.2305"))
+        }]
+    );
+    let issues = s
+        .ts_dependency_issues("test-quest", DEFAULT_PROFILE)
+        .unwrap();
+    assert_eq!(issues.len(), 1);
+    assert_eq!(issues[0].problem, umm_core::DepProblem::Disabled);
 }
 
 #[test]

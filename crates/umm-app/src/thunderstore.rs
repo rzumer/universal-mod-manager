@@ -204,6 +204,23 @@ pub async fn ts_dependency_issues(
     .await
 }
 
+/// Every installed package's description and stated dependencies, at the versions the
+/// profile uses, for the Mods tab's details panel.
+#[tauri::command]
+pub async fn ts_dependency_graph(
+    state: State<'_, AppState>,
+    game: String,
+    profile: String,
+) -> Res<Vec<TsPackageDepsDto>> {
+    blocking(&state, move |s| {
+        Ok(s.ts_dependency_graph(&game, &profile)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+    .await
+}
+
 /// Installed packages that depend on the mod, to warn before removing it.
 #[tauri::command]
 pub async fn ts_dependents(

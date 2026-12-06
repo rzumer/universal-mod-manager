@@ -518,6 +518,29 @@ impl<'a> Graph<'a> {
         d.m.ok_or_else(|| Site::Nexus.not_found(format!("mod {mod_id}")))
     }
 
+    /// A mod's description, as its page shows it: BBCode, with HTML line breaks. `None` when
+    /// it has none.
+    pub fn mod_description(&self, game_id: u64, mod_id: u64) -> Result<Option<String>> {
+        #[derive(Deserialize)]
+        struct M {
+            #[serde(default)]
+            description: Option<String>,
+        }
+        #[derive(Deserialize)]
+        struct D {
+            #[serde(rename = "mod")]
+            m: Option<M>,
+        }
+        let d: D = self.query(
+            "query($m: ID!, $g: ID!) { mod(modId: $m, gameId: $g) { description } }",
+            json!({ "m": mod_id.to_string(), "g": game_id.to_string() }),
+            "mod description",
+        )?;
+        let m =
+            d.m.ok_or_else(|| Site::Nexus.not_found(format!("mod {mod_id}")))?;
+        Ok(m.description.filter(|t| !t.trim().is_empty()))
+    }
+
     /// The other mods a mod needs.
     pub fn requirements(&self, game_id: u64, mod_id: u64) -> Result<Vec<Requirement>> {
         #[derive(Deserialize)]
@@ -847,6 +870,31 @@ pub(crate) mod tests {
         assert_eq!(
             (r[1].mod_id, r[1].external, r[1].url.as_deref()),
             (None, true, Some("https://example.org/se"))
+        );
+    }
+
+    #[test]
+    fn reads_a_mods_description() {
+        let http = FakeHttp::default().with_post(
+            GRAPHQL_URL,
+            "description",
+            r#"{"data": {"mod": {"description": "[b]SMAPI[/b] is the mod loader.<br />"}}}"#,
+        );
+        let g = Graph::new(&http, "0.2.0");
+        assert_eq!(
+            g.mod_description(1303, 2400).unwrap().as_deref(),
+            Some("[b]SMAPI[/b] is the mod loader.<br />")
+        );
+        let http = FakeHttp::default().with_post(
+            GRAPHQL_URL,
+            "description",
+            r#"{"data": {"mod": {"description": "  "}}}"#,
+        );
+        assert_eq!(
+            Graph::new(&http, "0.2.0")
+                .mod_description(1303, 2400)
+                .unwrap(),
+            None
         );
     }
 

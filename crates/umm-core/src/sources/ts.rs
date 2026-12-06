@@ -1246,16 +1246,11 @@ impl Session {
         )
     }
 
-    /// The stated dependencies of the profile's enabled Thunderstore packages that it does not
-    /// meet, at the versions it uses. Only a warning: some packages state dependencies they
-    /// do not need. A dependency on a mod loader is met by any enabled loader pack (one pack
-    /// per game; mods often name another). Empty unless the game is set up with its loader
-    /// from Thunderstore.
-    pub fn ts_dependency_issues(&self, id: &str, profile: &str) -> Result<Vec<DepIssue>> {
+    /// Every installed Thunderstore package's stated dependencies, at the version `profile`
+    /// uses of each, with what meets them. A dependency on a mod loader is met by the loader
+    /// pack the profile has on, if any (one pack per game; mods often name another).
+    pub fn ts_dependency_graph(&self, id: &str, profile: &str) -> Result<Vec<TsPackageDeps>> {
         let def = self.def(id)?.def;
-        if def.ts_loader().is_none() {
-            return Ok(Vec::new());
-        }
         let game = self.data.game(id);
         let prof = umm_store::load_profile(&game, profile)?;
         let stored = self.ts_stored(id)?;
@@ -1264,6 +1259,7 @@ impl Session {
             .map(|s| (s.latest.full_name.to_lowercase(), s))
             .collect();
         let entry = |mod_id: &str| prof.mods.iter().find(|e| e.id == mod_id);
+        let on = |mod_id: &str| entry(mod_id).is_some_and(|e| e.enabled);
         // The package version an entry uses: its pin, else the latest.
         let used = |s: &Stored| -> ThunderstoreMeta {
             match entry(&s.mod_id).and_then(|e| e.version.as_deref()) {
@@ -1276,7 +1272,10 @@ impl Session {
                 _ => s.latest.clone(),
             }
         };
-        let eco = self.ecosystem(false).ok();
+        // Thunderstore's list of loaders, which may need downloading: only for packages.
+        let eco = (!stored.is_empty())
+            .then(|| self.ecosystem(false).ok())
+            .flatten();
         let is_loader = |name: &str| {
             !umm_gamedef::is_companion_loader(name)
                 && (eco.as_ref().is_some_and(|e| e.modloader(name).is_some())
@@ -1284,45 +1283,88 @@ impl Session {
                         .get(&name.to_lowercase())
                         .is_some_and(|s| s.latest.loader))
         };
-        // A pack of the user's own, on in the profile, counts too.
+        // The loader pack on in the profile: one from Thunderstore, or the user's own.
         let own = def.loader.as_ref().map(|l| l.own_pack());
-        let has_loader = stored.iter().any(|s| {
-            s.latest.loader
-                && !umm_gamedef::is_companion_loader(&s.latest.full_name)
-                && entry(&s.mod_id).is_some_and(|e| e.enabled)
-        }) || own.and_then(entry).is_some_and(|e| e.enabled);
+        let loader_on = stored
+            .iter()
+            .find(|s| {
+                s.latest.loader
+                    && !umm_gamedef::is_companion_loader(&s.latest.full_name)
+                    && on(&s.mod_id)
+            })
+            .map(|s| s.mod_id.clone())
+            .or_else(|| own.filter(|o| on(o)).map(str::to_string));
+        Ok(stored
+            .iter()
+            .map(|s| {
+                let meta = used(s);
+                let dependencies = meta
+                    .dependencies
+                    .iter()
+                    .filter_map(|d| split_dependency(d))
+                    .map(|(name, needs)| {
+                        let dep = by_name.get(&name.to_lowercase());
+                        let loader = is_loader(name) && loader_on.is_some();
+                        // A loader named that the profile does not have on: the one it has.
+                        let mod_id = match dep {
+                            Some(d) if !loader || on(&d.mod_id) => Some(d.mod_id.clone()),
+                            _ if loader => loader_on.clone(),
+                            _ => None,
+                        };
+                        TsDependency {
+                            name: dep.map_or(name.to_string(), |d| d.latest.full_name.clone()),
+                            needs: needs.to_string(),
+                            have: dep
+                                .filter(|d| mod_id.as_deref() == Some(d.mod_id.as_str()))
+                                .map(|d| used(d).version),
+                            mod_id,
+                            loader,
+                        }
+                    })
+                    .collect();
+                TsPackageDeps {
+                    mod_id: s.mod_id.clone(),
+                    description: meta.description.filter(|d| !d.trim().is_empty()),
+                    dependencies,
+                }
+            })
+            .collect())
+    }
+
+    /// The stated dependencies of the profile's enabled Thunderstore packages that it does not
+    /// meet, at the versions it uses. Only a warning: some packages state dependencies they
+    /// do not need. A dependency on a mod loader is met by any enabled loader pack (see
+    /// [`Session::ts_dependency_graph`]). Empty unless the game is set up with its loader
+    /// from Thunderstore.
+    pub fn ts_dependency_issues(&self, id: &str, profile: &str) -> Result<Vec<DepIssue>> {
+        if self.def(id)?.def.ts_loader().is_none() {
+            return Ok(Vec::new());
+        }
+        let prof = umm_store::load_profile(&self.data.game(id), profile)?;
+        let graph = self.ts_dependency_graph(id, profile)?;
+        let entry = |mod_id: &str| prof.mods.iter().find(|e| e.id == mod_id);
         let mut issues = Vec::new();
         for e in prof.mods.iter().filter(|e| e.enabled) {
-            let Some(s) = stored.iter().find(|s| s.mod_id == e.id) else {
+            let Some(p) = graph.iter().find(|p| p.mod_id == e.id) else {
                 continue;
             };
-            for d in used(s).dependencies {
-                let Some((name, needs)) = split_dependency(&d) else {
-                    continue;
-                };
-                if is_loader(name) && has_loader {
-                    continue;
-                }
-                let problem = match by_name.get(&name.to_lowercase()) {
+            for d in p.dependencies.iter().filter(|d| !d.loader) {
+                let problem = match d.mod_id.as_deref().map(entry) {
                     None => DepProblem::NotInstalled,
-                    Some(dep) => match entry(&dep.mod_id) {
-                        None => DepProblem::NotInProfile,
-                        Some(de) if !de.enabled => DepProblem::Disabled,
-                        Some(_) => {
-                            let have = used(dep).version;
-                            if compare_versions(&have, needs) != Ordering::Less {
-                                continue;
-                            }
-                            DepProblem::TooOld(have)
+                    Some(None) => DepProblem::NotInProfile,
+                    Some(Some(de)) if !de.enabled => DepProblem::Disabled,
+                    Some(Some(_)) => {
+                        let have = d.have.clone().unwrap_or_default();
+                        if compare_versions(&have, &d.needs) != Ordering::Less {
+                            continue;
                         }
-                    },
+                        DepProblem::TooOld(have)
+                    }
                 };
                 issues.push(DepIssue {
                     mod_id: e.id.clone(),
-                    dependency: by_name
-                        .get(&name.to_lowercase())
-                        .map_or(name.to_string(), |s| s.latest.full_name.clone()),
-                    needs: needs.to_string(),
+                    dependency: d.name.clone(),
+                    needs: d.needs.clone(),
                     problem,
                 });
             }
@@ -1482,6 +1524,31 @@ pub fn describe_conflicts(c: &[PinConflict]) -> String {
         })
         .collect::<Vec<_>>()
         .join("; ")
+}
+
+/// An installed Thunderstore package: its description and stated dependencies, at the
+/// version a profile uses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TsPackageDeps {
+    pub mod_id: String,
+    pub description: Option<String>,
+    pub dependencies: Vec<TsDependency>,
+}
+
+/// A dependency a package states, and what meets it in a profile.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TsDependency {
+    /// `Owner-Name`: as installed, else as stated.
+    pub name: String,
+    /// The version it names: that or later.
+    pub needs: String,
+    /// The installed mod that meets it: the package, or for a mod loader, the loader pack on
+    /// in the profile. `None` when not installed.
+    pub mod_id: Option<String>,
+    /// The version of the package the profile uses, when installed.
+    pub have: Option<String>,
+    /// A mod loader, met by the loader pack on in the profile whatever its version.
+    pub loader: bool,
 }
 
 /// A stated dependency a profile does not meet.

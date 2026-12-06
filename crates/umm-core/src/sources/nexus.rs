@@ -205,6 +205,14 @@ impl Session {
         }))
     }
 
+    /// The Nexus game number of an installed file's game.
+    pub(crate) fn nexus_game_id(&self, n: &NexusMeta) -> Result<u64> {
+        match n.game_id {
+            Some(g) => Ok(g),
+            None => Ok(self.nexus_game_info(&n.domain)?.id),
+        }
+    }
+
     fn require_nexus_game(&self, id: &str) -> Result<(String, u64)> {
         let g = self
             .nexus_game(id)?
@@ -421,6 +429,21 @@ impl Session {
     pub fn nexus_files(&self, id: &str, mod_id: u64) -> Result<NexusModFiles> {
         let (domain, game_id) = self.require_nexus_game(id)?;
         let mut f = self.nexus_files_in(id, &domain, game_id, mod_id)?;
+        // Requirements are a help, not a condition: without them, the files still show.
+        f.requirements = self
+            .nexus_requirements(id, &domain, game_id, mod_id)
+            .unwrap_or_default();
+        Ok(f)
+    }
+
+    /// The mods a Nexus mod needs, as its author listed them, each marked installed or not.
+    pub(crate) fn nexus_requirements(
+        &self,
+        id: &str,
+        domain: &str,
+        game_id: u64,
+        mod_id: u64,
+    ) -> Result<Vec<NexusRequirement>> {
         let installed: Vec<u64> = self
             .nexus_mods(id)?
             .into_iter()
@@ -428,11 +451,9 @@ impl Session {
             .filter(|n| n.domain == domain)
             .map(|n| n.mod_id)
             .collect();
-        // Requirements are a help, not a condition: without them, the files still show.
-        f.requirements = self
+        Ok(self
             .graph()
-            .requirements(game_id, mod_id)
-            .unwrap_or_default()
+            .requirements(game_id, mod_id)?
             .into_iter()
             .filter_map(|r| {
                 // Authors often list a Nexus mod as an "external" requirement with a link to
@@ -444,14 +465,14 @@ impl Session {
                         r.url
                             .as_deref()
                             .and_then(umm_sources::nexus::parse_mod_url)
-                            .filter(|(d, _)| d.eq_ignore_ascii_case(&domain))
+                            .filter(|(d, _)| d.eq_ignore_ascii_case(domain))
                             .map(|(_, m)| m)
                     });
                 (here != Some(mod_id)).then_some((r, here))
             })
             .map(|(r, here)| NexusRequirement {
                 url: match here {
-                    Some(m) => Some(umm_sources::nexus::mod_url(&domain, m)),
+                    Some(m) => Some(umm_sources::nexus::mod_url(domain, m)),
                     None => r
                         .url
                         .filter(|u| u.starts_with("https://") || u.starts_with("http://")),
@@ -462,8 +483,7 @@ impl Session {
                 name: r.name,
                 notes: r.notes,
             })
-            .collect();
-        Ok(f)
+            .collect())
     }
 
     fn nexus_files_in(

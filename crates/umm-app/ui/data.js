@@ -8,6 +8,7 @@ import { tabs } from "./panel.js";
 import { S, attempt } from "./state.js";
 import { loadConfigs } from "./tabs/configs.js";
 import { loadGb } from "./tabs/gamebanana.js";
+import { forgetDetails } from "./tabs/moddetails.js";
 import { renderMain } from "./main.js";
 import { loadActions } from "./tabs/actions.js";
 import { loadNexus } from "./tabs/nexus.js";
@@ -110,6 +111,8 @@ export async function loadGame() {
   S.profile = await attempt(() => api.getProfile(S.gameId, S.profileName));
   // The sidebar counts the mods on in the profile shown.
   refreshModCounts();
+  // The details panel reads its mods again, as they show.
+  forgetDetails();
   await loadDepIssues();
   S.plan = null;
   S.health = null;

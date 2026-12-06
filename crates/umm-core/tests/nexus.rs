@@ -4,8 +4,8 @@
 use std::fs;
 use std::sync::Arc;
 use umm_core::{
-    CollectionFileState, CoreError, DownloadWatch, ExpectedFile, NexusSearch, NexusUpdateState,
-    Session, DEFAULT_PROFILE,
+    CollectionFileState, CoreError, DownloadWatch, ExpectedFile, ModAbout, NexusSearch,
+    NexusUpdateState, Session, TextFormat, DEFAULT_PROFILE,
 };
 use umm_sources::net::FakeHttp;
 
@@ -314,6 +314,92 @@ fn browses_and_installs_downloads_without_an_account() {
         err.to_string().contains("set up for the Nexus Mods game"),
         "{err}"
     );
+}
+
+#[test]
+fn an_installed_mods_description_and_requirements_are_read_from_nexus() {
+    let tmp = tempfile::tempdir().unwrap();
+    let old = zip_of(&[("Glow 3.0/glow.dll", "old")]);
+    let http = Arc::new(
+        FakeHttp::default()
+            .with_post(
+                GQL,
+                "{ description }",
+                r#"{"data": {"mod": {"description": "[b]Glow[/b] brightens.<br />"}}}"#,
+            )
+            .with_post(GQL, "game(domainName", GAME)
+            .with_post(GQL, "games(filter", GAMES)
+            .with_post(GQL, "modRequirements", REQS)
+            .with_post(GQL, "mod(modId", MOD)
+            .with_post(GQL, "modFiles", FILES)
+            .with_post(
+                GQL,
+                &md5_hex(&old),
+                hash_hit(491, "3.0", "OLD_VERSION", 200),
+            ),
+    );
+    let s = game(tmp.path(), http);
+    let download = tmp.path().join("Glow 3.0-14-3-0-200.zip");
+    fs::write(&download, &old).unwrap();
+    s.nexus_install_download("glow", &download, None, false, DEFAULT_PROFILE, &mut |_| {})
+        .unwrap();
+    let dark = tmp.path().join("dark");
+    fs::create_dir_all(&dark).unwrap();
+    fs::write(dark.join("dark.dll"), "dark").unwrap();
+    s.import(
+        "glow",
+        &dark,
+        umm_core::ImportOptions {
+            id: Some("dark".into()),
+            ..Default::default()
+        },
+        DEFAULT_PROFILE,
+    )
+    .unwrap();
+
+    let about = s.mod_about("glow", "glow").unwrap();
+    assert_eq!(
+        about.description.as_deref(),
+        Some("[b]Glow[/b] brightens.<br />")
+    );
+    assert_eq!(about.format, TextFormat::BbCode);
+    assert_eq!(about.problem, None);
+    // Dark is imported by hand, not from Nexus: UMM cannot tell it is the one required.
+    let reqs = about.requires.unwrap();
+    assert_eq!(
+        reqs.iter()
+            .map(|r| (r.name.as_str(), r.mod_id.as_deref(), r.url.as_deref()))
+            .collect::<Vec<_>>(),
+        [
+            (
+                "Dark",
+                None,
+                Some("https://www.nexusmods.com/glowvalley/mods/29")
+            ),
+            ("Script Extender", None, Some("https://example.org/se")),
+            (
+                "Signs",
+                None,
+                Some("https://www.nexusmods.com/glowvalley/mods/31")
+            ),
+            (
+                "Other Game Thing",
+                None,
+                Some("https://www.nexusmods.com/skyrim/mods/5")
+            ),
+        ]
+    );
+    assert_eq!(reqs[0].notes.as_deref(), Some("Needed for the night"));
+
+    // A mod imported by hand: nothing to ask.
+    assert_eq!(s.mod_about("glow", "dark").unwrap(), ModAbout::default());
+
+    // Nexus out of reach: said, not an error.
+    let offline =
+        Session::open_with(Some(tmp.path().join("data")), Arc::new(FakeHttp::default())).unwrap();
+    let about = offline.mod_about("glow", "glow").unwrap();
+    assert_eq!((about.description, about.requires), (None, None));
+    assert!(about.problem.is_some());
 }
 
 #[test]

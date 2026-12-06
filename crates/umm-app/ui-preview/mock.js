@@ -1138,6 +1138,45 @@ More text.` : "",
     }
     return issues;
   },
+  // Every installed package's description and dependencies (the sample packages').
+  ts_dependency_graph: ({ game, profile }) => {
+    const p = profiles[game]?.[profile];
+    const list = mods[game] || [];
+    const on = (id) => !!p?.mods.find((e) => e.id === id && e.enabled);
+    const loaderOn = list.find((m) => m.thunderstore === "BepInEx-BepInExPack" && on(m.id))?.id || null;
+    return list
+      .filter((m) => m.thunderstore)
+      .map((m) => {
+        const pkg = tsPackages.find((x) => x.fullName === m.thunderstore);
+        return {
+          modId: m.id,
+          description: pkg?.description || null,
+          dependencies: (pkg?.deps || []).map((dep) => {
+            const dm = list.find((x) => x.thunderstore === dep);
+            const loader = dep === "BepInEx-BepInExPack" && !!loaderOn;
+            return { name: dep, needs: tsPackages.find((x) => x.fullName === dep)?.latest || "1.0.0", modId: dm?.id || null, have: dm?.version || null, loader };
+          }),
+        };
+      });
+  },
+  // What a mod's site says about it.
+  mod_about: async ({ game, id }) => {
+    await sleep(400);
+    const m = (mods[game] || []).find((x) => x.id === id);
+    if (m?.nexusMod === 77)
+      return {
+        description: "[b]Lantern Light[/b] makes lanterns light the fog around you.\n<br />\n<br />[size=4]Features[/size]\n<br />[list][*]Warmer light[*]A longer reach in fog[*]Works with [url=https://example.org/tweaks]Lantern Tweaks[/url][/list]\n<br />Needs Better Rocks for its stone lantern models.",
+        format: "bbcode",
+        requires: [
+          { name: "Better Rocks", modId: "rock-textures", url: "https://www.nexusmods.com/exampleunitygame/mods/88", notes: "For the stone lantern models" },
+          { name: "Unity Explorer", modId: null, url: "https://example.org/unity-explorer", notes: null },
+        ],
+        problem: null,
+      };
+    if (m?.nexusMod) return { description: "Sharper rocks, cliffs and pebbles, at four times the resolution.", format: "bbcode", requires: [], problem: null };
+    if (m?.gbMod) return { description: "A GameBanana mod.\nWith two lines.", format: "plain", requires: null, problem: null };
+    return { description: null, format: "plain", requires: null, problem: null };
+  },
   ts_unpin: ({ game, name, profile }) => {
     tsSetPin(game, profile, name, null);
     return null;

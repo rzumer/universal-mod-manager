@@ -2,6 +2,7 @@
 //! in `umm_sources`), from the user's Downloads folder and from mod sites' install links,
 //! and sharing profiles with r2modman.
 
+pub mod about;
 pub mod downloads;
 pub mod gamebanana;
 pub mod link;

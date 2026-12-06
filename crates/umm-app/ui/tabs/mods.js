@@ -1,16 +1,34 @@
-import { api } from "../api.js";
 import { importFrom, removeFromProfile, removeFromStore } from "../actions.js";
 import { depIssuesDialog, depLine, saveProfile } from "../data.js";
 import { fomodDialog } from "../dialogs/fomod.js";
 import { patcherChip, pendingInstall, placementDialog } from "../dialogs/install.js";
 import { $, fmtBytes, h, icon } from "../dom.js";
 import { modIcon, workshopIcon, workshopId } from "../icons.js";
-import { S, attempt, toast } from "../state.js";
+import { S, toast } from "../state.js";
 import { renderMain } from "../main.js";
 import { tsUnpin, tsUnpinAll } from "./thunderstore.js";
 import { checkable, checkUpdates, offeredUpdates, updateAll, updateOne } from "../updates.js";
 import { weiduPanel } from "./weidu.js";
 import { workshopEntry } from "./workshop.js";
+import { detailsPanel, selectMod, selected } from "./moddetails.js";
+
+/// Shows a mod's details when its row is clicked anywhere but on a control in it.
+function opensDetails(id) {
+  return (ev) => {
+    if (ev.target.closest("button, a, input, label, .grip")) return;
+    selectMod(id);
+  };
+}
+
+/// The same from the keyboard: a row's button for its details.
+function detailsButton(id, name) {
+  const open = selected() === id;
+  return h(
+    "button",
+    { class: `icon-btn ${open ? "active" : ""}`, title: open ? "Hide its details" : "Show its details", "aria-label": `Details of ${name}`, "aria-pressed": open ? "true" : "false", onclick: () => selectMod(id) },
+    icon("info"),
+  );
+}
 
 // ----- Mods tab -----
 
@@ -134,7 +152,11 @@ export function modsTab(d) {
     const text = `${wi ? wsName(wi) : m?.name || ""} ${e.id} ${source}`.toLowerCase();
     const row = h(
       "li",
-      { class: `mod-row ${on ? "" : "disabled"} ${m || (wi && !wi.gone) ? "" : "missing"}`, hidden: !shows(text) },
+      {
+        class: `mod-row ${on ? "" : "disabled"} ${m || (wi && !wi.gone) ? "" : "missing"} ${selected() === e.id ? "selected" : ""}`,
+        hidden: !shows(text),
+        onclick: m || wi ? opensDetails(e.id) : null,
+      },
       grip,
       h("span", { class: "order" }, i + 1),
       h(
@@ -202,18 +224,11 @@ export function modsTab(d) {
       h(
         "div",
         { class: "row-actions" },
+        (m || wi) && detailsButton(e.id, wi ? wsName(wi) : m.name),
         m?.placeable &&
           (m.installer
             ? h("button", { class: "icon-btn", title: "Its installer's options, and where its files go", "aria-label": `Install options for ${m.name}`, disabled: playing, onclick: () => fomodDialog(m) }, icon("sliders"))
             : h("button", { class: "icon-btn", title: "Choose where its files go in the game folder", "aria-label": `Where ${m.name} installs`, disabled: playing, onclick: () => placementDialog(m) }, icon("sliders"))),
-        m?.nexusUrl &&
-          h("button", { class: "icon-btn", title: "Open its page on Nexus Mods", "aria-label": "Open on Nexus Mods", onclick: () => attempt(() => api.openLink(m.nexusUrl)) }, "↗"),
-        m?.gamebananaUrl &&
-          h("button", { class: "icon-btn", title: "Open its page on GameBanana", "aria-label": "Open on GameBanana", onclick: () => attempt(() => api.openLink(m.gamebananaUrl)) }, "↗"),
-        m?.thunderstore &&
-          h("button", { class: "icon-btn", title: "Open its page on Thunderstore", "aria-label": "Open on Thunderstore", onclick: () => attempt(() => api.openPackagePage(S.gameId, m.thunderstore)) }, "↗"),
-        wi &&
-          h("button", { class: "icon-btn", title: "Open its Workshop page", "aria-label": "Open its Workshop page", onclick: () => attempt(() => api.openWorkshopWindow(S.gameId, wi.id)) }, "↗"),
         h("button", { class: "icon-btn", title: "Move up", "aria-label": "Move up", disabled: playing || i === 0, onclick: () => move(i, i - 1) }, icon("up")),
         h(
           "button",
@@ -306,7 +321,12 @@ export function modsTab(d) {
       : "Subscribed on Steam. Turned off, UMM unsubscribes from it while you play and subscribes again afterwards.";
     const row = h(
       "li",
-      { class: `mod-row locked ${on ? "" : "disabled"}`, title: why, hidden: !shows(text) },
+      {
+        class: `mod-row locked ${on ? "" : "disabled"} ${selected() === `workshop:${i.id}` ? "selected" : ""}`,
+        title: why,
+        hidden: !shows(text),
+        onclick: opensDetails(`workshop:${i.id}`),
+      },
       h("span", { class: "grip off" }),
       h("span", { class: "order" }, ""),
       h(
@@ -340,60 +360,58 @@ export function modsTab(d) {
       h(
         "div",
         { class: "row-actions" },
-        h("button", { class: "icon-btn", title: "Open its Workshop page", "aria-label": "Open its Workshop page", onclick: () => attempt(() => api.openWorkshopWindow(S.gameId, i.id)) }, "↗"),
+        detailsButton(`workshop:${i.id}`, wsName(i)),
       ),
     );
     found.push({ row, text, on, set, switchable: !i.gone && !playing });
     return row;
   });
 
-  return h(
-    "section",
-    { class: "panel" },
+  const toolbar = h(
+    "div",
+    { class: "toolbar" },
+    h("div", {}, h("h2", {}, `Load order · ${S.profileName}`), h("p", { class: "muted" }, "Mods lower in the list win when two ship the same file.")),
     h(
       "div",
-      { class: "toolbar" },
-      h("div", {}, h("h2", {}, `Load order · ${S.profileName}`), h("p", { class: "muted" }, "Mods lower in the list win when two ship the same file.")),
-      h(
-        "div",
-        { class: "toolbar-actions" },
-        (() => {
-          const pinned = entries.filter((e) => e.version && byId[e.id]?.thunderstore);
-          return (
-            pinned.length > 0 &&
-            h(
+      { class: "toolbar-actions" },
+      (() => {
+        const pinned = entries.filter((e) => e.version && byId[e.id]?.thunderstore);
+        return (
+          pinned.length > 0 &&
+          h(
+            "button",
+            {
+              class: "ghost",
+              disabled: playing,
+              title: `Pinned in this profile: ${pinned.map((e) => `${byId[e.id].name} ${e.version}`).join(", ")}. This prevents them from being updated to their latest versions.`,
+              onclick: tsUnpinAll,
+            },
+            `Unpin all (${pinned.length})`,
+          )
+        );
+      })(),
+      checkable(d) &&
+        (offered.length
+          ? h(
               "button",
               {
-                class: "ghost",
-                disabled: playing,
-                title: `Pinned in this profile: ${pinned.map((e) => `${byId[e.id].name} ${e.version}`).join(", ")}. This prevents them from being updated to their latest versions.`,
-                onclick: tsUnpinAll,
+                class: "primary",
+                disabled: playing || checking.busy || checking.updating,
+                onclick: () => updateAll(d),
               },
-              `Unpin all (${pinned.length})`,
+              checking.updating ? "Updating..." : `Update all (${offered.length})`,
             )
-          );
-        })(),
-        checkable(d) &&
-          (offered.length
-            ? h(
-                "button",
-                {
-                  class: "primary",
-                  disabled: playing || checking.busy || checking.updating,
-                  onclick: () => updateAll(d),
-                },
-                checking.updating ? "Updating..." : `Update all (${offered.length})`,
-              )
-            : h(
-                "button",
-                { class: "ghost", disabled: checking.busy || checking.updating, onclick: () => checkUpdates(d) },
-                checking.busy ? "Checking..." : "Check for updates",
-              )),
-        h("button", { onclick: () => importFrom("archive"), disabled: playing || S.busy }, "Import archive..."),
-        h("button", { onclick: () => importFrom("folder"), disabled: playing || S.busy }, "Import folder..."),
-      ),
+          : h(
+              "button",
+              { class: "ghost", disabled: checking.busy || checking.updating, onclick: () => checkUpdates(d) },
+              checking.busy ? "Checking..." : "Check for updates",
+            )),
+      h("button", { onclick: () => importFrom("archive"), disabled: playing || S.busy }, "Import archive..."),
+      h("button", { onclick: () => importFrom("folder"), disabled: playing || S.busy }, "Import folder..."),
     ),
-    weiduPanel(entries, byId, playing),
+  );
+
+  const list = [
     filterBar,
     visible.length || subRows.length
       ? h("ol", { class: "mod-list" }, rows, subRows)
@@ -415,7 +433,7 @@ export function modsTab(d) {
           wsNotIn.map((i) =>
             h(
               "li",
-              {},
+              { class: `clickable ${selected() === `workshop:${i.id}` ? "selected" : ""}`, onclick: opensDetails(`workshop:${i.id}`) },
               workshopIcon(i, wsName(i)),
               h("div", { class: "mod-main" }, h("div", { class: "mod-name" }, wsName(i)), h("div", { class: "mod-meta" }, `${wsSite(i)} · ${i.id}`)),
               h(
@@ -442,7 +460,7 @@ export function modsTab(d) {
           notIn.map((m) =>
             h(
               "li",
-              {},
+              { class: `clickable ${selected() === m.id ? "selected" : ""}`, onclick: opensDetails(m.id) },
               modIcon(S.gameId, m.id, m.name),
               h(
                 "div",
@@ -463,6 +481,16 @@ export function modsTab(d) {
           ),
         ),
       ),
+  ];
+
+  // The list, and beside it the details of the mod picked in it.
+  const details = detailsPanel({ byId, wsById, wsName, wsSite, control });
+  return h(
+    "section",
+    { class: "panel" },
+    toolbar,
+    weiduPanel(entries, byId, playing),
+    h("div", { class: `mods-split ${details ? "with-details" : ""}` }, h("div", { class: "mods-col" }, list), details),
     S.busy && h("div", { class: "busy-bar" }, h("span", { class: "spinner" }), S.busy),
   );
 }

@@ -54,6 +54,8 @@ export const ICONS = {
   play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z"/></svg>',
   folder: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h5l1.5 1.5h6.5v8.5h-13z"/></svg>',
   gear: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M6.9 1h2.2l.4 1.9 1.2.5 1.6-1.1 1.6 1.6-1.1 1.6.5 1.2 1.9.4v2.2l-1.9.4-.5 1.2 1.1 1.6-1.6 1.6-1.6-1.1-1.2.5-.4 1.9H6.9l-.4-1.9-1.2-.5-1.6 1.1-1.6-1.6 1.1-1.6-.5-1.2L1 9.1V6.9l1.9-.4.5-1.2-1.1-1.6 1.6-1.6 1.6 1.1 1.2-.5zM8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/></svg>',
+  // A mod's details.
+  info: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zm0 1.4a5.1 5.1 0 1 0 0 10.2A5.1 5.1 0 0 0 8 2.9z"/><circle cx="8" cy="5.2" r=".95"/><path d="M7.25 7h1.5v4.6h-1.5z"/></svg>',
   // Adjusting where a mod's files go.
   sliders: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.3h12v1.4H2zM2 7.3h12v1.4H2zM2 11.3h12v1.4H2z"/><rect x="9" y="1.5" width="2.6" height="5" rx=".8"/><rect x="3.8" y="5.5" width="2.6" height="5" rx=".8"/><rect x="8" y="9.5" width="2.6" height="5" rx=".8"/></svg>',};
 

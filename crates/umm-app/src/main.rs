@@ -75,6 +75,8 @@ macro_rules! umm_handlers {
             crate::thunderstore::ts_unpin,
             crate::thunderstore::ts_unpin_all,
             crate::thunderstore::ts_dependency_issues,
+            crate::thunderstore::ts_dependency_graph,
+            commands::mod_about,
             crate::workshop::workshop_items,
             crate::workshop::open_workshop_page,
             crate::workshop::open_workshop_window,
