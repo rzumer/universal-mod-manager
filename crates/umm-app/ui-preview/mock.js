@@ -1191,7 +1191,7 @@ More text.` : "",
       }
     return n;
   },
-  ts_install: async ({ game, packages }) => {
+  ts_install: async ({ game, packages, profile }) => {
     const order = [];
     const visit = (full) => {
       const p = tsPackages.find((x) => x.fullName === full);
@@ -1206,6 +1206,14 @@ More text.` : "",
       await sleep(600);
       tsInstallOne(game, full);
       installed.push({ fullName: full, version: tsPackages.find((p) => p.fullName === full).latest, replaced: null });
+    }
+    // As UMM does: every package asked for and needed is on in the profile, added if missing.
+    const prof = profiles[game]?.[profile];
+    for (const full of prof ? order : []) {
+      const id = (mods[game] || []).find((m) => m.thunderstore === full)?.id;
+      const e = id && prof.mods.find((x) => x.id === id);
+      if (e) e.enabled = true;
+      else if (id) prof.mods.push({ id, enabled: true });
     }
     return { installed, missing: [] };
   },

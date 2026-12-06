@@ -216,6 +216,17 @@ export const DEP_PROBLEM = {
 
 export const depLine = (i) => `${i.dependency.split("-").slice(1).join("-").replaceAll("_", " ")} ${i.needs} or later: ${DEP_PROBLEM[i.problem](i)}`;
 
+/// What meeting unmet dependencies does, by what is wrong with them: "Install" (not installed),
+/// "Add to profile", "Enable" (in the profile, off) or "Update" (too old); several, joined
+/// ("Install and enable").
+const DEP_FIX = { notInstalled: "Install", notInProfile: "Add to profile", disabled: "Enable", tooOld: "Update" };
+export function depFixLabel(issues) {
+  const verbs = Object.keys(DEP_FIX)
+    .filter((p) => issues.some((i) => i.problem === p))
+    .map((p, n) => (n ? DEP_FIX[p].toLowerCase() : DEP_FIX[p]));
+  return verbs.length > 1 ? `${verbs.slice(0, -1).join(", ")} and ${verbs.at(-1)}` : verbs[0] || "Install";
+}
+
 /// A package's unmet dependencies, and installing or enabling them.
 export async function depIssuesDialog(m, issues) {
   const v = await modal({
@@ -226,8 +237,8 @@ export async function depIssuesDialog(m, issues) {
       h("p", { class: "muted" }, "Some packages state dependencies they do not really need, so it can stay as it is. Otherwise, install and enable them in this profile."),
     ],
     actions: [
-      { label: "Leave it", value: null, class: "ghost" },
-      { label: issues.length === 1 ? "Install and enable it" : "Install and enable them", value: "go", class: "primary" },
+      { label: "Cancel", value: null, class: "ghost" },
+      { label: depFixLabel(issues), value: "go", class: "primary" },
     ],
   });
   if (v !== "go") return;
