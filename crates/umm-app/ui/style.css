@@ -306,6 +306,19 @@ textarea.details-desc-field:focus-visible { outline: 2px solid var(--accent); ou
 .grip:hover { color: var(--text); }
 .grip:active { cursor: grabbing; }
 .grip.off { cursor: default; opacity: 0.4; }
+.grip.blank { visibility: hidden; }
+/* Up and down, stacked beside the grip, each half of the row from edge to edge: as large a
+   target as the row allows. */
+.move { align-self: stretch; display: flex; flex-direction: column; width: 16px; flex: none; margin: -10px 0 -10px -3px; }
+.move-btn { flex: 1; min-height: 0; padding: 0; justify-content: center; border: none; border-radius: 4px; background: transparent; color: var(--muted); }
+.move-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.move-btn:disabled { opacity: 0.3; cursor: default; }
+.move-btn .icon, .move-btn .icon svg { width: 14px; height: 14px; }
+/* The arrows themselves meet in the middle, a pair by the grip; their halves stay clickable. */
+.move-btn:first-child { align-items: flex-end; padding-bottom: 1px; }
+.move-btn:last-child { align-items: flex-start; padding-top: 1px; }
+/* As wide as the list's longest number (`--digits`), so a short list's has no space before it. */
+.mod-list .order { width: calc(var(--digits, 2) * 1ch); flex: none; }
 .order { width: 22px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
 .mod-main { flex: 1; min-width: 0; }
 .mod-name { font-weight: 600; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
@@ -636,6 +649,7 @@ label.check.setting-check { margin: 0; }
 :root[data-density="compact"] .mod-row,
 :root[data-density="compact"] .store-list li { padding: 5px 12px; gap: 10px; }
 :root[data-density="compact"] .mod-icon { width: 24px; height: 24px; }
+:root[data-density="compact"] .move { margin-top: -5px; margin-bottom: -5px; }
 :root[data-density="compact"] .ts-row { padding: 6px 14px; }
 :root[data-density="compact"] .steam-row { padding: 5px 12px; }
 :root[data-density="compact"] .config-row { padding: 6px 4px; }

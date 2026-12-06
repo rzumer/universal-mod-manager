@@ -158,6 +158,17 @@ export function modsTab(d) {
         onclick: m || wi ? opensDetails(e.id) : null,
       },
       grip,
+      // Moving it one place, beside dragging it: up above, down below.
+      h(
+        "span",
+        { class: "move" },
+        h("button", { class: "move-btn", title: "Move up", "aria-label": `Move ${wi ? wsName(wi) : m?.name || e.id} up`, disabled: playing || i === 0, onclick: () => move(i, i - 1) }, icon("up")),
+        h(
+          "button",
+          { class: "move-btn", title: "Move down", "aria-label": `Move ${wi ? wsName(wi) : m?.name || e.id} down`, disabled: playing || i === visible.length - 1, onclick: () => move(i, i + 1) },
+          icon("down"),
+        ),
+      ),
       h("span", { class: "order" }, i + 1),
       h(
         "label",
@@ -229,12 +240,6 @@ export function modsTab(d) {
           (m.installer
             ? h("button", { class: "icon-btn", title: "Its installer's options, and where its files go", "aria-label": `Install options for ${m.name}`, disabled: playing, onclick: () => fomodDialog(m) }, icon("sliders"))
             : h("button", { class: "icon-btn", title: "Choose where its files go in the game folder", "aria-label": `Where ${m.name} installs`, disabled: playing, onclick: () => placementDialog(m) }, icon("sliders"))),
-        h("button", { class: "icon-btn", title: "Move up", "aria-label": "Move up", disabled: playing || i === 0, onclick: () => move(i, i - 1) }, icon("up")),
-        h(
-          "button",
-          { class: "icon-btn", title: "Move down", "aria-label": "Move down", disabled: playing || i === visible.length - 1, onclick: () => move(i, i + 1) },
-          icon("down"),
-        ),
         h(
           "button",
           {
@@ -328,7 +333,9 @@ export function modsTab(d) {
         hidden: !shows(text),
         onclick: opensDetails(`workshop:${i.id}`),
       },
-      h("span", { class: "grip off" }),
+      // No place in the order: the grip's room, empty, so that the row lines up with the others.
+      h("span", { class: "grip blank", "aria-hidden": "true" }, icon("grip")),
+      h("span", { class: "move" }),
       h("span", { class: "order" }, ""),
       h(
         "label",
@@ -415,7 +422,7 @@ export function modsTab(d) {
   const list = [
     filterBar,
     visible.length || subRows.length
-      ? h("ol", { class: "mod-list" }, rows, subRows)
+      ? h("ol", { class: "mod-list", style: `--digits: ${String(visible.length).length}` }, rows, subRows)
       : h(
           "div",
           { class: "empty drop-hint" },
