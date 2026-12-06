@@ -67,6 +67,14 @@ async function main() {
   api.listen("steam-window-page", () => steamWindowPage());
   // Back in UMM after installing or removing a game on Steam: the sidebar shows it.
   window.addEventListener("focus", () => refreshStatus());
+  // In the background (the game in front, say), the "game running" pulse and the spinners
+  // stop: animating them would keep WebView2 drawing the window, and taking CPU from the
+  // game, all along.
+  const background = () => document.documentElement.classList.toggle("background", document.hidden || !document.hasFocus());
+  window.addEventListener("focus", background);
+  window.addEventListener("blur", background);
+  document.addEventListener("visibilitychange", background);
+  background();
   // Steam's record of a game's Workshop items changed (an item subscribed to, downloaded or
   // removed, from UMM's Steam Workshop window or Steam itself).
   api.listen("workshop-changed", async (game) => {

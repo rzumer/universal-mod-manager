@@ -88,7 +88,9 @@ export function header(d) {
           ? h(
               "button",
               { class: "primary launch", disabled: true },
-              h("span", { class: "spinner" }),
+              // A game that runs waits on nothing: a dot, not a spinner, which would keep
+              // WebView2 drawing while the game starts.
+              h("span", { class: S.session.phase === "running" ? "dot" : "spinner" }),
               phaseLabel(S.session.phase),
             )
           : h("button", { class: "primary launch", disabled: !canLaunch, title: why || false, onclick: launch }, icon("play"), "Launch"),
