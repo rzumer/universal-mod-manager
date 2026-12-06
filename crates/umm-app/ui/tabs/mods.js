@@ -239,8 +239,9 @@ export function modsTab(d) {
           "button",
           {
             class: "icon-btn",
-            title: m && !(m.profiles || []).some((p) => p !== S.profileName) ? "Remove from this profile (no other profile uses it, so it is deleted)" : "Remove from this profile",
-            "aria-label": "Remove from profile",
+            // An installed mod no other profile uses is deleted with it, which asks first.
+            title: "Remove from profile",
+            "aria-label": `Remove ${wi ? wsName(wi) : m?.name || e.id} from profile`,
             disabled: playing,
             onclick: async () => {
               // An installed mod goes through UMM, which deletes it when no other profile has
@@ -251,7 +252,7 @@ export function modsTab(d) {
               await saveProfile();
             },
           },
-          "×",
+          icon("trash"),
         ),
       ),
     );
