@@ -55,10 +55,47 @@ const PREVIEW = `http://127.0.0.1:${server.address().port}/ui/index.html`;
 const work = mkdtempSync(join(tmpdir(), "umm-readme-images-"));
 const profile = join(work, "profile");
 const browser = spawn(findBrowser(), ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--hide-scrollbars", "--no-first-run", "--disable-extensions", "--mute-audio", "about:blank"], { stdio: "ignore" });
+// Asks the browser to quit, over DevTools, and waits until its processes let go of its
+// profile. Edge starts its real browser apart from the process started here, so killing that
+// one, or its tree, leaves the browser running.
+async function quitBrowser() {
+  try {
+    const { webSocketDebuggerUrl } = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json());
+    const b = new WebSocket(webSocketDebuggerUrl);
+    await new Promise((r) => (b.onopen = r));
+    b.send(JSON.stringify({ id: 1, method: "Browser.close" }));
+  } catch {
+    // Gone already.
+  }
+  for (let i = 0; i < 40; i++) {
+    try {
+      rmSync(work, { recursive: true, force: true });
+      return;
+    } catch {
+      await sleep(250);
+    }
+  }
+}
+// The fallback when the script stops early: the process started here, with its tree.
+function closeBrowser() {
+  if (process.platform === "win32") {
+    try {
+      execFileSync("taskkill", ["/pid", String(browser.pid), "/t", "/f"], { stdio: "ignore" });
+    } catch {
+      // Ended already.
+    }
+  } else {
+    browser.kill();
+  }
+}
 // However it ends: no browser left running, and no work folder left behind.
 process.on("exit", () => {
-  browser.kill();
-  rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  closeBrowser();
+  try {
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  } catch (e) {
+    console.warn(`The browser's work folder ${work} could not be removed (${e.code}): delete it later.`);
+  }
 });
 let port;
 for (let i = 0; i < 80 && !port; i++) {
@@ -118,6 +155,9 @@ const clickTab = (name) => js(`[...document.querySelectorAll('[role=tab]')].find
 await send("Page.enable");
 await send("Network.enable");
 await send("Network.setCacheDisabled", { cacheDisabled: true });
+// A headless page never has focus, and UMM stills its animations (the "game running" pulse,
+// the spinners) while its window is in the background: the page is told it has focus.
+await send("Emulation.setFocusEmulationEnabled", { enabled: true });
 
 // Stills, at 2x.
 for (const scheme of ["dark", "light"]) {
@@ -240,4 +280,5 @@ magick(
   join(OUT, "launch.gif"),
 );
 
+await quitBrowser();
 console.log(`Wrote ${stills.length} pictures and launch.gif (${frames.length} frames) to ${OUT.split(sep).join("/")}`);
