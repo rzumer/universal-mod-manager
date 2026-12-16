@@ -909,25 +909,36 @@ mod tests {
     #[test]
     fn without_steam_counting_the_app_the_wait_is_short() {
         let name = vec!["definitely-not-running-umm.exe".to_string()];
+        // Each round lists the system's processes, which takes from milliseconds to most of
+        // a second depending on the machine and its load: the limits allow for its slowest.
+        let listing = (0..3)
+            .map(|_| {
+                let t = Instant::now();
+                running_processes().unwrap();
+                t.elapsed()
+            })
+            .max()
+            .unwrap();
+        let relaunch = short(Duration::from_secs(30));
         for (record, quick) in [(Some(false), true), (None, true), (Some(false), false)] {
             let t0 = Instant::now();
             let mut events = Vec::new();
-            let again = await_app(
-                &name,
-                &|| record,
-                quick,
-                short(Duration::from_secs(30)),
-                &|| false,
-                &mut |e| events.push(e),
-            )
+            let again = await_app(&name, &|| record, quick, relaunch, &|| false, &mut |e| {
+                events.push(e)
+            })
             .unwrap();
             assert!(again.is_none());
             assert!(events.is_empty(), "{events:?}");
-            // A crash: within the settle; a full run: at once.
-            let limit = if quick { 2000 } else { 300 };
+            // A crash: within the settle, and the round that notices it is over; a full run:
+            // after one round. Far below the 30 seconds a relaunch could take.
+            let limit = if quick {
+                relaunch.settle + (listing + POLL) * 2
+            } else {
+                listing * 2
+            } + Duration::from_millis(300);
             assert!(
-                t0.elapsed() < Duration::from_millis(limit),
-                "{:?}",
+                t0.elapsed() < limit,
+                "{:?} (limit {limit:?}, listing {listing:?})",
                 t0.elapsed()
             );
         }
