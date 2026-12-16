@@ -382,17 +382,20 @@ fn stage_mod(
     opts: &ImportOptions,
 ) -> Result<ModMeta> {
     let content = staging.join("content");
+    // The files' sizes and hashes, taken as they are written: reading thousands of files
+    // just written again is slow on Windows, which scans each one as it is opened.
+    let mut written = Written::default();
     if src.is_dir() && opts.move_source {
         fs::create_dir_all(staging).ctx(|| format!("creating {}", staging.display()))?;
         // Another drive, or something in the way: copied after all.
         if fsutil::rename_dir(src, &content).is_err() {
-            copy_tree(src, &content)?;
+            copy_tree(src, &content, &mut written)?;
         }
     } else if src.is_dir() {
-        copy_tree(src, &content)?;
+        copy_tree(src, &content, &mut written)?;
     } else {
         match archive_kind(src) {
-            Some(ArchiveKind::Zip) => extract_zip(src, &content)?,
+            Some(ArchiveKind::Zip) => extract_zip_into(src, &content, &mut written)?,
             Some(ArchiveKind::SevenZip) => extract_7z(src, &content)?,
             Some(ArchiveKind::Rar) => extract_rar(src, &content)?,
             None => return Err(StoreError::Unsupported(src.to_path_buf())),
@@ -403,7 +406,7 @@ fn stage_mod(
     } else {
         content
     };
-    let files = index_files(&root)?;
+    let files = index_written(&root, &written)?;
     if files.is_empty() {
         return Err(StoreError::EmptyMod);
     }
@@ -436,7 +439,65 @@ fn stage_mod(
     Ok(meta)
 }
 
-fn copy_tree(src: &Path, dst: &Path) -> Result<()> {
+/// Files written into a mod's staging folder, with their size and hash, by their full path
+/// in lower case (a later file differing only in case replaces an earlier one, as on disk).
+#[derive(Default)]
+struct Written(std::collections::HashMap<String, FileRecord>);
+
+impl Written {
+    fn key(p: &Path) -> String {
+        p.to_string_lossy().replace('\\', "/").to_lowercase()
+    }
+}
+
+/// A writer that hashes and counts what goes through it.
+struct HashingWriter<W> {
+    inner: W,
+    hasher: blake3::Hasher,
+    size: u64,
+}
+
+impl<W: Write> HashingWriter<W> {
+    fn new(inner: W) -> Self {
+        Self {
+            inner,
+            hasher: blake3::Hasher::new(),
+            size: 0,
+        }
+    }
+
+    fn record(&self) -> FileRecord {
+        FileRecord {
+            size: self.size,
+            hash: format!("b3:{}", self.hasher.finalize().to_hex()),
+        }
+    }
+}
+
+impl<W: Write> Write for HashingWriter<W> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let n = self.inner.write(buf)?;
+        self.hasher.update(&buf[..n]);
+        self.size += n as u64;
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+/// Copies a file, noting its size and hash.
+fn copy_hashed(from: &Path, to: &Path, written: &mut Written) -> io::Result<()> {
+    let mut src = File::open(from)?;
+    let mut out = HashingWriter::new(io::BufWriter::with_capacity(1 << 16, File::create(to)?));
+    io::copy(&mut src, &mut out)?;
+    out.flush()?;
+    written.0.insert(Written::key(to), out.record());
+    Ok(())
+}
+
+fn copy_tree(src: &Path, dst: &Path, written: &mut Written) -> Result<()> {
     for entry in WalkDir::new(src).follow_links(false) {
         let entry = entry.map_err(|e| {
             let p = e.path().map(Path::to_path_buf).unwrap_or_default();
@@ -457,7 +518,8 @@ fn copy_tree(src: &Path, dst: &Path) -> Result<()> {
         if ft.is_dir() {
             fs::create_dir_all(&out).ctx(|| format!("creating {}", out.display()))?;
         } else {
-            fs::copy(entry.path(), &out).ctx(|| format!("copying {}", entry.path().display()))?;
+            copy_hashed(entry.path(), &out, written)
+                .ctx(|| format!("copying {}", entry.path().display()))?;
             clear_readonly(&out).ctx(|| format!("updating {}", out.display()))?;
         }
     }
@@ -610,6 +672,10 @@ fn extract_rar(src: &Path, dst: &Path) -> Result<()> {
 
 /// Unpacks a zip archive into `dst`, refusing entries that would leave it.
 pub fn extract_zip(src: &Path, dst: &Path) -> Result<()> {
+    extract_zip_into(src, dst, &mut Written::default())
+}
+
+fn extract_zip_into(src: &Path, dst: &Path, written: &mut Written) -> Result<()> {
     let f = File::open(src).ctx(|| format!("opening {}", src.display()))?;
     let mut zip = zip::ZipArchive::new(f)?;
     fs::create_dir_all(dst).ctx(|| format!("creating {}", dst.display()))?;
@@ -638,9 +704,16 @@ pub fn extract_zip(src: &Path, dst: &Path) -> Result<()> {
         }
         let mut o = File::create(&out).ctx(|| format!("creating {}", out.display()))?;
         match other {
-            Some(method) => unpack_other(src, method, entry, &mut o, &rel)?,
+            Some(method) => {
+                // Hashed when indexed, like 7z and rar files.
+                written.0.remove(&Written::key(&out));
+                unpack_other(src, method, entry, &mut o, &rel)?
+            }
             None => {
-                io::copy(&mut entry, &mut o).ctx(|| format!("extracting {}", rel))?;
+                let mut w = HashingWriter::new(io::BufWriter::with_capacity(1 << 16, o));
+                io::copy(&mut entry, &mut w).ctx(|| format!("extracting {}", rel))?;
+                w.flush().ctx(|| format!("extracting {}", rel))?;
+                written.0.insert(Written::key(&out), w.record());
             }
         }
     }
@@ -736,13 +809,23 @@ fn unwrap_root(content: &Path, keep: &[String]) -> Result<PathBuf> {
     Ok(content.to_path_buf())
 }
 
-fn index_files(root: &Path) -> Result<BTreeMap<String, FileRecord>> {
-    walk_files(root, true)
+/// Every file under `root` with its size and hash: as noted when written, when its size
+/// still matches, else read again.
+fn index_written(root: &Path, written: &Written) -> Result<BTreeMap<String, FileRecord>> {
+    walk_files_with(root, true, written)
 }
 
 /// Every file under `root` with its size, and its hash when `hash` is set (left empty
 /// otherwise). Symlinks are refused.
 fn walk_files(root: &Path, hash: bool) -> Result<BTreeMap<String, FileRecord>> {
+    walk_files_with(root, hash, &Written::default())
+}
+
+fn walk_files_with(
+    root: &Path,
+    hash: bool,
+    written: &Written,
+) -> Result<BTreeMap<String, FileRecord>> {
     let mut files = BTreeMap::new();
     for entry in WalkDir::new(root).follow_links(false) {
         let entry = entry.map_err(|e| {
@@ -761,6 +844,14 @@ fn walk_files(root: &Path, hash: bool) -> Result<BTreeMap<String, FileRecord>> {
         }
         let rel = RelPath::from_path(entry.path().strip_prefix(root).unwrap_or(entry.path()))?;
         let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+        if let Some(r) = written
+            .0
+            .get(&Written::key(entry.path()))
+            .filter(|r| hash && r.size == size)
+        {
+            files.insert(String::from(rel), r.clone());
+            continue;
+        }
         let hash = if hash {
             hash_file(entry.path()).ctx(|| format!("hashing {}", entry.path().display()))?
         } else {
@@ -1360,6 +1451,59 @@ mod tests {
             Err(StoreError::EmptyMod)
         ));
         assert!(!g.mod_dir("empty").exists());
+    }
+
+    /// Hashes taken as files are unpacked or copied are those of the stored files, a later
+    /// entry differing only in case (one file on Windows) included.
+    #[test]
+    fn hashes_taken_while_writing_match_the_files() {
+        let (tmp, g) = game();
+        let zpath = tmp.path().join("z.zip");
+        {
+            let mut z = zip::ZipWriter::new(File::create(&zpath).unwrap());
+            let o = zip::write::SimpleFileOptions::default();
+            for (name, body) in [
+                ("m/a.txt", &b"one"[..]),
+                ("m/sub/b.bin", &[7u8; 200_000][..]),
+                ("m/A.TXT", &b"two, longer"[..]),
+            ] {
+                z.start_file(name, o).unwrap();
+                z.write_all(body).unwrap();
+            }
+            z.finish().unwrap();
+        }
+        let from_zip = import_mod(
+            &g,
+            &zpath,
+            &ImportOptions {
+                id: Some("z".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let src = tmp.path().join("folder");
+        fs::create_dir_all(src.join("sub")).unwrap();
+        fs::write(src.join("a.txt"), "one").unwrap();
+        fs::write(src.join("sub/b.bin"), [7u8; 200_000]).unwrap();
+        let from_folder = import_mod(
+            &g,
+            &src,
+            &ImportOptions {
+                id: Some("f".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        for meta in [&from_zip, &from_folder] {
+            assert!(!meta.files.is_empty());
+            assert!(verify_mod(&g, meta, Verify::Contents).unwrap().is_empty());
+            for (f, r) in &meta.files {
+                let on_disk = RelPath::parse(f)
+                    .unwrap()
+                    .to_path(&g.mod_files_dir(&meta.id));
+                assert_eq!(r.hash, fsutil::hash_file(&on_disk).unwrap(), "{f}");
+            }
+        }
     }
 }
 
