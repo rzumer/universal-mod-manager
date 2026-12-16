@@ -104,6 +104,29 @@ pub fn set_gamebanana_game(
     Ok(doc.to_string())
 }
 
+/// Sets `[modio] game`, or removes the section with `None`.
+pub fn set_modio_game(
+    text: &str,
+    origin: &Path,
+    game: Option<u64>,
+) -> Result<String, GameDefError> {
+    let mut doc = parse(text, origin)?;
+    match game {
+        Some(g) => {
+            let t = doc
+                .entry("modio")
+                .or_insert(toml_edit::table())
+                .as_table_mut()
+                .ok_or_else(|| GameDefError::Unsupported("[modio] is not a table".into()))?;
+            t.insert("game", value(g as i64));
+        }
+        None => {
+            doc.remove("modio");
+        }
+    }
+    Ok(doc.to_string())
+}
+
 /// The sections a mod loader setup decides.
 const SETUP_KEYS: &[&str] = &["loader", "thunderstore", "install", "writable"];
 
@@ -218,6 +241,21 @@ mod tests {
         assert!(GameDef::parse_game(&back, p, "trip")
             .unwrap()
             .gamebanana
+            .is_none());
+    }
+
+    #[test]
+    fn sets_the_modio_game() {
+        let p = Path::new("game.toml");
+        let t = set_modio_game(TEXT, p, Some(3289)).unwrap();
+        assert!(t.contains("# the real name"));
+        let def = GameDef::parse_game(&t, p, "trip").unwrap();
+        assert_eq!(def.modio.unwrap().game, 3289);
+        let back = set_modio_game(&t, p, None).unwrap();
+        assert!(!back.contains("[modio]"));
+        assert!(GameDef::parse_game(&back, p, "trip")
+            .unwrap()
+            .modio
             .is_none());
     }
 

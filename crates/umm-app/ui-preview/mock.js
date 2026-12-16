@@ -95,6 +95,22 @@ const gbFiles = {
 };
 const gbFilesOf = (modId) =>
   gbFiles[modId] || [{ fileId: modId * 10, name: `mod_${modId}.zip`, description: "", version: null, size: 1_408_780, added: 1678916481, downloads: 77916, clean: true, containsExe: ["DeltaPatcher.exe"] }];
+// mod.io: whether a key is saved (`?modiokey` starts with one), the game each UMM game is set
+// to, and its mods.
+let modioKeySet = q.has("modiokey");
+const modioGames = { "example-unity-game": null, "example-asi-game": null };
+const modioMods = [
+  { modId: 1792770, name: "Mod Hub", author: "GoldBl4d3", summary: "A centralized hub for modding user interfaces.", downloads: 3714663, subscribers: 610096, rating: "Very Positive", updated: 1700000000, mature: false, tags: ["Framework"] },
+  { modId: 2100331, name: "Brighter Objects", author: "Lumen", summary: "Makes minerals, artifacts and objectives easier to spot.", downloads: 2510000, subscribers: 401000, rating: "Overwhelmingly Positive", updated: 1760000000, mature: false, tags: ["Visual"] },
+  { modId: 3004410, name: "Gorier Bugs", author: "Splat", summary: "More of what happens when a bug meets a shotgun.", downloads: 88000, subscribers: 12000, rating: "Mostly Positive", updated: 1730000000, mature: true, tags: ["Visual"] },
+];
+const modioFilesOf = (modId) =>
+  modId === 1792770
+    ? [
+        { fileId: 9002, name: "modhub-1.2.5.zip", version: "1.2.5", changelog: "Works with the season 5 update.", size: 1_760_000, added: 1700000000, clean: true, platform: null },
+        { fileId: 9001, name: "modhub-1.2.4.zip", version: "1.2.4", changelog: "Fixes.", size: 1_680_000, added: 1690000000, clean: true, platform: null },
+      ]
+    : [{ fileId: modId * 10, name: `mod_${modId}.zip`, version: "1.0", changelog: "", size: 820_000, added: 1700000000, clean: true, platform: null }];
 const nexusFiles = [
   { fileId: 4100, name: "Lantern Light", version: "2.0.1", category: "MAIN", size: 1_800_000, date: 300, description: "Everything in one archive.", old: false, group: 1 },
   { fileId: 4101, name: "Warm Colours", version: "2.0.1", category: "OPTIONAL", size: 220_000, date: 290, description: "Orange light instead of white.", old: false, group: 2 },
@@ -107,6 +123,22 @@ const nexusMods = [
   { modId: 45, name: "Lantern Oil Never Runs Out", summary: "For those who would rather not count oil.", author: "Dee", version: "1.0", endorsements: 52, downloads: 3_301, updatedAt: "2023-01-01T00:00:00Z", category: "Cheats" },
 ];
 let nexusPending = null;
+/// What a mod.io mod requires: installed with its latest file, or turned on.
+async function modioRequired(game, modId, profile) {
+  const required = [];
+  for (const r of handlers.modio_files({ game, modId }).requires) {
+    const entry = profiles[game][profile].mods.find((e) => e.id === r.installed);
+    if (!r.installed) {
+      const done = await handlers.modio_install({ game, modId: r.modId, fileId: modioFilesOf(r.modId)[0].fileId, profile });
+      required.push({ name: r.name, id: done.id, outcome: "installed", error: null });
+    } else if (!entry || !entry.enabled) {
+      if (entry) entry.enabled = true;
+      else profiles[game][profile].mods.push({ id: r.installed, enabled: true });
+      required.push({ name: r.name, id: r.installed, outcome: "turnedOn", error: null });
+    }
+  }
+  return required;
+}
 // The Configs tab's files: a BepInEx config of each setting type, and a plain one.
 const mockConfigs = {
   "BepInEx/config/BepInEx.cfg": {
@@ -872,7 +904,7 @@ More text.` : "",
   },
   set_mod_info: ({ game, id, name, description }) => {
     const m = mods[game].find((x) => x.id === id);
-    if (m.thunderstore || m.nexusUrl || m.gamebananaUrl) throw `${m.name}'s name and description come from the site it was installed from`;
+    if (m.thunderstore || m.nexusUrl || m.gamebananaUrl || m.modioUrl) throw `${m.name}'s name and description come from the site it was installed from`;
     if (!name.trim()) throw "a mod needs a name";
     m.name = name.trim();
     m.description = description?.trim() || null;
@@ -1183,6 +1215,10 @@ More text.` : "",
       };
     if (m?.nexusMod) return { description: "Sharper rocks, cliffs and pebbles, at four times the resolution.", format: "bbcode", requires: [], problem: null };
     if (m?.gbMod) return { description: "A GameBanana mod.\nWith two lines.", format: "plain", requires: null, problem: null };
+    if (m?.modioMod) {
+      const requires = handlers.modio_files({ game, modId: m.modioMod }).requires.map((r) => ({ name: r.name, modId: r.installed, url: r.url, notes: null }));
+      return { description: modioMods.find((x) => x.modId === m.modioMod)?.summary || null, format: "plain", requires, problem: null };
+    }
     return { description: null, format: "plain", requires: null, problem: null };
   },
   ts_unpin: ({ game, name, profile }) => {
@@ -1490,6 +1526,83 @@ More text.` : "",
     mods[game].filter((m) => m.gbMod).map((m) => {
       const newer = m.gbMod === 496958 && m.gbFile === 1307994;
       return { id: m.id, name: m.name, modId: m.gbMod, fileId: m.gbFile, version: m.version, state: newer ? "newer" : "current", newFileId: newer ? 1782602 : null, newVersion: newer ? "v1.4.0" : null };
+    }),
+  modio_key: () => ({ set: modioKeySet, keyUrl: "https://mod.io/me/access" }),
+  set_modio_key: async ({ key }) => {
+    await sleep(400);
+    if (key !== null && !/^[A-Za-z0-9]{32}$/.test(key)) throw "mod.io did not accept the API key (Invalid credentials.); check it, or make a new one at https://mod.io/me/access";
+    modioKeySet = key !== null;
+    return handlers.modio_key();
+  },
+  modio_game: ({ game }) => {
+    if (!modioKeySet) throw "add your mod.io API key first (in the mod.io tab)";
+    const id = modioGames[game] ?? (game === "example-unity-game" && !q.has("modiopick") ? 2475 : null);
+    return { gameId: id, name: id ? "Example Unity Game" : null, url: id ? "https://mod.io/g/example" : null, guessed: modioGames[game] == null && !!id };
+  },
+  modio_find_games: ({ name }) =>
+    [
+      { gameId: 2475, name: "Example Unity Game", icon: null, url: "https://mod.io/g/example" },
+      { gameId: 9, name: "Example Unity Game: Survivor", icon: null, url: "https://mod.io/g/example-survivor" },
+    ].filter((g) => g.name.toLowerCase().includes(name.toLowerCase().slice(0, 7))),
+  set_modio_game: ({ game, gameId }) => {
+    modioGames[game] = gameId;
+    return handlers.modio_game({ game });
+  },
+  modio_search: ({ game, query }) => {
+    let items = modioMods.filter((m) => m.name.toLowerCase().includes(query.text.toLowerCase()));
+    if (query.installed) items = items.filter((m) => mods[game].some((x) => x.modioMod === m.modId));
+    const by = { downloads: (m) => -m.downloads, popular: (m) => -m.subscribers, rating: (m) => -m.subscribers, updated: (m) => -m.updated, newest: (m) => -m.updated, name: (m) => m.name }[query.sort] || ((m) => -m.downloads);
+    items = [...items].sort((a, b) => (by(a) < by(b) ? -1 : by(a) > by(b) ? 1 : 0));
+    return {
+      total: items.length,
+      items: items.map((m) => {
+        const live = modioFilesOf(m.modId)[0];
+        return { ...m, logo: null, url: `https://mod.io/g/example/m/${m.modId}`, version: live.version, fileId: live.fileId, installed: mods[game].filter((x) => x.modioMod === m.modId).map((x) => x.version) };
+      }),
+    };
+  },
+  modio_files: ({ game, modId }) => {
+    const m = modioMods.find((x) => x.modId === modId);
+    const have = mods[game].find((x) => x.modioMod === modId);
+    const files = modioFilesOf(modId);
+    return {
+      modId,
+      name: m.name,
+      author: m.author,
+      text: `${m.summary}\n\nInstall it, then start the game.`,
+      url: `https://mod.io/g/example/m/${modId}`,
+      liveFileId: files[0].fileId,
+      files: files.map((f) => ({ ...f, installed: have?.modioFile === f.fileId })),
+      requires: modId === 2100331 ? [{ modId: 1792770, name: "Mod Hub", url: "https://mod.io/g/example/m/1792770", installed: mods[game].find((x) => x.modioMod === 1792770)?.id || null }] : [],
+      installed: have?.id || null,
+    };
+  },
+  modio_install: async ({ game, modId, fileId, profile }) => {
+    const required = await modioRequired(game, modId, profile);
+    const m = modioMods.find((x) => x.modId === modId);
+    const f = modioFilesOf(modId).find((x) => x.fileId === fileId);
+    for (const step of ["Looking the mod up on mod.io", `Downloading ${f.name}: 1 of 2 MB`, `Downloading ${f.name}: 2 of 2 MB`, "Checking the download", "Unpacking"]) {
+      emit("modio-progress", { game, message: step });
+      await sleep(500);
+    }
+    const id = m.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const list = mods[game];
+    const existing = list.find((x) => x.modioMod === modId);
+    const version = f.version || f.name;
+    if (existing) Object.assign(existing, { version, modioFile: fileId });
+    else {
+      list.push({ id, name: m.name, version, files: 3, size: f.size, modioMod: modId, modioFile: fileId, modioUrl: `https://mod.io/g/example/m/${modId}` });
+      profiles[game][profile].mods.push({ id, enabled: true });
+    }
+    const gameSet = !modioGames[game];
+    modioGames[game] ||= 2475;
+    return { id: existing?.id || id, name: m.name, version, replaced: !!existing, gameSet, placementGuessed: false, installerWaiting: false, required };
+  },
+  modio_updates: ({ game }) =>
+    mods[game].filter((m) => m.modioMod).map((m) => {
+      const live = modioFilesOf(m.modioMod)[0];
+      const newer = live.fileId !== m.modioFile;
+      return { id: m.id, name: m.name, modId: m.modioMod, fileId: m.modioFile, version: m.version, state: newer ? "newer" : "current", newFileId: newer ? live.fileId : null, newVersion: newer ? live.version : null };
     }),
   open_link: () => null,
   take_pending_link: () => {

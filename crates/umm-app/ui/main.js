@@ -7,6 +7,7 @@ import { workshopTab } from "./tabs/workshop.js";
 import { tsTab } from "./tabs/thunderstore.js";
 import { nexusTab } from "./tabs/nexus.js";
 import { gbTab } from "./tabs/gamebanana.js";
+import { modioTab } from "./tabs/modio.js";
 import { filesTab, configTab } from "./tabs/configs.js";
 import { healthTab } from "./tabs/health.js";
 import { actionsTab } from "./tabs/actions.js";
@@ -73,6 +74,8 @@ export function renderMain() {
           ? nexusTab(d)
         : S.tab === "gamebanana"
           ? gbTab(d)
+        : S.tab === "modio"
+          ? modioTab(d)
         : S.tab === "workshop"
           ? workshopTab(d)
         : S.tab === "files"

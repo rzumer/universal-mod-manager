@@ -327,7 +327,7 @@ impl Session {
 
     /// The mod's icon as a `data:` URL: the one its Thunderstore package came with (or the one
     /// Thunderstore lists, for a package installed before UMM kept them), or its picture on
-    /// Nexus Mods or GameBanana, fetched the first time and kept. `None` for a mod without
+    /// Nexus Mods, GameBanana or mod.io, fetched the first time and kept. `None` for a mod without
     /// one.
     pub fn mod_icon(&self, game_id: &str, mod_id: &str) -> Result<Option<String>> {
         let game = self.data.game(game_id);
@@ -364,6 +364,11 @@ impl Session {
                 return Ok(None);
             };
             d.summary.thumbnail_url
+        } else if let Some(d) = self.modio_details_of(&meta) {
+            let Ok(d) = d else {
+                return Ok(None);
+            };
+            d.summary.logo_url
         } else {
             return Ok(None);
         };

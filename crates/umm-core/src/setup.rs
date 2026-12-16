@@ -217,6 +217,7 @@ impl Session {
         draft.def.id = def.id.clone();
         draft.def.nexus = def.nexus.clone();
         draft.def.gamebanana = def.gamebanana.clone();
+        draft.def.modio = def.modio.clone();
         let text = umm_gamedef::steam::to_toml(&draft);
         self.edit_game_file(&def.id, |_, _| Ok(text))?;
         Ok(())

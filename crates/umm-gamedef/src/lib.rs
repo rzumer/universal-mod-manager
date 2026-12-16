@@ -76,6 +76,9 @@ pub struct GameDef {
     /// The game on GameBanana, when UMM installs its mods from there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gamebanana: Option<GameBanana>,
+    /// The game on mod.io, when UMM installs its mods from there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modio: Option<ModIo>,
     /// The game's list of enabled plugins or mods, which UMM writes while mods are deployed
     /// (Bethesda games' `plugins.txt`, RimWorld's `ModsConfig.xml`): `[mod_list]` in the file.
     #[serde(default, rename = "mod_list", skip_serializing_if = "Option::is_none")]
@@ -314,6 +317,14 @@ pub struct Nexus {
 #[serde(deny_unknown_fields)]
 pub struct GameBanana {
     /// The game's number on GameBanana, as in `gamebanana.com/games/<game>`.
+    pub game: u64,
+}
+
+/// The game on mod.io.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModIo {
+    /// The game's id on mod.io (a number, as its API names it).
     pub game: u64,
 }
 

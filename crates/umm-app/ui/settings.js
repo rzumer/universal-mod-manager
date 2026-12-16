@@ -7,9 +7,10 @@ import { renderSidebar } from "./sidebar.js";
 import { programOf } from "./links.js";
 import { S, attempt, toast } from "./state.js";
 import { renderMain } from "./main.js";
+import { loadModioKey, modioSaveKey } from "./tabs/modio.js";
 import { autoCheck, checkNow, includePrereleases, setAutoCheck, setIncludePrereleases } from "./update.js";
 
-// ---------- Settings: appearance, updates, install buttons on mod sites, data folder ----------
+// ---------- Settings: appearance, updates, install buttons on mod sites, mod.io, data folder ----------
 
 const KEY_THEME = "umm.theme";
 const KEY_DENSITY = "umm.density";
@@ -56,6 +57,7 @@ export async function openSettings() {
     api.linkHandler().catch(() => null),
   ]);
   S.settingsInfo = { version, dev, link };
+  await loadModioKey();
   if (S.settings) renderMain();
 }
 
@@ -139,6 +141,18 @@ function linkButtons(i) {
   );
 }
 
+function modio() {
+  const k = S.modio.key;
+  return group(
+    "mod.io",
+    row(
+      "API key",
+      !k ? "..." : k.set ? "Saved. UMM uses it to browse and install mods from mod.io." : "Not set. Add one in a game's mod.io tab.",
+      k?.set && h("button", { class: "small ghost", onclick: () => modioSaveKey(null) }, "Remove"),
+    ),
+  );
+}
+
 function dataFolder() {
   const dir = S.startup?.dataDir;
   return group(
@@ -187,6 +201,7 @@ export function settingsPage() {
     appearance(),
     updates(i),
     linkButtons(i),
+    modio(),
     dataFolder(),
     more(),
   );

@@ -94,6 +94,30 @@ impl Session {
                 Ok(d) => about.description = text(Some(d.text)),
                 Err(e) => about.problem = Some(e.to_string()),
             }
+        } else if let Some(d) = self.modio_details_of(&meta) {
+            match d {
+                Ok(d) => {
+                    about.description = text(Some(d.text));
+                    let mods = umm_store::list_mods(&game)?;
+                    about.requires = Some(
+                        d.dependencies
+                            .into_iter()
+                            .map(|r| Requirement {
+                                mod_id: mods
+                                    .iter()
+                                    .find(|x| {
+                                        x.modio.as_ref().is_some_and(|x| x.mod_id == r.mod_id)
+                                    })
+                                    .map(|x| x.id.clone()),
+                                name: r.name,
+                                url: Some(r.url).filter(|u| !u.is_empty()),
+                                notes: None,
+                            })
+                            .collect(),
+                    );
+                }
+                Err(e) => about.problem = Some(e.to_string()),
+            }
         }
         Ok(about)
     }

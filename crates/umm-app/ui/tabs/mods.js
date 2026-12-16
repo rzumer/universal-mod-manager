@@ -34,7 +34,7 @@ function detailsButton(id, name) {
 
 /** A row's "update available" chip: updates the mod (a Nexus Mods file, through its website). */
 function updateChip(d, u, disabled) {
-  const where = { thunderstore: "Update it now", nexus: "Update it: the file downloads in a UMM window on nexusmods.com", gamebanana: "Update it now" }[u.source];
+  const where = { thunderstore: "Update it now", nexus: "Update it: the file downloads in a UMM window on nexusmods.com", gamebanana: "Update it now", modio: "Update it now" }[u.source];
   return h("button", { class: "chip ok chip-button", disabled, title: where, onclick: () => updateOne(d, u) }, u.to ? `Update to ${u.to}` : "Update available");
 }
 
@@ -148,7 +148,7 @@ export function modsTab(d) {
           ? pendingInstall(m)
           : null;
     const on = e.enabled && !lock;
-    const source = wi ? "steam workshop" : m?.thunderstore ? "thunderstore" : m?.nexusUrl ? "nexus mods" : m?.gamebananaUrl ? "gamebanana" : "";
+    const source = wi ? "steam workshop" : m?.thunderstore ? "thunderstore" : m?.nexusUrl ? "nexus mods" : m?.gamebananaUrl ? "gamebanana" : m?.modioUrl ? "mod.io" : "";
     const text = `${wi ? wsName(wi) : m?.name || ""} ${e.id} ${source}`.toLowerCase();
     const row = h(
       "li",
@@ -201,7 +201,7 @@ export function modsTab(d) {
                 ? `${wsSite(wi)} · ${wi.id} · subscribed to while you play`
                 : `${wsSite(wi)} · ${wi.id}${wi.folder ? (wi.size ? ` · ${fmtBytes(wi.size)}` : "") : S.workshop.list?.gameDownloads ? " · the game downloads it when it starts" : " · not downloaded by Steam yet"}`
             : m
-              ? `${m.thunderstore ? "Thunderstore · " : m.nexusUrl ? "Nexus Mods · " : m.gamebananaUrl ? "GameBanana · " : ""}${e.id} · ${m.files} file${m.files === 1 ? "" : "s"} · ${fmtBytes(m.size)}`
+              ? `${m.thunderstore ? "Thunderstore · " : m.nexusUrl ? "Nexus Mods · " : m.gamebananaUrl ? "GameBanana · " : m.modioUrl ? "mod.io · " : ""}${e.id} · ${m.files} file${m.files === 1 ? "" : "s"} · ${fmtBytes(m.size)}`
               : "No longer installed — remove it from the profile or import it again",
           updateOf[e.id] && updateChip(d, updateOf[e.id], playing || checking.updating),
           m?.thunderstore && e.version

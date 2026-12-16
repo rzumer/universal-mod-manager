@@ -42,6 +42,9 @@ pub struct ModMeta {
     /// Set for files installed from GameBanana.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gamebanana: Option<GameBananaMeta>,
+    /// Set for files installed from mod.io.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modio: Option<ModIoMeta>,
     /// Where the files go, for a mod not laid out like the game folder. Applies before the
     /// install rules.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -134,6 +137,25 @@ pub struct GameBananaMeta {
     pub md5: String,
 }
 
+/// Where a mod from mod.io came from: one file (version) of one mod there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModIoMeta {
+    /// The game's id on mod.io.
+    pub game_id: u64,
+    pub mod_id: u64,
+    pub file_id: u64,
+    /// The archive's name there (`mymod_v2.zip`).
+    pub file_name: String,
+    /// When the file was added there (Unix time), to tell newer ones by.
+    #[serde(default)]
+    pub file_added: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// The file's MD5 checksum (lower-case hex), as mod.io gave it and the download matched.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub md5: String,
+}
+
 /// A mod's FOMOD installer, as it was run.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FomodMeta {
@@ -184,6 +206,7 @@ pub struct ImportOptions {
     pub thunderstore: Option<ThunderstoreMeta>,
     pub nexus: Option<NexusMeta>,
     pub gamebanana: Option<GameBananaMeta>,
+    pub modio: Option<ModIoMeta>,
     /// Replace an existing mod with the same id (an update). The old one is removed only once
     /// the new one is fully stored.
     pub replace: bool,
@@ -380,6 +403,7 @@ fn stage_mod(
         thunderstore: opts.thunderstore.clone(),
         nexus: opts.nexus.clone(),
         gamebanana: opts.gamebanana.clone(),
+        modio: opts.modio.clone(),
         placement: None,
         replaces: Vec::new(),
         fomod: None,

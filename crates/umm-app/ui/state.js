@@ -100,6 +100,18 @@ export const S = {
     busy: null,
     stale: false,
   },
+  // mod.io tab: whether a key is saved ({ set, keyUrl }, once asked), the game's mod.io game,
+  // the query and page shown, installed mods' updates, and an install in progress.
+  modio: {
+    key: null,
+    game: null,
+    picker: null,
+    query: { text: "", sort: "downloads", page: 1, installed: false },
+    page: null,
+    updates: null,
+    busy: null,
+    stale: false,
+  },
 };
 
 /// Shows a message for long enough to read it: longer for longer text and for errors, longer

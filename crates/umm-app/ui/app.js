@@ -63,6 +63,7 @@ async function main() {
   api.listen("ts-progress", (e) => storeProgress(S.ts, e));
   api.listen("nexus-progress", (e) => storeProgress(S.nexus, e));
   api.listen("gb-progress", (e) => storeProgress(S.gb, e));
+  api.listen("modio-progress", (e) => storeProgress(S.modio, e));
   api.listen("workshop-action", (e) => workshopAnswer(e));
   api.listen("steam-window-page", () => steamWindowPage());
   // Back in UMM after installing or removing a game on Steam: the sidebar shows it.

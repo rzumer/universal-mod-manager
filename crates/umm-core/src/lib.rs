@@ -55,6 +55,11 @@ pub use sources::link::{
     parse_link, system_registry, InstallLink, LinkHandler, SchemeRegistry, LINK_SCHEME,
     LINK_SCHEMES, NXM_SCHEME,
 };
+pub use sources::modio::{
+    ModIoDependency, ModIoGame, ModIoGameInfo, ModIoInstallReport, ModIoItem, ModIoModFiles,
+    ModIoPage, ModIoRequired, ModIoRequiredOutcome, ModIoSearch, ModIoSort, ModIoUpdate,
+    ModIoUpdateState,
+};
 pub use sources::nexus::{
     CollectionFileState, ExpectedFile, NexusCollectionCheck, NexusGame, NexusItem, NexusModFiles,
     NexusPage, NexusRequirement, NexusSearch, NexusSort, NexusUpdate, NexusUpdateState,
@@ -82,6 +87,7 @@ pub use umm_gamedef::{CompiledDef, FoundVia, GameDef, GameDefError};
 pub use umm_launch::catch_interrupts;
 pub use umm_launch::Relaunch;
 pub use umm_sources::gamebanana::{ModDetails as GbModDetails, ModFile as GbModFile};
+pub use umm_sources::modio::{ModDetails as ModIoModDetails, ModFile as ModIoModFile};
 pub use umm_sources::nexus::graph::{
     Game as NexusGameInfo, ModFile as NexusModFile, ModSummary as NexusModSummary,
 };
@@ -127,7 +133,7 @@ pub enum CoreError {
     NoLaunch(String),
     #[error(transparent)]
     Launch(#[from] umm_launch::LaunchError),
-    /// From a site UMM gets mods from (Thunderstore, Nexus Mods, GameBanana).
+    /// From a site UMM gets mods from (Thunderstore, Nexus Mods, GameBanana, mod.io).
     #[error(transparent)]
     Source(#[from] SourceError),
     /// A downloaded archive Nexus does not know by its hash (re-packed, or not from there).
@@ -1029,7 +1035,7 @@ impl Session {
 
 /// A mod imported by hand, not installed from a site (whose name and description it keeps).
 fn is_by_hand(m: &ModMeta) -> bool {
-    m.thunderstore.is_none() && m.nexus.is_none() && m.gamebanana.is_none()
+    m.thunderstore.is_none() && m.nexus.is_none() && m.gamebanana.is_none() && m.modio.is_none()
 }
 
 /// Why a game cannot be handled on a system other than Windows, where UMM supports only

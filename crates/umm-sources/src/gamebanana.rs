@@ -6,7 +6,10 @@
 //! `_ts...` Unix times, `_a...` objects and lists, `_b...` flags.
 
 use crate::net::Http;
-use crate::Site;
+use crate::{query_escape, Site};
+
+/// Descriptions are HTML; UMM shows them as plain text.
+pub use crate::plain_text;
 use serde_json::Value;
 
 /// The website, for links shown to the user.
@@ -181,58 +184,6 @@ pub struct Search {
     /// From 1.
     pub page: u32,
     pub per_page: u32,
-}
-
-/// Percent-encodes a query value.
-fn query_escape(s: &str) -> String {
-    let mut out = String::new();
-    for b in s.bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(b as char)
-            }
-            b' ' => out.push('+'),
-            _ => out.push_str(&format!("%{b:02X}")),
-        }
-    }
-    out
-}
-
-/// Turns a description's HTML into plain text: line breaks and paragraphs kept, tags dropped,
-/// the common entities decoded.
-pub fn plain_text(html: &str) -> String {
-    let mut out = String::new();
-    let mut rest = html;
-    while let Some(i) = rest.find('<') {
-        out.push_str(&rest[..i]);
-        let Some(j) = rest[i..].find('>') else {
-            rest = &rest[i..];
-            break;
-        };
-        let tag = rest[i + 1..i + j]
-            .trim_start_matches('/')
-            .to_ascii_lowercase();
-        let name = tag.split([' ', '/']).next().unwrap_or("");
-        if matches!(
-            name,
-            "br" | "p" | "div" | "li" | "h1" | "h2" | "h3" | "h4" | "tr"
-        ) {
-            out.push('\n');
-        }
-        rest = &rest[i + j + 1..];
-    }
-    out.push_str(rest);
-    let decoded = out
-        .replace("&nbsp;", " ")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&amp;", "&");
-    let mut lines: Vec<&str> = decoded.lines().map(str::trim_end).collect();
-    // No runs of blank lines.
-    lines.dedup_by(|a, b| a.trim().is_empty() && b.trim().is_empty());
-    lines.join("\n").trim().to_string()
 }
 
 fn u(v: &Value, key: &str) -> u64 {

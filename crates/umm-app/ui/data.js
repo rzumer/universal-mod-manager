@@ -8,6 +8,7 @@ import { tabs } from "./panel.js";
 import { S, attempt } from "./state.js";
 import { loadConfigs } from "./tabs/configs.js";
 import { loadGb } from "./tabs/gamebanana.js";
+import { loadModio } from "./tabs/modio.js";
 import { forgetDetails } from "./tabs/moddetails.js";
 import { renderMain } from "./main.js";
 import { loadActions } from "./tabs/actions.js";
@@ -124,6 +125,7 @@ export async function loadGame() {
   if (S.tab === "actions") loadActions();
   if (S.tab === "nexus" && S.nexus.game?.game !== S.gameId) loadNexus(true);
   if (S.tab === "gamebanana" && S.gb.game?.game !== S.gameId) loadGb(true);
+  if (S.tab === "modio" && S.modio.game?.game !== S.gameId) loadModio(true);
   // Workshop items show in the Mods tab too.
   if (d.game.steam && workshopStale()) loadWorkshop(false);
   if (d.game.steam && d.game.workshopAvailable == null && S.workshopAvailable[S.gameId] == null && !workshopChecking.has(S.gameId)) checkWorkshopAvailable(S.gameId);
@@ -186,6 +188,7 @@ export async function refreshAll() {
   S.ts.stale = true;
   S.nexus.stale = true;
   S.gb.stale = true;
+  S.modio.stale = true;
   // A launch may have run a patcher again (after a game update): checked again, showing the
   // last state meanwhile.
   S.patchersGen++;

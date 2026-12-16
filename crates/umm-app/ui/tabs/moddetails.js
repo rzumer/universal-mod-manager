@@ -181,7 +181,7 @@ export function detailsPanel(ctx) {
     h("div", { class: "dep-line" }, h("span", { class: `dep-dot ${dot}` }), name, extra && h("span", { class: "muted small" }, extra), state && h("span", { class: `dep-state ${dot}` }, state));
 
   const name = wi ? wsName(wi) : m.name;
-  const source = wi ? wsSite(wi) : m.thunderstore ? "Thunderstore" : m.nexusUrl ? "Nexus Mods" : m.gamebananaUrl ? "GameBanana" : "Imported from a file";
+  const source = wi ? wsSite(wi) : m.thunderstore ? "Thunderstore" : m.nexusUrl ? "Nexus Mods" : m.gamebananaUrl ? "GameBanana" : m.modioUrl ? "mod.io" : "Imported from a file";
   const version = !wi && m.version;
   const page = wi
     ? () => api.openWorkshopWindow(S.gameId, wi.id)
@@ -189,6 +189,8 @@ export function detailsPanel(ctx) {
       ? () => api.openLink(m.nexusUrl)
       : m.gamebananaUrl
         ? () => api.openLink(m.gamebananaUrl)
+      : m.modioUrl
+        ? () => api.openLink(m.modioUrl)
         : m.thunderstore
           ? () => api.openPackagePage(S.gameId, m.thunderstore)
           : null;
@@ -295,9 +297,9 @@ export function detailsPanel(ctx) {
             )
           : h("p", { class: "muted small" }, r.data.partial ? "Steam did not say. Try again later." : "Nothing");
     description = wi.description ? h("div", { class: "details-desc" }, bbcode(wi.description)) : h("p", { class: "muted small" }, wi.title ? "Its Workshop page has none." : "Steam has not said.");
-  } else if (m.nexusUrl || m.gamebananaUrl) {
+  } else if (m.nexusUrl || m.gamebananaUrl || m.modioUrl) {
     const a = kept(`${S.gameId}/${id}`, () => api.modAbout(S.gameId, id));
-    const site = m.nexusUrl ? "Nexus Mods" : "GameBanana";
+    const site = m.nexusUrl ? "Nexus Mods" : m.gamebananaUrl ? "GameBanana" : "mod.io";
     const failed = a.error || a.data?.problem;
     const reqs = a.data?.requires;
     requires = !a.data && !a.error
@@ -330,7 +332,7 @@ export function detailsPanel(ctx) {
   }
   // A file imported by hand knows nothing of what it requires; its name and description are
   // the user's to write.
-  const byHand = !!m && !wi && !m.thunderstore && !m.nexusUrl && !m.gamebananaUrl;
+  const byHand = !!m && !wi && !m.thunderstore && !m.nexusUrl && !m.gamebananaUrl && !m.modioUrl;
   const editing = byHand && S.modEdit?.game === S.gameId && S.modEdit.id === id ? S.modEdit : null;
   if (byHand && !editing && m.description) description = h("p", { class: "details-desc plain" }, m.description);
   if (editing) description = editField(editing, "description");

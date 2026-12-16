@@ -6,6 +6,7 @@ import { h, icon } from "./dom.js";
 import { S, attempt } from "./state.js";
 import { loadConfigs } from "./tabs/configs.js";
 import { loadGb } from "./tabs/gamebanana.js";
+import { loadModio } from "./tabs/modio.js";
 import { renderMain } from "./main.js";
 import { loadActions } from "./tabs/actions.js";
 import { loadNexus, refreshCollections } from "./tabs/nexus.js";
@@ -118,6 +119,7 @@ export function tabs() {
     ...(S.details?.game.thunderstore ? [["thunderstore", "Thunderstore"]] : []),
     ["nexus", "Nexus Mods"],
     ["gamebanana", "GameBanana"],
+    ["modio", "mod.io"],
     // Only Steam games have it: "Steam" would only make the tabs too wide to fit.
     ...(workshopShown(S.details?.game) ? [["workshop", "Workshop"]] : []),
     ["files", "Files"],
@@ -145,6 +147,7 @@ export function tabs() {
             if (id === "thunderstore" && (!S.ts.page || S.ts.game !== S.gameId || S.ts.stale)) loadTs(true);
             if (id === "nexus" && (!S.nexus.page || S.nexus.game?.game !== S.gameId || S.nexus.stale)) loadNexus(true);
             if (id === "gamebanana" && (!S.gb.page || S.gb.game?.game !== S.gameId || S.gb.stale)) loadGb(true);
+            if (id === "modio" && (!S.modio.page || S.modio.game?.game !== S.gameId || S.modio.stale)) loadModio(true);
             if (id === "workshop" && workshopStale()) loadWorkshop(false);
             // What is installed may have changed in another tab.
             else if (id === "nexus" && S.nexus.view === "collections") refreshCollections();

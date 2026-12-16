@@ -1,4 +1,4 @@
-//! Getting mods: from Thunderstore, Nexus Mods, GameBanana and the Steam Workshop (clients
+//! Getting mods: from Thunderstore, Nexus Mods, GameBanana, mod.io and the Steam Workshop (clients
 //! in `umm_sources`), from the user's Downloads folder and from mod sites' install links,
 //! and sharing profiles with r2modman.
 
@@ -6,6 +6,7 @@ pub mod about;
 pub mod downloads;
 pub mod gamebanana;
 pub mod link;
+pub mod modio;
 pub mod nexus;
 pub mod share;
 pub mod ts;
@@ -13,13 +14,13 @@ pub mod workshop;
 mod workshop_collections;
 mod workshop_requirements;
 
-/// What installing a file from a mod site (Nexus Mods, GameBanana) did.
+/// What installing a file from a mod site (Nexus Mods, GameBanana, mod.io) did.
 #[derive(Debug, Clone)]
 pub struct SiteInstallReport {
     pub meta: umm_store::ModMeta,
     /// The install replaced an earlier version of this file (an update).
     pub replaced: bool,
-    /// The game's game on the site (`[nexus] domain`, `[gamebanana] game`) was set by this
+    /// The game's game on the site (`[nexus] domain`, `[gamebanana] game`, `[modio] game`) was set by this
     /// install.
     pub game_set: bool,
 }

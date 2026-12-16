@@ -4,16 +4,18 @@
 //!   package layouts and r2modman profile codes.
 //! - [`nexus`]: Nexus Mods' public GraphQL API and `nxm://` links.
 //! - [`gamebanana`]: GameBanana's public API.
+//! - [`modio`]: mod.io's API, with the user's own API key.
 //! - [`workshop`]: the Steam Workshop: Steam's records on this machine, its public item
 //!   details and its browse page.
 //! - [`base64`]: for profile codes and the `data:` URLs pictures are shown with.
 //! - [`net`]: the only place that talks to the network, behind a trait so tests never do.
 //!
-//! None of them needs an account. They share one error type, [`SourceError`], which names the
+//! None of them needs an account; mod.io needs the user's API key. They share one error type, [`SourceError`], which names the
 //! site it comes from.
 
 pub mod base64;
 pub mod gamebanana;
+pub mod modio;
 pub mod net;
 pub mod nexus;
 pub mod thunderstore;
@@ -27,6 +29,7 @@ pub enum Site {
     Thunderstore,
     Nexus,
     GameBanana,
+    ModIo,
     SteamWorkshop,
 }
 
@@ -36,6 +39,7 @@ impl fmt::Display for Site {
             Site::Thunderstore => "Thunderstore",
             Site::Nexus => "Nexus Mods",
             Site::GameBanana => "GameBanana",
+            Site::ModIo => "mod.io",
             Site::SteamWorkshop => "the Steam Workshop",
         })
     }
@@ -47,7 +51,7 @@ impl Site {
         match self {
             Site::Nexus => "in an hour",
             Site::Thunderstore | Site::GameBanana => "in a few minutes",
-            Site::SteamWorkshop => "in a minute",
+            Site::SteamWorkshop | Site::ModIo => "in a minute",
         }
     }
 
@@ -113,6 +117,58 @@ pub enum SourceError {
 }
 
 pub type Result<T, E = SourceError> = std::result::Result<T, E>;
+
+/// Percent-encodes a query value.
+pub(crate) fn query_escape(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
+            b' ' => out.push('+'),
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+/// Turns a description's HTML into plain text: line breaks and paragraphs kept, tags dropped,
+/// the common entities decoded.
+pub fn plain_text(html: &str) -> String {
+    let mut out = String::new();
+    let mut rest = html;
+    while let Some(i) = rest.find('<') {
+        out.push_str(&rest[..i]);
+        let Some(j) = rest[i..].find('>') else {
+            rest = &rest[i..];
+            break;
+        };
+        let tag = rest[i + 1..i + j]
+            .trim_start_matches('/')
+            .to_ascii_lowercase();
+        let name = tag.split([' ', '/']).next().unwrap_or("");
+        if matches!(
+            name,
+            "br" | "p" | "div" | "li" | "h1" | "h2" | "h3" | "h4" | "tr"
+        ) {
+            out.push('\n');
+        }
+        rest = &rest[i + j + 1..];
+    }
+    out.push_str(rest);
+    let decoded = out
+        .replace("&nbsp;", " ")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&");
+    let mut lines: Vec<&str> = decoded.lines().map(str::trim_end).collect();
+    // No runs of blank lines.
+    lines.dedup_by(|a, b| a.trim().is_empty() && b.trim().is_empty());
+    lines.join("\n").trim().to_string()
+}
 
 /// The path of a link to one of `host`'s pages, `http` or `https`, with or without `www.` or
 /// one of `subdomains`, as its parts without the query or fragment:

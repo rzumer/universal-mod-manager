@@ -3,6 +3,7 @@ import { plural } from "./dom.js";
 import { renderMain } from "./main.js";
 import { S, toast } from "./state.js";
 import { gbGet } from "./tabs/gamebanana.js";
+import { modioGet } from "./tabs/modio.js";
 import { nexusGet } from "./tabs/nexus.js";
 import { tsUpdate } from "./tabs/thunderstore.js";
 
@@ -18,7 +19,7 @@ const TICK_MS = 5 * 60 * 1000;
 S.modUpdates = {};
 
 /// Whether some of the game's mods come from a site UMM can check.
-export const checkable = (d) => d.mods.some((m) => m.thunderstore || m.nexusUrl || m.gamebananaUrl);
+export const checkable = (d) => d.mods.some((m) => m.thunderstore || m.nexusUrl || m.gamebananaUrl || m.modioUrl);
 
 /// Asks each source the game's mods come from for newer versions, at once. `quiet`: checked by
 /// itself, saying nothing unless asked.
@@ -62,6 +63,15 @@ export async function checkUpdates(d, { quiet = false } = {}) {
         })
         .catch(() => failed.push("GameBanana")),
     );
+  if (d.mods.some((m) => m.modioUrl))
+    jobs.push(
+      api
+        .modioUpdates(game)
+        .then((us) => {
+          for (const u of us) if (u.state === "newer") map[u.id] = { source: "modio", to: u.newVersion, modId: u.modId, fileId: u.newFileId };
+        })
+        .catch(() => failed.push("mod.io")),
+    );
   await Promise.all(jobs);
   // A source that could not be asked keeps what it said last.
   for (const [id, u] of Object.entries(r.map)) if (failed.includes(SITE[u.source]) && !map[id]) map[id] = u;
@@ -76,7 +86,7 @@ export async function checkUpdates(d, { quiet = false } = {}) {
   else toast(n ? `${plural(n, "mod")} ${n === 1 ? "has an update" : "have updates"}` : "Every mod is up to date", "ok");
 }
 
-const SITE = { thunderstore: "Thunderstore", nexus: "Nexus Mods", gamebanana: "GameBanana" };
+const SITE = { thunderstore: "Thunderstore", nexus: "Nexus Mods", gamebanana: "GameBanana", modio: "mod.io" };
 
 /// The updates offered for the game shown, with the profile shown: those of the profile's mods
 /// (on or off) not pinned in it, and not already at that version (updated since the check, here
@@ -99,6 +109,7 @@ export function offeredUpdates(d) {
 async function install(u) {
   if (u.source === "thunderstore") return !!(await tsUpdate([u.full]));
   if (u.source === "gamebanana") return !!(await gbGet(u.modId, u.fileId));
+  if (u.source === "modio") return !!(await modioGet(u.modId, u.fileId));
   return !!(await nexusGet(u.domain, u.modId, u.fileId, u.name));
 }
 
@@ -110,7 +121,7 @@ export async function updateOne(d, u) {
 }
 
 /// Checks for updates again, then updates every mod of the profile shown with one offered:
-/// Thunderstore's at once, then GameBanana's and Nexus Mods' one by one (Nexus Mods', each on
+/// Thunderstore's at once, then GameBanana's, mod.io's and Nexus Mods' one by one (Nexus Mods', each on
 /// its website).
 export async function updateAll(d) {
   const game = d.game.id;

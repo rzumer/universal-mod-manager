@@ -11,6 +11,7 @@ mod gamebanana;
 mod games;
 mod links;
 mod log;
+mod modio;
 mod nexus;
 mod patcher;
 mod share;
@@ -130,6 +131,15 @@ macro_rules! umm_handlers {
             crate::gamebanana::gb_files,
             crate::gamebanana::gb_install,
             crate::gamebanana::gb_updates,
+            crate::modio::modio_key,
+            crate::modio::set_modio_key,
+            crate::modio::modio_game,
+            crate::modio::modio_find_games,
+            crate::modio::set_modio_game,
+            crate::modio::modio_search,
+            crate::modio::modio_files,
+            crate::modio::modio_install,
+            crate::modio::modio_updates,
             crate::fomod::fomod_view,
             crate::config::config_files,
             crate::config::read_config,

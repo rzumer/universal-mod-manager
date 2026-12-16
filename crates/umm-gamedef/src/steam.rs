@@ -803,6 +803,7 @@ fn build(
         loader: shape.loader,
         nexus: None,
         gamebanana: None,
+        modio: None,
         plugins: shape.plugins,
         ini: shape.ini,
         thunderstore: community.map(|c| Thunderstore {

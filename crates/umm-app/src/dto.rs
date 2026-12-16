@@ -103,6 +103,8 @@ pub struct ModDto {
     pub nexus_url: Option<String>,
     /// The mod's page, for files installed from GameBanana.
     pub gamebanana_url: Option<String>,
+    /// The mod's page, for files installed from mod.io.
+    pub modio_url: Option<String>,
     /// Where its files go can be changed (not a package laid out for the game).
     pub placeable: bool,
     pub placement: Option<PlacementDto>,
@@ -222,6 +224,7 @@ impl From<ModMeta> for ModDto {
                 .gamebanana
                 .as_ref()
                 .map(|g| umm_sources::gamebanana::mod_url(g.mod_id)),
+            modio_url: m.modio.as_ref().and(m.source.clone()),
             files: m.files.len(),
             size: m.files.values().map(|f| f.size).sum(),
             id: m.id,
@@ -1667,7 +1670,7 @@ pub struct StoreProgressDto {
     pub message: String,
 }
 
-/// A file installed from a mod site (Nexus Mods, GameBanana).
+/// A file installed from a mod site (Nexus Mods, GameBanana, mod.io).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteInstallDto {
