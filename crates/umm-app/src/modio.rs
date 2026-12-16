@@ -381,6 +381,28 @@ pub async fn modio_install<R: Runtime>(
     .await
 }
 
+/// Installs the mods an installed mod.io mod requires that the profile is missing, and turns
+/// on those installed but off. Progress arrives as `modio-progress` events.
+#[tauri::command]
+pub async fn modio_install_requirements<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    game: String,
+    mod_id: String,
+    profile: String,
+) -> Res<Vec<ModIoRequiredDto>> {
+    blocking(&state, move |s| {
+        let mut progress = store_progress(app, "modio-progress", game.clone());
+        Ok(
+            s.modio_install_requirements(&game, &mod_id, &profile, &mut progress)?
+                .into_iter()
+                .map(required_dto)
+                .collect(),
+        )
+    })
+    .await
+}
+
 fn required_dto(x: umm_core::ModIoRequired) -> ModIoRequiredDto {
     let (outcome, error) = match x.outcome {
         ModIoRequiredOutcome::Installed => ("installed", None),

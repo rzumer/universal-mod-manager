@@ -3,7 +3,7 @@
 //! as an update. Answers are shaped as GameBanana's API gives them.
 
 use std::sync::Arc;
-use umm_core::{GbSearch, GbSort, GbUpdateState, Session, DEFAULT_PROFILE};
+use umm_core::{DepProblem, GbSearch, GbSort, GbUpdateState, Session, DEFAULT_PROFILE};
 use umm_sources::net::FakeHttp;
 
 mod common;
@@ -46,6 +46,16 @@ fn profile(files: serde_json::Value, version: &str) -> String {
     );
     o.insert("_nDownloadCount".into(), 80987.into());
     o.insert("_aFiles".into(), files);
+    o.insert(
+        "_aRequirements".into(),
+        serde_json::json!([
+            ["Gaster Core", "https://gamebanana.com/mods/500"],
+            [
+                "UndertaleModTool",
+                "https://github.com/UnderminersTeam/UndertaleModTool"
+            ]
+        ]),
+    );
     r.to_string()
 }
 
@@ -157,6 +167,23 @@ fn a_gamebanana_mod_is_found_downloaded_checked_installed_and_updated() {
     assert!(r.game_set && !r.replaced);
     assert_eq!(r.meta.id, "undertale-with-a-gaster-blaster");
     assert_eq!(r.meta.version.as_deref(), Some("1.2"));
+    // What it needs, kept: the one on GameBanana is missing; the other cannot be checked.
+    let needs = r.meta.requires.clone().unwrap();
+    assert_eq!(
+        needs.iter().map(|x| x.mod_id).collect::<Vec<_>>(),
+        [Some(500), None]
+    );
+    let issues = s.requirement_issues(GAME, DEFAULT_PROFILE).unwrap();
+    assert_eq!(issues.len(), 1);
+    assert_eq!(
+        (
+            issues[0].site_mod_id,
+            issues[0].name.as_str(),
+            &issues[0].problem
+        ),
+        (500, "Gaster Core", &DepProblem::NotInstalled)
+    );
+    assert!(!s.requirements_unknown(GAME).unwrap());
     // Stored as unpacked; its wrapper folder is left out where it goes.
     assert!(r.meta.files.contains_key("Gaster/gaster.xdelta"));
     assert_eq!(

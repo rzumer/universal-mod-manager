@@ -167,14 +167,19 @@ export async function afterInstall(m, fresh = true) {
 /// A deletion's warning, with the installed packages that need the mod listed one per line,
 /// by the names the Mods tab shows.
 async function deleteBody(m, why) {
-  const dependents = m.thunderstore ? (await attempt(() => api.tsDependents(S.gameId, m.id))) || [] : [];
   const named = (full) =>
     (S.details?.mods || []).find((x) => x.thunderstore?.toLowerCase() === full.toLowerCase())?.name ||
     full.split("-").slice(1).join("-").replaceAll("_", " ");
+  // Names as the Mods tab shows them: Thunderstore packages by `Owner-Name`, others by name.
+  const dependents = m.thunderstore
+    ? ((await attempt(() => api.tsDependents(S.gameId, m.id))) || []).map(named)
+    : m.nexusUrl || m.gamebananaUrl || m.modioUrl
+      ? (await attempt(() => api.requiredBy(S.gameId, m.id))) || []
+      : [];
   return [
     h("p", {}, `${why} This cannot be undone.`),
     dependents.length > 0 && h("p", {}, dependents.length === 1 ? "This mod needs it and may stop working:" : "These mods need it and may stop working:"),
-    dependents.length > 0 && h("ul", { class: "dependents" }, dependents.map((d) => h("li", {}, named(d)))),
+    dependents.length > 0 && h("ul", { class: "dependents" }, dependents.map((d) => h("li", {}, d))),
   ];
 }
 

@@ -55,6 +55,8 @@ pub struct GbPage {
 pub struct GbModFiles {
     pub details: ModDetails,
     pub installed: Vec<(u64, String)>,
+    /// For each mod it needs (`details.requires`), whether a file of it is installed.
+    pub requires_installed: Vec<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -265,16 +267,31 @@ impl Session {
 
     /// A mod's page and which of its files are installed.
     pub fn gamebanana_files(&self, id: &str, mod_id: u64) -> Result<GbModFiles> {
-        let details = self.gamebanana().mod_details(mod_id)?;
-        let installed = self
-            .gamebanana_mods(id)?
-            .into_iter()
+        let mut details = self.gamebanana().mod_details(mod_id)?;
+        details.requires.retain(|r| r.mod_id != Some(mod_id));
+        let mods = self.gamebanana_mods(id)?;
+        let installed = mods
+            .iter()
             .filter_map(|m| {
-                let g = m.gamebanana?;
-                (g.mod_id == mod_id).then_some((g.file_id, m.id))
+                let g = m.gamebanana.as_ref()?;
+                (g.mod_id == mod_id).then(|| (g.file_id, m.id.clone()))
             })
             .collect();
-        Ok(GbModFiles { details, installed })
+        let requires_installed = details
+            .requires
+            .iter()
+            .map(|r| {
+                r.mod_id.is_some_and(|want| {
+                    mods.iter()
+                        .any(|m| m.gamebanana.as_ref().is_some_and(|g| g.mod_id == want))
+                })
+            })
+            .collect();
+        Ok(GbModFiles {
+            details,
+            installed,
+            requires_installed,
+        })
     }
 
     /// The UMM mod an install of `file` goes to, and whether it replaces it: the mod that
@@ -455,6 +472,10 @@ impl Session {
                     version,
                     md5: file.md5.clone(),
                 }),
+                requires: Some(super::requires::from_gamebanana(
+                    d.summary.mod_id,
+                    d.requires.clone(),
+                )),
                 replace,
                 ..Default::default()
             },

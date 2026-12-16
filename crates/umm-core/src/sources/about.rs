@@ -19,7 +19,7 @@ pub enum TextFormat {
 pub struct ModAbout {
     pub description: Option<String>,
     pub format: TextFormat,
-    /// The mods it needs, when its site lists them (Nexus Mods); `None` when it does not say
+    /// The mods it needs, when its site lists them (Nexus Mods, GameBanana, mod.io); `None` when it does not say
     /// or could not be asked.
     pub requires: Option<Vec<Requirement>>,
     /// Why some of it could not be read (offline, say).
@@ -62,6 +62,11 @@ impl Session {
                     about.description = text(description);
                     match self.nexus_requirements(id, &n.domain, gid, n.mod_id) {
                         Ok(reqs) => {
+                            self.keep_requirements(
+                                id,
+                                &meta,
+                                &super::requires::from_nexus(reqs.clone()),
+                            );
                             let mods = umm_store::list_mods(&game)?;
                             // A mod with several files installed: the first of them.
                             let installed = |m: u64| {
@@ -91,13 +96,39 @@ impl Session {
             }
         } else if let Some(g) = &meta.gamebanana {
             match self.gamebanana().mod_details(g.mod_id) {
-                Ok(d) => about.description = text(Some(d.text)),
+                Ok(d) => {
+                    about.description = text(Some(d.text));
+                    let reqs = super::requires::from_gamebanana(g.mod_id, d.requires);
+                    self.keep_requirements(id, &meta, &reqs);
+                    let mods = umm_store::list_mods(&game)?;
+                    about.requires = Some(
+                        reqs.into_iter()
+                            .map(|r| Requirement {
+                                mod_id: r.mod_id.and_then(|m| {
+                                    mods.iter()
+                                        .find(|x| {
+                                            x.gamebanana.as_ref().is_some_and(|x| x.mod_id == m)
+                                        })
+                                        .map(|x| x.id.clone())
+                                }),
+                                name: r.name,
+                                url: r.url,
+                                notes: None,
+                            })
+                            .collect(),
+                    );
+                }
                 Err(e) => about.problem = Some(e.to_string()),
             }
         } else if let Some(d) = self.modio_details_of(&meta) {
             match d {
                 Ok(d) => {
                     about.description = text(Some(d.text));
+                    self.keep_requirements(
+                        id,
+                        &meta,
+                        &super::requires::from_modio(d.dependencies.clone()),
+                    );
                     let mods = umm_store::list_mods(&game)?;
                     about.requires = Some(
                         d.dependencies

@@ -123,6 +123,15 @@ const nexusMods = [
   { modId: 45, name: "Lantern Oil Never Runs Out", summary: "For those who would rather not count oil.", author: "Dee", version: "1.0", endorsements: 52, downloads: 3_301, updatedAt: "2023-01-01T00:00:00Z", category: "Cheats" },
 ];
 let nexusPending = null;
+/// What a mod from a mod site needs, as kept with it: `key` is the field of an installed mod
+/// holding its number on that site.
+function siteRequires(m) {
+  if (m.nexusMod === 77) return [{ site: "nexus", key: "nexusMod", siteModId: 12, name: "Quieter Footsteps", url: "https://www.nexusmods.com/exampleunitygame/mods/12" }];
+  if (m.gbMod === 496958) return [{ site: "gamebanana", key: "gbMod", siteModId: 428457, name: "Gaster Blaster", url: "https://gamebanana.com/mods/428457" }];
+  if (m.modioMod === 2100331) return [{ site: "modio", key: "modioMod", siteModId: 1792770, name: "Mod Hub", url: "https://mod.io/g/example/m/1792770" }];
+  return null;
+}
+
 /// What a mod.io mod requires: installed with its latest file, or turned on.
 async function modioRequired(game, modId, profile) {
   const required = [];
@@ -1487,10 +1496,34 @@ More text.` : "",
       items: items.map((m) => ({ ...m, thumbnail: null, url: `https://gamebanana.com/mods/${m.modId}`, installed: mods[game].filter((x) => x.gbMod === m.modId).map((x) => x.version) })),
     };
   },
+  // Sample requirements: Lantern Light needs Quieter Footsteps (not installed) on Nexus
+  // Mods; Red & Yellow needs Gaster Blaster on GameBanana; Brighter Objects needs Mod Hub on
+  // mod.io.
+  requirement_issues: ({ game, profile }) => {
+    const prof = profiles[game]?.[profile];
+    if (!prof) return [];
+    const issues = [];
+    for (const e of prof.mods.filter((x) => x.enabled)) {
+      const m = (mods[game] || []).find((x) => x.id === e.id);
+      for (const r of (m && siteRequires(m)) || []) {
+        const holder = mods[game].find((x) => x[r.key] === r.siteModId);
+        const entry = holder && prof.mods.find((x) => x.id === holder.id);
+        if (entry?.enabled) continue;
+        issues.push({ modId: e.id, site: r.site, siteModId: r.siteModId, name: r.name, url: r.url, installed: holder?.id || null, problem: !holder ? "notInstalled" : entry ? "disabled" : "notInProfile" });
+      }
+    }
+    return issues;
+  },
+  refresh_requirements: () => 0,
+  required_by: ({ game, modId }) => {
+    const target = mods[game].find((x) => x.id === modId);
+    return mods[game].filter((m) => m.id !== modId && (siteRequires(m) || []).some((r) => target && target[r.key] === r.siteModId)).map((m) => m.name);
+  },
   gb_files: ({ game, modId }) => {
     const m = gbMods.find((x) => x.modId === modId);
     const have = mods[game].filter((x) => x.gbMod === modId);
     return {
+      requirements: modId === 496958 ? [{ name: "Gaster Blaster", modId: 428457, url: "https://gamebanana.com/mods/428457", notes: null, installed: mods[game].some((x) => x.gbMod === 428457) }, { name: "UndertaleModTool", modId: null, url: "https://github.com/UnderminersTeam/UndertaleModTool", notes: null, installed: false }] : [],
       modId,
       name: m.name,
       version: m.version,
@@ -1576,6 +1609,12 @@ More text.` : "",
       requires: modId === 2100331 ? [{ modId: 1792770, name: "Mod Hub", url: "https://mod.io/g/example/m/1792770", installed: mods[game].find((x) => x.modioMod === 1792770)?.id || null }] : [],
       installed: have?.id || null,
     };
+  },
+  modio_install_requirements: async ({ game, modId, profile }) => {
+    const m = mods[game].find((x) => x.id === modId);
+    emit("modio-progress", { game, message: "Looking the mod up on mod.io" });
+    await sleep(400);
+    return modioRequired(game, m.modioMod, profile);
   },
   modio_install: async ({ game, modId, fileId, profile }) => {
     const required = await modioRequired(game, modId, profile);

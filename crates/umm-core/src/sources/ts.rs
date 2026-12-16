@@ -1456,6 +1456,7 @@ impl Session {
                 nexus: None,
                 gamebanana: None,
                 modio: None,
+                requires: None,
                 replace: true,
                 keep_replaced: true,
                 package_files,

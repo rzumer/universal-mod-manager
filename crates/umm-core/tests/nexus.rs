@@ -189,6 +189,20 @@ fn browses_and_installs_downloads_without_an_account() {
     assert_eq!(r.meta.placement.as_ref().unwrap().root, "Glow 3.0");
     let n = r.meta.nexus.as_ref().unwrap();
     assert_eq!((n.mod_id, n.file_id, n.game_id), (14, 491, Some(1539)));
+    // What it needs, kept: Dark and Signs are Nexus mods of this game, missing; the others
+    // cannot be checked.
+    let needs = r.meta.requires.clone().unwrap();
+    assert_eq!(
+        needs.iter().map(|x| x.mod_id).collect::<Vec<_>>(),
+        [Some(29), None, Some(31), None]
+    );
+    let missing: Vec<u64> = s
+        .requirement_issues("glow", DEFAULT_PROFILE)
+        .unwrap()
+        .iter()
+        .map(|i| i.site_mod_id)
+        .collect();
+    assert_eq!(missing, [29, 31]);
     assert!(got.is_file(), "the user's download is left where it is");
     let text = fs::read_to_string(s.data().game("glow").def_path()).unwrap();
     assert!(text.contains("# notes") && text.contains("domain = \"glowvalley\""));

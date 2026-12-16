@@ -616,6 +616,11 @@ impl Session {
         check_archive(archive, &archive.display().to_string())?;
         let (umm_id, name, replace) =
             self.nexus_target(id, domain, mod_name, mod_id, file, files)?;
+        // A help, not a condition: unknown, they are looked up later.
+        let requires = self
+            .nexus_requirements(id, domain, game_id, mod_id)
+            .ok()
+            .map(super::requires::from_nexus);
         let meta = self.import(
             id,
             archive,
@@ -634,6 +639,7 @@ impl Session {
                     version: Some(file.version.clone()).filter(|v| !v.is_empty()),
                     category: Some(file.category.clone()),
                 }),
+                requires,
                 replace,
                 ..Default::default()
             },

@@ -1,18 +1,18 @@
 import { api } from "./api.js";
 import { launch } from "./session.js";
-import { $, h } from "./dom.js";
+import { $, h, icon } from "./dom.js";
 import { forgetMissingIcons, forgetMissingLooks } from "./icons.js";
 import { renderSidebar } from "./sidebar.js";
 import { modal } from "./modals.js";
 import { tabs } from "./panel.js";
-import { S, attempt } from "./state.js";
+import { S, attempt, toast } from "./state.js";
 import { loadConfigs } from "./tabs/configs.js";
-import { loadGb } from "./tabs/gamebanana.js";
+import { gbFilesDialog, loadGb } from "./tabs/gamebanana.js";
 import { loadModio } from "./tabs/modio.js";
 import { forgetDetails } from "./tabs/moddetails.js";
 import { renderMain } from "./main.js";
 import { loadActions } from "./tabs/actions.js";
-import { loadNexus } from "./tabs/nexus.js";
+import { loadNexus, nexusFilesDialog } from "./tabs/nexus.js";
 import { loadTs, tsInstall } from "./tabs/thunderstore.js";
 import { loadWorkshop, workshopStale } from "./tabs/workshop.js";
 
@@ -198,17 +198,42 @@ export async function refreshAll() {
   await loadGame();
 }
 
-/// The stated dependencies the profile's enabled Thunderstore packages do not meet, for the
-/// Mods tab's warnings. Quietly none when they cannot be worked out.
+/// The stated dependencies the profile's enabled mods do not meet, for the Mods tab's
+/// warnings: Thunderstore packages' (with `dependency`) and those mods from Nexus Mods,
+/// GameBanana and mod.io list on their pages (with `site`). Quietly none when they cannot be
+/// worked out.
 export async function loadDepIssues() {
   S.depIssues = [];
-  if (!S.details?.game.thunderstore || !S.profile) return;
-  try {
-    S.depIssues = await api.tsDependencyIssues(S.gameId, S.profileName);
-  } catch {
-    S.depIssues = [];
-  }
+  if (!S.profile) return;
+  const [ts, sites] = await Promise.all([
+    S.details?.game.thunderstore ? api.tsDependencyIssues(S.gameId, S.profileName).catch(() => []) : [],
+    api.requirementIssues(S.gameId, S.profileName).catch(() => []),
+  ]);
+  S.depIssues = [...ts, ...sites];
+  refreshRequirementsOnce();
 }
+
+/// Games whose mods from mod sites were asked about this session, so it happens once.
+const requirementsAsked = new Set();
+
+/// What the game's mods from mod sites need, looked up in the background for those installed
+/// before UMM kept it. The Mods tab's warnings follow once known.
+function refreshRequirementsOnce() {
+  const game = S.gameId;
+  if (requirementsAsked.has(game)) return;
+  requirementsAsked.add(game);
+  api
+    .refreshRequirements(game)
+    .then(async (n) => {
+      if (!n || S.gameId !== game) return;
+      const sites = await api.requirementIssues(game, S.profileName).catch(() => []);
+      S.depIssues = [...(S.depIssues || []).filter((i) => !i.site), ...sites];
+      renderMain();
+    })
+    .catch(() => {});
+}
+
+const SITE_NAME = { nexus: "Nexus Mods", gamebanana: "GameBanana", modio: "mod.io" };
 
 export const DEP_PROBLEM = {
   notInstalled: () => "not installed",
@@ -217,7 +242,14 @@ export const DEP_PROBLEM = {
   tooOld: (i) => `${i.have} in this profile`,
 };
 
-export const depLine = (i) => `${i.dependency.split("-").slice(1).join("-").replaceAll("_", " ")} ${i.needs} or later: ${DEP_PROBLEM[i.problem](i)}`;
+/// A dependency by name: a Thunderstore package's with the version it needs.
+const depName = (i) => (i.site ? i.name : `${i.dependency.split("-").slice(1).join("-").replaceAll("_", " ")} ${i.needs} or later`);
+
+export const depLine = (i) => `${depName(i)}: ${DEP_PROBLEM[i.problem](i)}`;
+
+/// Met from the dialog: Thunderstore's and mod.io's are installed, and others installed
+/// already turned on. Nexus Mods' and GameBanana's not installed open their files instead.
+const depFixable = (i) => !i.site || i.site === "modio" || i.installed;
 
 /// What meeting unmet dependencies does, by what is wrong with them: "Install" (not installed),
 /// "Add to profile", "Enable" (in the profile, off) or "Update" (too old); several, joined
@@ -230,22 +262,89 @@ export function depFixLabel(issues) {
   return verbs.length > 1 ? `${verbs.slice(0, -1).join(", ")} and ${verbs.at(-1)}` : verbs[0] || "Install";
 }
 
-/// A package's unmet dependencies, and installing or enabling them.
+/// The Mods tab's chip for a mod missing dependencies.
+export function depChip(m, issues, disabled) {
+  if (!issues.length) return null;
+  return h(
+    "button",
+    { class: "chip warn chip-button", disabled, title: `Its stated dependencies:\n${issues.map(depLine).join("\n")}`, onclick: () => depIssuesDialog(m, issues) },
+    issues.length === 1 ? "Missing a dependency" : `Missing ${issues.length} dependencies`,
+  );
+}
+
+/// A mod's unmet dependencies, and meeting them: Thunderstore's and mod.io's installed (with
+/// theirs in turn), installed ones turned on or added to the profile, and Nexus Mods' and
+/// GameBanana's files opened to pick one.
 export async function depIssuesDialog(m, issues) {
+  const site = issues[0].site;
+  let get = null;
+  const getButton = (i) =>
+    h(
+      "button",
+      {
+        class: "small",
+        onclick: () => {
+          get = i;
+          document.querySelector("#modal-root .modal-actions button")?.click();
+        },
+      },
+      "Get...",
+    );
+  const fixes = issues.filter(depFixable);
   const v = await modal({
     title: `${m.name} is missing ${issues.length === 1 ? "a dependency" : "dependencies"}`,
     body: [
-      h("p", { class: "muted" }, "Its Thunderstore package says it needs:"),
-      h("ul", {}, issues.map((i) => h("li", {}, depLine(i)))),
-      h("p", { class: "muted" }, "Some packages state dependencies they do not really need, so it can stay as it is. Otherwise, install and enable them in this profile."),
+      h("p", { class: "muted" }, site ? `Its page on ${SITE_NAME[site]} lists these as dependencies.` : "Its Thunderstore package lists these as dependencies."),
+      h(
+        "ul",
+        { class: "dep-issues" },
+        issues.map((i) =>
+          h(
+            "li",
+            {},
+            i.url ? h("button", { class: "link", onclick: () => attempt(() => api.openLink(i.url)) }, depName(i), icon("external")) : h("strong", {}, depName(i)),
+            h("span", { class: "chip warn" }, DEP_PROBLEM[i.problem](i)),
+            !depFixable(i) && getButton(i),
+          ),
+        ),
+      ),
+      h("p", { class: "muted small" }, "Some mods work without every dependency they list. If this one does, you can leave it as it is."),
     ],
-    actions: [
-      { label: "Cancel", value: null, class: "ghost" },
-      { label: depFixLabel(issues), value: "go", class: "primary" },
-    ],
+    actions: [{ label: "Cancel", value: null, class: "ghost" }, fixes.length > 0 && { label: depFixLabel(fixes), value: "go", class: "primary", focus: true }].filter(Boolean),
   });
+  if (get) {
+    const it = { modId: get.siteModId, name: get.name };
+    if (get.site === "nexus") return nexusFilesDialog(it);
+    if (get.site === "gamebanana") return gbFilesDialog(it);
+    return;
+  }
   if (v !== "go") return;
-  await tsInstall([...new Set(issues.map((i) => i.dependency))]);
+  if (!site) return tsInstall([...new Set(fixes.map((i) => i.dependency))]);
+  // Installed ones: on, in this profile.
+  const local = fixes.filter((i) => i.installed && i.site !== "modio");
+  if (local.length) {
+    for (const i of local) {
+      const e = S.profile.mods.find((x) => x.id === i.installed);
+      if (e) e.enabled = true;
+      else S.profile.mods.push({ id: i.installed, enabled: true });
+    }
+    await saveProfile();
+  }
+  // mod.io's: installed or turned on there, with what they need in turn.
+  if (fixes.some((i) => i.site === "modio")) {
+    const r = await attempt(() => api.modioInstallRequirements(S.gameId, m.id, S.profileName));
+    await refreshAll();
+    if (!r) return;
+    const deps = (n) => `${n} ${n === 1 ? "dependency" : "dependencies"}`;
+    const added = r.filter((x) => x.outcome === "installed").length;
+    const on = r.filter((x) => x.outcome === "turnedOn").length;
+    const done = [added && `Installed ${deps(added)}`, on && `${added ? "enabled" : "Enabled"} ${deps(on)}`].filter(Boolean).join(" and ");
+    if (done) toast(`${done} of ${m.name}.`, "ok");
+    for (const x of r) {
+      if (x.outcome === "unavailable") toast(`${m.name} requires ${x.name}, which mod.io no longer has.`, "error");
+      if (x.outcome === "failed") toast(`Couldn't install ${x.name}, which ${m.name} requires. ${x.error.charAt(0).toUpperCase()}${x.error.slice(1)}.`, "error");
+    }
+  }
 }
 
 export async function saveProfile() {

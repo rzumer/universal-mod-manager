@@ -8,6 +8,7 @@ import { S, attempt, toast } from "../state.js";
 import { storeBanner, storeBanners, storeCheck, storeList, storeMore, storePage, storeRow, storeRun, storeSearch, storeSelect, storeTab, storeFindGames, storeGameLookup, storeGamePicker } from "./store.js";
 
 import { fmtCount } from "./thunderstore.js";
+import { offerRequirements, requirementList } from "./nexus.js";
 
 // ----- GameBanana tab -----
 
@@ -204,9 +205,18 @@ export async function gbFilesDialog(it) {
       ),
     );
   const files = h("div", { class: "nexus-files" }, files_.map(row));
+  let wanted = null;
   const body = [
     f.text && h("details", {}, h("summary", { class: "muted small" }, "Description"), h("p", { class: "gb-text small" }, f.text)),
     f.files.length ? files : h("p", { class: "muted" }, "This mod has no files."),
+    requirementList(
+      f.requirements,
+      (r) => {
+        wanted = r;
+        document.querySelector("#modal-root .modal-actions button")?.click();
+      },
+      "GameBanana",
+    ),
     f.files.length > 0 && h("p", { class: "muted small" }, "UMM downloads the file from gamebanana.com, checks it against GameBanana's checksum, and installs it."),
     h("p", {}, h("button", { class: "link small", onclick: () => attempt(() => api.openLink(f.url)) }, "Open its page on gamebanana.com", icon("external"))),
   ].filter(Boolean);
@@ -218,11 +228,15 @@ export async function gbFilesDialog(it) {
       f.files.length > 0 && { label: "Install", value: "go", class: "primary", focus: true },
     ].filter(Boolean),
   });
+  if (wanted) return gbFilesDialog({ modId: wanted.modId, name: wanted.name });
   if (v !== "go") return;
   // The modal is gone; its radio buttons are still in hand.
   const picked = files.querySelector("input:checked");
   if (!picked) return;
-  return gbGet(f.modId, Number(picked.value));
+  const ok = await gbGet(f.modId, Number(picked.value));
+  const missing = f.requirements.filter((r) => r.modId && !r.installed);
+  if (ok && missing.length) await offerRequirements(f.name, missing, (r) => gbFilesDialog({ modId: r.modId, name: r.name }));
+  return ok;
 }
 
 /// Downloads and installs one file of a mod, with its progress at the top of the tab.

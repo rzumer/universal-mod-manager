@@ -45,6 +45,11 @@ pub struct ModMeta {
     /// Set for files installed from mod.io.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modio: Option<ModIoMeta>,
+    /// The other mods a mod from Nexus Mods, GameBanana or mod.io needs, as its site lists
+    /// them. `None`: not known yet (installed before UMM kept them, or the site could not be
+    /// asked).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requires: Option<Vec<Requirement>>,
     /// Where the files go, for a mod not laid out like the game folder. Applies before the
     /// install rules.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -60,6 +65,21 @@ pub struct ModMeta {
     pub fomod: Option<FomodMeta>,
     /// Path inside the mod (`/`-separated) → size and hash.
     pub files: BTreeMap<String, FileRecord>,
+}
+
+/// A mod another needs, as the site the other came from lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Requirement {
+    pub name: String,
+    /// The mod on the same site, for the same game: its number there. `None` for one hosted
+    /// elsewhere, which UMM cannot check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mod_id: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// What its author says about it ("only for the Steam version").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
 }
 
 /// Whether a mod's files still go through the game definition's install rules.
@@ -207,6 +227,8 @@ pub struct ImportOptions {
     pub nexus: Option<NexusMeta>,
     pub gamebanana: Option<GameBananaMeta>,
     pub modio: Option<ModIoMeta>,
+    /// The mods it needs; see [`ModMeta::requires`].
+    pub requires: Option<Vec<Requirement>>,
     /// Replace an existing mod with the same id (an update). The old one is removed only once
     /// the new one is fully stored.
     pub replace: bool,
@@ -404,6 +426,7 @@ fn stage_mod(
         nexus: opts.nexus.clone(),
         gamebanana: opts.gamebanana.clone(),
         modio: opts.modio.clone(),
+        requires: opts.requires.clone(),
         placement: None,
         replaces: Vec::new(),
         fomod: None,
@@ -822,6 +845,18 @@ pub fn set_placement(game: &GameDir, id: &str, placement: Option<Placement>) -> 
         ),
         None => None,
     };
+    write_toml(&game.mod_dir(id).join(MOD_META_FILE), &meta)?;
+    Ok(meta)
+}
+
+/// Sets the mods a mod needs, as its site lists them. Only the metadata changes.
+pub fn set_requires(
+    game: &GameDir,
+    id: &str,
+    requires: Option<Vec<Requirement>>,
+) -> Result<ModMeta> {
+    let mut meta = load_mod(game, id)?;
+    meta.requires = requires;
     write_toml(&game.mod_dir(id).join(MOD_META_FILE), &meta)?;
     Ok(meta)
 }

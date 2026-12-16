@@ -14,6 +14,7 @@ mod log;
 mod modio;
 mod nexus;
 mod patcher;
+mod requires;
 mod share;
 #[cfg(test)]
 mod tests;
@@ -139,6 +140,10 @@ macro_rules! umm_handlers {
             crate::modio::modio_search,
             crate::modio::modio_files,
             crate::modio::modio_install,
+            crate::modio::modio_install_requirements,
+            crate::requires::requirement_issues,
+            crate::requires::refresh_requirements,
+            crate::requires::required_by,
             crate::modio::modio_updates,
             crate::fomod::fomod_view,
             crate::config::config_files,

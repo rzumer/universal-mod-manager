@@ -136,6 +136,19 @@ pub struct GbFilesDto {
     pub downloads: u64,
     pub url: String,
     pub files: Vec<GbFileDto>,
+    /// The other mods it needs, as its author listed them.
+    pub requirements: Vec<GbRequirementDto>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GbRequirementDto {
+    pub name: String,
+    /// On GameBanana: UMM can install it.
+    pub mod_id: Option<u64>,
+    pub url: Option<String>,
+    pub notes: Option<String>,
+    pub installed: bool,
 }
 
 #[derive(Serialize)]
@@ -258,6 +271,18 @@ pub async fn gb_files(state: State<'_, AppState>, game: String, mod_id: u64) -> 
             author: d.summary.author,
             text: d.text,
             downloads: d.downloads,
+            requirements: d
+                .requires
+                .into_iter()
+                .zip(f.requires_installed)
+                .map(|(r, installed)| GbRequirementDto {
+                    name: r.name,
+                    mod_id: r.mod_id,
+                    url: r.url,
+                    notes: None,
+                    installed,
+                })
+                .collect(),
             files: d
                 .files
                 .into_iter()

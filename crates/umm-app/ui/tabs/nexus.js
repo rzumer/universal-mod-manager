@@ -483,8 +483,9 @@ export function nexusCollectionChecklist(g, header, locked, playing) {
   });
 }
 
-/// What a mod needs, in its files dialog. `onGet` closes the dialog to get one of them.
-export function requirementList(reqs, onGet) {
+/// What a mod needs, in its files dialog. `onGet` closes the dialog to get one of them;
+/// `site`: where the mod is, which UMM gets the others from.
+export function requirementList(reqs, onGet, site = "Nexus Mods for this game") {
   if (!reqs.length) return null;
   return h(
     "div",
@@ -501,7 +502,7 @@ export function requirementList(reqs, onGet) {
             ? h("button", { class: "link inline-link", title: "Open its page", onclick: () => attempt(() => (r.modId ? api.openLink(r.url) : api.openLink(r.url))) }, r.name, " ↗")
             : h("strong", {}, r.name),
           r.notes && h("span", { class: "muted small" }, ` · ${r.notes}`),
-          !r.modId && h("span", { class: "muted small" }, " · not on Nexus Mods for this game: install it yourself"),
+          !r.modId && h("span", { class: "muted small" }, ` · not on ${site}, so install it yourself`),
         ),
         r.installed ? h("span", { class: "chip ok" }, "Installed") : r.modId ? h("button", { class: "small", onclick: () => onGet(r) }, "Get...") : null,
       ),
@@ -509,8 +510,8 @@ export function requirementList(reqs, onGet) {
   );
 }
 
-/// Offers the mods `name` still needs, one at a time.
-export async function offerRequirements(name, missing) {
+/// Offers the mods `name` still needs, one at a time. `get` opens one's files.
+export async function offerRequirements(name, missing, get = (r) => nexusFilesDialog({ modId: r.modId, name: r.name })) {
   while (missing.length) {
     const v = await modal({
       title: `${name} needs other mods`,
@@ -524,8 +525,7 @@ export async function offerRequirements(name, missing) {
       ],
     });
     if (v !== "get") return;
-    const r = missing.shift();
-    await nexusFilesDialog({ modId: r.modId, name: r.name });
+    await get(missing.shift());
   }
 }
 

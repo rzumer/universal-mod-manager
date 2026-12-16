@@ -5,7 +5,8 @@
 
 use std::sync::Arc;
 use umm_core::{
-    ModIoRequiredOutcome, ModIoSearch, ModIoSort, ModIoUpdateState, Session, DEFAULT_PROFILE,
+    DepProblem, ModIoRequiredOutcome, ModIoSearch, ModIoSort, ModIoUpdateState, Session,
+    DEFAULT_PROFILE,
 };
 use umm_sources::net::FakeHttp;
 
@@ -227,6 +228,45 @@ fn a_modio_mod_is_found_downloaded_checked_installed_and_updated() {
         s.modio_files(GAME, 111).unwrap().requires_installed,
         [Some("mod-loader".to_string()), None]
     );
+    // What each needs, kept: the one gone from mod.io is missing, and what needs the loader
+    // says so.
+    let issues = s.requirement_issues(GAME, DEFAULT_PROFILE).unwrap();
+    assert_eq!(
+        issues
+            .iter()
+            .map(|i| (i.mod_id.as_str(), i.site_mod_id, i.problem.clone()))
+            .collect::<Vec<_>>(),
+        [("mod-hub", 444, DepProblem::NotInstalled)]
+    );
+    assert_eq!(s.required_by(GAME, "mod-loader").unwrap(), ["Mod Hub"]);
+    assert!(s.required_by(GAME, "mod-hub").unwrap().is_empty());
+    // Turned off: a problem, which installing its requirements fixes.
+    let mut p = s.profile(GAME, DEFAULT_PROFILE).unwrap();
+    p.mods[0].enabled = false;
+    s.save_profile(GAME, &p).unwrap();
+    let issues = s.requirement_issues(GAME, DEFAULT_PROFILE).unwrap();
+    assert_eq!(issues[0].problem, DepProblem::Disabled);
+    assert_eq!(issues[0].installed.as_deref(), Some("mod-loader"));
+    let fixed = s
+        .modio_install_requirements(GAME, "mod-hub", DEFAULT_PROFILE, &mut |_| {})
+        .unwrap();
+    assert_eq!(
+        fixed.iter().map(|x| x.outcome.clone()).collect::<Vec<_>>(),
+        [
+            ModIoRequiredOutcome::Unavailable,
+            ModIoRequiredOutcome::TurnedOn
+        ]
+    );
+    assert_eq!(
+        s.requirement_issues(GAME, DEFAULT_PROFILE).unwrap().len(),
+        1
+    );
+    // Mods installed before UMM kept what they need: looked up.
+    let hub_dir = s.data().game(GAME);
+    umm_store::set_requires(&hub_dir, "mod-hub", None).unwrap();
+    assert!(s.requirements_unknown(GAME).unwrap());
+    assert_eq!(s.refresh_requirements(GAME).unwrap(), 1);
+    assert!(!s.requirements_unknown(GAME).unwrap());
 
     let r = r.report;
     assert!(r.game_set && !r.replaced);

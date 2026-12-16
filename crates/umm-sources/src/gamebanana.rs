@@ -142,6 +142,43 @@ pub struct ModDetails {
     pub text: String,
     pub downloads: u64,
     pub files: Vec<ModFile>,
+    /// The other mods it needs, as its author listed them.
+    pub requires: Vec<Requirement>,
+}
+
+/// A mod another needs: a name and a link, as its author wrote them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Requirement {
+    pub name: String,
+    pub url: Option<String>,
+    /// The mod on GameBanana the link is to.
+    pub mod_id: Option<u64>,
+}
+
+/// A mod's `_aRequirements`: `[name, link]` pairs; the link may be empty, or anywhere.
+fn requirements(v: &Value) -> Vec<Requirement> {
+    v.get("_aRequirements")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|r| {
+            let pair = r.as_array()?;
+            let text = |i: usize| {
+                pair.get(i)
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|t| !t.is_empty())
+                    .map(str::to_string)
+            };
+            let url = text(1);
+            let mod_id = url.as_deref().and_then(parse_mod_url);
+            Some(Requirement {
+                name: text(0).or_else(|| url.clone())?,
+                url,
+                mod_id,
+            })
+        })
+        .collect()
 }
 
 /// How to order a game's mods.
@@ -438,6 +475,7 @@ impl<'a> Api<'a> {
             text: plain_text(&s(&v, "_sText")),
             downloads: u(&v, "_nDownloadCount"),
             files,
+            requires: requirements(&v),
         })
     }
 }
@@ -498,6 +536,30 @@ mod tests {
             Some(428457)
         );
         assert_eq!(parse_mod_url("https://gamebanana.com/mods/abc"), None);
+    }
+
+    #[test]
+    fn requirements_are_read_from_their_pairs() {
+        let v: Value = serde_json::from_str(
+            r#"{"_aRequirements": [["Frost Helper", "https://gamebanana.com/mods/53647"],
+                ["Everest", "https://everestapi.github.io"], ["Others...", ""], ["", ""]]}"#,
+        )
+        .unwrap();
+        let r = requirements(&v);
+        assert_eq!(r.len(), 3);
+        assert_eq!(
+            (r[0].name.as_str(), r[0].mod_id),
+            ("Frost Helper", Some(53647))
+        );
+        assert_eq!(
+            (r[1].mod_id, r[1].url.as_deref()),
+            (None, Some("https://everestapi.github.io"))
+        );
+        assert_eq!(
+            (r[2].name.as_str(), r[2].url.as_deref()),
+            ("Others...", None)
+        );
+        assert!(requirements(&serde_json::json!({"_aRequirements": null})).is_empty());
         assert_eq!(parse_mod_url("https://gamebanana.com/games/5506"), None);
         assert_eq!(parse_mod_url("https://evil.example/mods/1"), None);
         assert_eq!(parse_mod_url("gamebanana.com/mods/1"), None);

@@ -64,6 +64,7 @@ pub use sources::nexus::{
     CollectionFileState, ExpectedFile, NexusCollectionCheck, NexusGame, NexusItem, NexusModFiles,
     NexusPage, NexusRequirement, NexusSearch, NexusSort, NexusUpdate, NexusUpdateState,
 };
+pub use sources::requires::{RequirementIssue, SiteKind};
 pub use sources::share::{ProfileExport, ProfileImport};
 pub use sources::ts::{
     package_mod_id, DepIssue, DepProblem, InstalledPackage, PinConflict, PinConflictChoice,

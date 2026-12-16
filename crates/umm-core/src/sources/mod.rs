@@ -8,6 +8,7 @@ pub mod gamebanana;
 pub mod link;
 pub mod modio;
 pub mod nexus;
+pub mod requires;
 pub mod share;
 pub mod ts;
 pub mod workshop;

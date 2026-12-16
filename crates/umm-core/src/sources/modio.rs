@@ -338,6 +338,34 @@ impl Session {
         })
     }
 
+    /// Installs the mods an installed mod requires that `profile` is missing, and turns on
+    /// the ones installed but off, as installing it does.
+    pub fn modio_install_requirements(
+        &self,
+        id: &str,
+        mod_id: &str,
+        profile: &str,
+        progress: &mut dyn FnMut(&str),
+    ) -> Result<Vec<ModIoRequired>> {
+        let meta = umm_store::load_mod(&self.data.game(id), mod_id)?;
+        let x = meta
+            .modio
+            .as_ref()
+            .ok_or_else(|| CoreError::Invalid(format!("{} is not from mod.io", meta.name)))?;
+        let key = self.require_modio_key()?;
+        let api = Api::new(self.http(), &key);
+        progress("Looking the mod up on mod.io");
+        let summary = api.mod_summary(x.game_id, x.mod_id)?;
+        let mut game_set = self.modio_installable(id, x.game_id)?;
+        let required =
+            self.modio_install_required(id, &api, &summary, profile, &mut game_set, progress)?;
+        // What it requires now, kept.
+        if let Ok(d) = api.dependencies(x.game_id, x.mod_id) {
+            self.keep_requirements(id, &meta, &super::requires::from_modio(d));
+        }
+        Ok(required)
+    }
+
     /// The mods `root` requires (and those require) that `profile` does not have on:
     /// installed with their live file, or turned on. `game_set`: the game's `[modio] game`
     /// is still to be set, by the first install.
@@ -511,8 +539,9 @@ impl Session {
         } else {
             safe
         });
-        let result =
-            self.modio_install_from(id, summary, &file, &archive, profile, game_set, progress);
+        let result = self.modio_install_from(
+            id, api, summary, &file, &archive, profile, game_set, progress,
+        );
         let _ = fs::remove_dir_all(&dir);
         result
     }
@@ -521,6 +550,7 @@ impl Session {
     fn modio_install_from(
         &self,
         id: &str,
+        api: &Api,
         s: &ModSummary,
         file: &ModFile,
         archive: &Path,
@@ -549,6 +579,14 @@ impl Session {
         check_archive(archive, &file.name)?;
         progress("Unpacking");
         let (umm_id, name, replace) = self.modio_target(id, s)?;
+        // A help, not a condition: unknown, they are looked up later.
+        let requires = if s.has_dependencies {
+            api.dependencies(s.game_id, s.mod_id)
+                .ok()
+                .map(super::requires::from_modio)
+        } else {
+            Some(Vec::new())
+        };
         let version = Some(file_version(file));
         let meta = self.import(
             id,
@@ -568,6 +606,7 @@ impl Session {
                     version,
                     md5: file.md5.clone(),
                 }),
+                requires,
                 replace,
                 ..Default::default()
             },

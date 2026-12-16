@@ -1,5 +1,5 @@
 import { importFrom, removeFromProfile, removeFromStore } from "../actions.js";
-import { depIssuesDialog, depLine, saveProfile } from "../data.js";
+import { depChip, saveProfile } from "../data.js";
 import { fomodDialog } from "../dialogs/fomod.js";
 import { patcherChip, pendingInstall, placementDialog } from "../dialogs/install.js";
 import { $, fmtBytes, h, icon } from "../dom.js";
@@ -221,15 +221,7 @@ export function modsTab(d) {
             ? h("button", { class: "chip warn chip-button", title: "Nothing of this mod is installed until its installer's options are chosen", onclick: () => fomodDialog(m) }, "Choose its install options")
             : m?.placement?.guessed &&
                 h("button", { class: "chip warn chip-button", title: "UMM could not tell where this mod's files go", onclick: () => placementDialog(m) }, "Check deployment"),
-          (() => {
-            const issues = on && m ? (S.depIssues || []).filter((i) => i.modId === e.id) : [];
-            if (!issues.length) return null;
-            return h(
-              "button",
-              { class: "chip warn chip-button", disabled: playing, title: `Its stated dependencies:\n${issues.map(depLine).join("\n")}`, onclick: () => depIssuesDialog(m, issues) },
-              issues.length === 1 ? "Missing a dependency" : `Missing ${issues.length} dependencies`,
-            );
-          })(),
+          on && m && depChip(m, (S.depIssues || []).filter((i) => i.modId === e.id), playing),
         ),
       ),
       h(
