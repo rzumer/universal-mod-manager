@@ -184,6 +184,8 @@ impl Session {
         if let Some(g) = crate::games::integration(&def.def) {
             g.plan(self, &def, &profile, &mut plan)?;
         }
+        // A game that loads each mod as a zip: each one's.
+        self.plan_zips(&def, &profile, &mut plan)?;
         // UE4SS imported as a mod: its mods where it reads them, each turned on.
         if def.def.loader.is_none() {
             self.plan_ue4ss(&def, &mut plan, &root)?;

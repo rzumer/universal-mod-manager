@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { deleteAllData, revertNow } from "../actions.js";
 import { h, action, icon } from "../dom.js";
-import { S, attempt } from "../state.js";
+import { S, attempt, toast } from "../state.js";
 import { confirmModal } from "../modals.js";
 import { refreshAll } from "../data.js";
 import { renderMain } from "../main.js";
@@ -21,6 +21,7 @@ export function actionsTab(d) {
       loaderAction(g, playing),
       (d.frostyMods || S.loader?.engine === "Frostbite") && frostyAction(d, playing),
       g.canLaunch && helpersAction(d, playing),
+      zipAction(d, playing),
       action("Restore the game folder", "Undo a deployment left in place (after a crash or interrupted deployment).", "Restore now", revertNow, !g.deployed || playing),
       action("Open UMM's data for this game", "Mods, profiles, backups and runtime folders.", "Open folder", () => attempt(() => api.openFolder(d.dataDir)), false),
       action(
@@ -43,6 +44,41 @@ export async function loadActions() {
     S.loader = { ...c, game };
     if (S.tab === "actions") renderMain();
   }
+}
+
+/// Whether the game's mods are deployed as zips by default (for games that load each mod as an
+/// archive), and in which folder. Each mod's deployment window can still choose either way.
+function zipAction(d, playing) {
+  const g = d.game;
+  const box = h("input", { type: "checkbox", checked: !!d.zipMods });
+  const folder = h("input", {
+    type: "text",
+    value: d.zipMods || d.zipModsDefault || "mods",
+    "aria-label": "Folder for mods' zips",
+  });
+  const save = async () => {
+    const f = folder.value.trim();
+    if (box.checked && !f) return toast("Name the folder the zips go into.", "error");
+    // UMM's own default for the game is left to UMM, not written down.
+    const value = box.checked ? (f === d.zipModsDefault ? null : f) : d.zipModsDefault ? "" : null;
+    const r = await attempt(() => api.setZipMods(g.id, value), box.checked ? `Mods are deployed as zips in "${f}" by default` : "Mods are deployed as files by default");
+    if (r === undefined) return;
+    S.plan = null;
+    await refreshAll();
+  };
+  return h(
+    "div",
+    { class: "action" },
+    h(
+      "div",
+      {},
+      h("strong", {}, "Deploy mods as zips"),
+      h("p", { class: "muted" }, "Deploy mods as zipped archives instead of unpacking contents into the game folder."),
+      h("div", { class: "row zip-default" }, h("label", { class: "check" }, box, h("span", {}, "By default, in this folder")), folder),
+      g.deployed && h("p", { class: "muted small" }, "Restore the game folder before changing it."),
+    ),
+    h("button", { disabled: playing || g.deployed, onclick: save }, "Save"),
+  );
 }
 
 /// Frosty Mod Manager, which applies Frosty mods (.fbmod) and starts the game with them.

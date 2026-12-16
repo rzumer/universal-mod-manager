@@ -24,6 +24,10 @@ pub struct Placement {
     /// Chosen by the user; kept when the mod is updated.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub chosen: bool,
+    /// Deployed as one zip of the content (`root`, without `skip`) in `target`, rather than as
+    /// files, as chosen for the mod; `None`: as the game's default (its `zip_mods`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zip: Option<bool>,
 }
 
 /// Why a file of a placed mod is not deployed.

@@ -79,6 +79,11 @@ pub struct GameDef {
     /// The game on mod.io, when UMM installs its mods from there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modio: Option<ModIo>,
+    /// For a game that loads each mod as an archive: the folder each mod is deployed into as
+    /// one zip of its files (`mods`, or `@<folder>/...`). Empty: mods are deployed as files,
+    /// for a game UMM would otherwise zip them for. Missing: as UMM knows the game.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zip_mods: Option<String>,
     /// The game's list of enabled plugins or mods, which UMM writes while mods are deployed
     /// (Bethesda games' `plugins.txt`, RimWorld's `ModsConfig.xml`): `[mod_list]` in the file.
     #[serde(default, rename = "mod_list", skip_serializing_if = "Option::is_none")]

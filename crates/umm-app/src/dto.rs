@@ -132,6 +132,9 @@ pub struct PlacementDto {
     pub guessed: bool,
     #[serde(default)]
     pub chosen: bool,
+    /// Deployed as a zip in `target` (`None`: as the game's default).
+    #[serde(default)]
+    pub zip: Option<bool>,
 }
 
 impl From<umm_core::Placement> for PlacementDto {
@@ -142,6 +145,7 @@ impl From<umm_core::Placement> for PlacementDto {
             skip: p.skip,
             guessed: p.guessed,
             chosen: p.chosen,
+            zip: p.zip,
         }
     }
 }
@@ -154,6 +158,7 @@ impl From<PlacementDto> for umm_core::Placement {
             skip: p.skip,
             guessed: p.guessed,
             chosen: p.chosen,
+            zip: p.zip,
         }
     }
 }
@@ -175,6 +180,13 @@ pub struct PlacementViewDto {
     pub folders: Vec<String>,
     pub game_folders: Vec<String>,
     pub files: Vec<PlacedFileDto>,
+    /// When the placement shown deploys the mod as a zip: the zip, in the game folder. Files'
+    /// targets are then their paths in it.
+    pub zip: Option<String>,
+    /// Whether the game's mods are deployed as zips unless chosen otherwise, and the folder
+    /// they go into then.
+    pub zip_default: bool,
+    pub zip_folder: Option<String>,
 }
 
 impl From<umm_core::PlacementView> for PlacementViewDto {
@@ -184,6 +196,9 @@ impl From<umm_core::PlacementView> for PlacementViewDto {
             suggested: v.suggested.into(),
             folders: v.folders,
             game_folders: v.game_folders,
+            zip: v.zip,
+            zip_default: v.zip_default,
+            zip_folder: v.zip_folder,
             files: v
                 .files
                 .into_iter()
@@ -253,6 +268,12 @@ pub struct GameDetails {
     pub frosty_exe: Option<String>,
     /// The tools UMM can get (WeiDU, me3, Frosty Mod Manager), by id.
     pub tools: std::collections::BTreeMap<&'static str, crate::tools::ToolDto>,
+    /// The folder each mod is deployed into as a zip, for a game that loads mods as
+    /// archives; `None`: as files.
+    pub zip_mods: Option<String>,
+    /// Whether that is UMM's own choice for the game (not set in its definition), and the
+    /// folder UMM would use for it.
+    pub zip_mods_default: Option<String>,
 }
 
 #[derive(Serialize)]

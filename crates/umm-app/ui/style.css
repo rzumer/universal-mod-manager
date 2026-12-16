@@ -661,3 +661,6 @@ label.check.setting-check { margin: 0; }
 :root[data-density="compact"] .action,
 :root[data-density="compact"] .setting-row { padding: 8px 12px; }
 .fix-pair { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+.zip-default { align-items: center; gap: 8px; margin-top: 12px; }
+.zip-default label.check { margin: 0; }
+.zip-default input[type="text"] { width: 160px; }

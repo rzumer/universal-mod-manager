@@ -20,6 +20,7 @@ mod steam;
 pub mod subscriptions;
 mod tools;
 pub mod update;
+mod zipmods;
 
 // Used by path from outside: `umm_core::workshop::...`, `umm_core::vcdiff::...`.
 pub use patching::vcdiff;
@@ -918,6 +919,7 @@ impl Session {
             self.add_patches(&def, &profile, r, &mut plan, false, &mut |_| {})?;
             self.add_weidu(&def, &profile, r, &mut plan, false)?;
         }
+        self.plan_zips(&def, &profile, &mut plan)?;
         Ok(plan)
     }
 

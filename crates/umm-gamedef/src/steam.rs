@@ -804,6 +804,7 @@ fn build(
         nexus: None,
         gamebanana: None,
         modio: None,
+        zip_mods: None,
         plugins: shape.plugins,
         ini: shape.ini,
         thunderstore: community.map(|c| Thunderstore {

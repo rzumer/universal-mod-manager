@@ -355,6 +355,7 @@ pub fn suggest(files: &[&str], game: &GameIndex, def: &CompiledDef) -> Option<Pl
         skip,
         guessed,
         chosen: false,
+        zip: None,
     };
     (p != Placement::default()).then_some(p)
 }
@@ -553,13 +554,21 @@ pub struct PlacementView {
     /// Folders in the game, to pick a target from.
     pub game_folders: Vec<String>,
     pub files: Vec<PlacedFile>,
+    /// When the placement shown deploys the mod as a zip: the zip, where it goes in the game
+    /// folder (`mods/<mod>.zip`). Files' targets are then their paths in it.
+    pub zip: Option<String>,
+    /// Whether the game's mods are deployed as zips unless chosen otherwise, and the folder
+    /// they go into then.
+    pub zip_default: bool,
+    pub zip_folder: Option<String>,
 }
 
 #[derive(Debug, Clone)]
 pub struct PlacedFile {
     /// Path inside the mod.
     pub file: String,
-    /// Where it goes in the game folder; `None` when it is left out.
+    /// Where it goes in the game folder (in its zip, for a game that loads mods as zips);
+    /// `None` when it is left out.
     pub target: Option<String>,
     /// Why it is left out.
     pub note: Option<String>,
@@ -593,8 +602,13 @@ impl Session {
                 p
             })
             .and_then(|p| p.checked(files.iter().copied()).ok());
-        let placement = kept.or_else(|| suggest(&files, &self.game_index(def), def));
-        if placement.is_none() {
+        let placement = match self.zip_folder(&def.def) {
+            // Deployed as a zip by default: what goes in it is worked out when deploying, as
+            // the game wants it; nothing to check.
+            Some(_) => kept,
+            None => kept.or_else(|| suggest(&files, &self.game_index(def), def)),
+        };
+        if placement.is_none() && meta.placement.is_none() {
             return Ok(meta);
         }
         Ok(umm_store::set_placement(&game, &meta.id, placement)?)
@@ -641,15 +655,29 @@ impl Session {
     ) -> Result<PlacementView> {
         let (def, meta) = self.placeable(game_id, mod_id)?;
         let files: Vec<&str> = meta.files.keys().map(String::as_str).collect();
+        // Its game's default: as zips (in this folder), or as files.
+        let zip_folder = self.zip_folder(&def.def);
+        let zip_default = zip_folder.is_some();
+        let folder = zip_folder.clone().unwrap_or_default();
         let ix = self.game_index(&def);
         let root = self.install_path(&def.def)?.map(|(p, _)| p);
-        let suggested = suggest(&files, &ix, &def).unwrap_or_default();
-        let placement = match placement {
+        let mut placement = match placement {
             Some(p) => p
                 .checked(files.iter().copied())
                 .map_err(CoreError::Invalid)?,
+            None if crate::zipmods::zipped(zip_default, &meta) => {
+                crate::zipmods::zip_placement(&def.def, &meta, &folder)
+            }
             None => meta.placement.clone().unwrap_or_default(),
         };
+        let zipped = placement.zip.unwrap_or(zip_default);
+        placement.zip = Some(zipped);
+        let suggested = if zipped {
+            crate::zipmods::zip_suggestion(&def.def, &files, &folder)
+        } else {
+            suggest(&files, &ix, &def).unwrap_or_default()
+        };
+        let zip = zipped.then(|| crate::zipmods::zip_target(&placement.target, &meta.id));
         let mut folders: Vec<String> = Vec::new();
         let mut seen: HashSet<String> = HashSet::new();
         for f in &files {
@@ -662,7 +690,11 @@ impl Session {
             }
         }
         folders.sort_by_key(|d| d.to_lowercase());
-        let placer = placement.placer();
+        let placer = if zipped {
+            crate::zipmods::inside_zip(&placement)
+        } else {
+            placement.placer()
+        };
         let mut placed = Vec::new();
         for f in &files {
             let rel = RelPath::parse(f)?;
@@ -672,6 +704,8 @@ impl Session {
                     Some(why.reason().to_string()),
                     why == LeftOut::Skipped,
                 ),
+                // In the mod's zip, there.
+                Ok(p) if zip.is_some() => (Some(p.to_string()), None, false),
                 Ok(p) => match def.map_mod_file(mod_id, &p)? {
                     None => (None, Some("no install rule matches".to_string()), false),
                     // A protected game file the mod may replace is placed like any other.
@@ -717,6 +751,9 @@ impl Session {
             folders,
             game_folders: ix.folders(3),
             files: placed,
+            zip,
+            zip_default,
+            zip_folder,
         })
     }
 
@@ -768,7 +805,11 @@ impl Session {
             }),
             None => {
                 let files: Vec<&str> = meta.files.keys().map(String::as_str).collect();
-                suggest(&files, &self.game_index(&def), &def)
+                match self.zip_folder(&def.def) {
+                    // As the game's default, a zip: worked out when deploying.
+                    Some(_) => None,
+                    None => suggest(&files, &self.game_index(&def), &def),
+                }
             }
         };
         Ok(umm_store::set_placement(&game, mod_id, placement)?)

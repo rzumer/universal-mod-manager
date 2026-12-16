@@ -118,11 +118,17 @@ export async function placementDialog(m, asked = false) {
   const under = (f) => !p.root || f.toLowerCase().startsWith(`${p.root.toLowerCase()}/`);
   const shown = (f) => (p.root ? f.slice(p.root.length + 1) : f);
   let timer = null;
+  // After switching between a zip and files: the suggestion for the other way, filled in.
+  let suggestAfter = false;
   const refresh = (now = false) => {
     clearTimeout(timer);
     timer = setTimeout(async () => {
       try {
         view = await api.placementView(game, m.id, p);
+        if (suggestAfter) {
+          suggestAfter = false;
+          return showSuggestion();
+        }
         draw();
       } catch (e) {
         summary.textContent = String(e);
@@ -131,12 +137,19 @@ export async function placementDialog(m, asked = false) {
     }, now ? 0 : 300);
   };
   const draw = () => {
+    const zipped = !!view.zip;
+    fromLabel.textContent = zipped ? "Zip from" : "Install from";
+    intoLabel.textContent = "Into this game folder";
+    help.textContent = zipped
+      ? "Pick the folder inside the mod the zip starts from, and the game folder the zip goes into. Untick files to leave them out of it."
+      : "Pick the folder inside the mod to install from, and the game folder its contents go into. Untick files to leave them out.";
+    suggestion.replaceChildren(...suggestionText());
     const inside = view.files.filter((f) => under(f.file));
     const placed = inside.filter((f) => f.target).length;
     const outside = view.files.length - inside.length;
     summary.className = "muted small";
     summary.textContent =
-      `${plural(placed, "file")} go${placed === 1 ? "es" : ""} into the game` +
+      `${plural(placed, "file")} go${placed === 1 ? "es" : ""} into ${zipped ? `the zip, deployed as "${view.zip}"` :"the game"}` +
       (inside.length - placed ? `, ${inside.length - placed} left out` : "") +
       (outside ? `; ${plural(outside, "file")} outside this folder ${outside === 1 ? "is" : "are"} left out` : "") +
       ".";
@@ -185,18 +198,39 @@ export async function placementDialog(m, asked = false) {
       refresh();
     },
   });
-  draw();
-  const s = view.suggested;
-  // The files the suggestion leaves out, as they appear in the list below.
-  const inRoot = (f) => (s.root && f.toLowerCase().startsWith(`${s.root.toLowerCase()}/`) ? f.slice(s.root.length + 1) : f);
-  const names = s.skip.map(inRoot);
-  const leftOut = !names.length
-    ? ""
-    : names.length <= 3
-      ? `, leaving out ${names.slice(0, -1).join(", ")}${names.length > 1 ? " and " : ""}${names[names.length - 1]}`
-      : `, leaving out ${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
-  const key = (x) => [x.root.toLowerCase(), x.target.toLowerCase(), ...x.skip.map((f) => f.toLowerCase()).sort()].join("\n");
+  const fromLabel = h("span", {});
+  const intoLabel = h("span", {});
+  const help = h("p", { class: "muted" });
+  const zipBox = h("input", {
+    type: "checkbox",
+    checked: !!view.zip,
+    onchange: (ev) => {
+      p.zip = ev.target.checked;
+      suggestAfter = true;
+      refresh(true);
+    },
+  });
+  // The suggestion for the way the mod is deployed now (as a zip, or files).
+  const suggestionText = () => {
+    const s = view.suggested;
+    // The files the suggestion leaves out, as they appear in the list below.
+    const inRoot = (f) => (s.root && f.toLowerCase().startsWith(`${s.root.toLowerCase()}/`) ? f.slice(s.root.length + 1) : f);
+    const names = s.skip.map(inRoot);
+    const leftOut = !names.length
+      ? ""
+      : names.length <= 3
+        ? `, leaving out ${names.slice(0, -1).join(", ")}${names.length > 1 ? " and " : ""}${names[names.length - 1]}`
+        : `, leaving out ${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+    const where = s.target ? `"${s.target}"` : "the game folder";
+    return [
+      `UMM suggests: ${s.root ? `"${s.root}"` : "the whole mod"} ${view.zip ? `as a zip in ${where}` : `into ${where}`}${leftOut}${s.guessed ? " (a guess)" : ""}. `,
+      h("button", { class: "link inline-link", title: "Fill in the suggestion below; nothing is saved until you press Save", onclick: showSuggestion }, "Apply"),
+    ];
+  };
+  const suggestion = h("p", { class: "muted small" });
+  const key = (x) => [x.zip ? "zip" : "files", x.root.toLowerCase(), x.target.toLowerCase(), ...x.skip.map((f) => f.toLowerCase()).sort()].join("\n");
   const showSuggestion = () => {
+    const s = view.suggested;
     p.root = s.root;
     p.target = s.target;
     p.skip = [...s.skip];
@@ -204,19 +238,23 @@ export async function placementDialog(m, asked = false) {
     targetIn.value = s.target;
     refresh(true);
   };
+  p.zip = !!view.zip;
+  draw();
   const v = await modal({
     title: `Where ${m.name} installs`,
     body: [
       asked && h("p", { class: "banner warn" }, "UMM could not tell where this mod's files go from what is in the game folder. Check them before playing."),
-      h("p", { class: "muted" }, "Pick the folder inside the mod to install from, and the game folder its contents go into. Untick files to leave them out."),
-      h("label", { class: "field" }, h("span", {}, "Install from"), rootSel),
-      h("label", { class: "field" }, h("span", {}, "Into this game folder"), targetIn, h("datalist", { id: "place-game-folders" }, view.gameFolders.map((d) => h("option", { value: d })))),
       h(
-        "p",
-        { class: "muted small" },
-        `UMM suggests: ${s.root ? `"${s.root}"` : "the whole mod"} into ${s.target ? `"${s.target}"` : "the game folder"}${leftOut}${s.guessed ? " (a guess)" : ""}. `,
-        h("button", { class: "link inline-link", title: "Fill in the suggestion below; nothing is saved until you press Save", onclick: showSuggestion }, "Apply"),
+        "label",
+        { class: "check", title: "For games that load each mod as an archive" },
+        zipBox,
+        h("span", {}, "Deploy as a zip"),
+        view.zipDefault && h("span", { class: "muted small" }, " (this game's default)"),
       ),
+      help,
+      h("label", { class: "field" }, fromLabel, rootSel),
+      h("label", { class: "field" }, intoLabel, targetIn, h("datalist", { id: "place-game-folders" }, view.gameFolders.map((d) => h("option", { value: d })))),
+      suggestion,
       summary,
       list,
     ],
@@ -227,8 +265,9 @@ export async function placementDialog(m, asked = false) {
   });
   clearTimeout(timer);
   if (v !== "save") return;
-  // Saved as UMM's own when it is the suggestion, so updates keep suggesting afresh.
-  if (key(p) === key(s)) await attempt(() => api.setPlacement(game, m.id, null), `${m.name} uses UMM's suggestion`);
+  // Saved as UMM's own when it is the suggestion the game's default way, so updates keep
+  // suggesting afresh.
+  if (key(p) === key({ ...view.suggested, zip: p.zip }) && p.zip === view.zipDefault) await attempt(() => api.setPlacement(game, m.id, null), `${m.name} uses UMM's suggestion`);
   else await attempt(() => api.setPlacement(game, m.id, p), `Saved where ${m.name} installs`);
   await refreshAll();
 }

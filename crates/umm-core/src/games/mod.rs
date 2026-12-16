@@ -74,6 +74,18 @@ pub(crate) trait GameIntegration: GameKind {
         None
     }
 
+    /// For a game that loads each mod as a zip (Your Only Move Is HUSTLE): the folder UMM
+    /// deploys each mod into as one, unless its definition says otherwise (`zip_mods`).
+    fn zip_mods(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// For such a game: where a mod's files start in its zip, found by what the game wants
+    /// at the top of it. `None`: the whole mod.
+    fn zip_root(&self, _rels: &[RelPath]) -> Option<String> {
+        None
+    }
+
     /// Files a mod's folder keeps that look like documents but the game reads (Factorio shows
     /// a mod's changelog), by name.
     fn kept_docs(&self) -> &'static [&'static str] {

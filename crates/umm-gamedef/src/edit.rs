@@ -127,6 +127,25 @@ pub fn set_modio_game(
     Ok(doc.to_string())
 }
 
+/// Sets `zip_mods` (the folder each mod goes into as a zip; empty: mods as files), or
+/// removes it with `None` (as UMM knows the game).
+pub fn set_zip_mods(
+    text: &str,
+    origin: &Path,
+    folder: Option<&str>,
+) -> Result<String, GameDefError> {
+    let mut doc = parse(text, origin)?;
+    match folder {
+        Some(f) => {
+            doc.insert("zip_mods", value(f.trim()));
+        }
+        None => {
+            doc.remove("zip_mods");
+        }
+    }
+    Ok(doc.to_string())
+}
+
 /// The sections a mod loader setup decides.
 const SETUP_KEYS: &[&str] = &["loader", "thunderstore", "install", "writable"];
 
@@ -256,6 +275,26 @@ mod tests {
         assert!(GameDef::parse_game(&back, p, "trip")
             .unwrap()
             .modio
+            .is_none());
+    }
+
+    #[test]
+    fn sets_the_zip_mods_folder() {
+        let p = Path::new("game.toml");
+        let text = format!("{TEXT}\n[modio]\ngame = 1\n");
+        let t = set_zip_mods(&text, p, Some("mods")).unwrap();
+        assert!(t.contains("# the real name"));
+        let def = GameDef::parse_game(&t, p, "trip").unwrap();
+        assert_eq!(def.zip_mods.as_deref(), Some("mods"));
+        assert_eq!(def.modio.unwrap().game, 1);
+        let off = set_zip_mods(&t, p, Some("")).unwrap();
+        let def = GameDef::parse_game(&off, p, "trip").unwrap();
+        assert_eq!(def.zip_mods.as_deref(), Some(""));
+        let back = set_zip_mods(&off, p, None).unwrap();
+        assert!(!back.contains("zip_mods"));
+        assert!(GameDef::parse_game(&back, p, "trip")
+            .unwrap()
+            .zip_mods
             .is_none());
     }
 
