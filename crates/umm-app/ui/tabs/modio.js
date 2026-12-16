@@ -284,8 +284,7 @@ async function modioFilesDialog(it) {
 /// Downloads and installs one file of a mod, with its progress at the top of the tab.
 export async function modioGet(modId, fileId) {
   const game = S.gameId;
-  const r = await storeRun(S.modio, "Installing...", () => api.modioInstall(game, modId, fileId, S.profileName));
-  await refreshAll();
+  const r = await storeRun(S.modio, "Installing...", () => api.modioInstall(game, modId, fileId, S.profileName), refreshAll);
   // Updates are checked again: the installed file may have been one.
   if (S.tab === "modio" && S.gameId === game) loadModio(true);
   if (!r) return null;

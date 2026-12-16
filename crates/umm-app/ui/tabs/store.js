@@ -104,10 +104,17 @@ export function storeTab({ header, toolbar, banners, count, list, more }) {
 }
 
 /// Runs an install or update with its progress at the top of the store tab.
-export async function storeRun(state, title, call) {
+export async function storeRun(state, title, call, after = null) {
   state.busy = { message: title };
   renderMain();
   const r = await attempt(call);
+  // What follows (reading the mods again) shows as part of it, so the tab does not look done
+  // before the Mods tab is.
+  if (after) {
+    state.busy.message = "Updating the mod list";
+    renderMain();
+    await after(r);
+  }
   state.busy = null;
   return r;
 }
