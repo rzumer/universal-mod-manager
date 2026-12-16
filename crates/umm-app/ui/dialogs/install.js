@@ -97,9 +97,20 @@ export async function patcherDialog(m) {
   if (!r && S.patchers[key]?.s?.output) await patcherDialog(m);
 }
 
+/// Mods whose placement dialog is being opened: a second click waits for the first.
+const placementOpening = new Set();
+
 export async function placementDialog(m, asked = false) {
   const game = S.gameId;
-  let view = await attempt(() => api.placementView(game, m.id, null));
+  const opening = `${game}/${m.id}`;
+  if (placementOpening.has(opening)) return;
+  placementOpening.add(opening);
+  let view;
+  try {
+    view = await attempt(() => api.placementView(game, m.id, null));
+  } finally {
+    placementOpening.delete(opening);
+  }
   if (!view) return;
   const p = { ...view.placement, skip: [...view.placement.skip] };
   const list = h("div", { class: "place-files" });
