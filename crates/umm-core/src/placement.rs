@@ -651,20 +651,22 @@ impl Session {
             None => meta.placement.clone().unwrap_or_default(),
         };
         let mut folders: Vec<String> = Vec::new();
+        let mut seen: HashSet<String> = HashSet::new();
         for f in &files {
             let comps: Vec<&str> = f.split('/').collect();
             for n in 1..comps.len() {
                 let d = comps[..n].join("/");
-                if !folders.iter().any(|x| x.eq_ignore_ascii_case(&d)) {
+                if seen.insert(d.to_lowercase()) {
                     folders.push(d);
                 }
             }
         }
         folders.sort_by_key(|d| d.to_lowercase());
+        let placer = placement.placer();
         let mut placed = Vec::new();
         for f in &files {
             let rel = RelPath::parse(f)?;
-            let (target, note, skipped) = match placement.place(&rel) {
+            let (target, note, skipped) = match placer.place(&rel) {
                 Err(why) => (
                     None,
                     Some(why.reason().to_string()),

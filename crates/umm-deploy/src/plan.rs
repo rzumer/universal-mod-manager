@@ -238,9 +238,14 @@ pub fn build_plan(
                 }
             }
             _ => {
+                let placer = meta
+                    .placement
+                    .as_ref()
+                    .filter(|_| !identity)
+                    .map(|p| p.placer());
                 for file in meta.files.keys() {
                     let rel = RelPath::parse(file)?;
-                    let placed = match meta.placement.as_ref().filter(|_| !identity) {
+                    let placed = match &placer {
                         Some(p) => match p.place(&rel) {
                             Ok(placed) => placed,
                             Err(why) => {

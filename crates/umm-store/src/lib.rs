@@ -28,7 +28,7 @@ pub use mods::{
     FomodMeta, GameBananaMeta, ImportOptions, Layout, ModIoMeta, ModMeta, NexusMeta, Requirement,
     ThunderstoreMeta, Verify, MOD_META_FILE,
 };
-pub use placement::{LeftOut, Placement};
+pub use placement::{LeftOut, Placement, Placer};
 pub use profile::{
     list_profiles, load_profile, main_profile, profile_saved, save_profile, CollectionRecord,
     Profile, ProfileEntry, DEFAULT_PROFILE, WORKSHOP_PREFIX,

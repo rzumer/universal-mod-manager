@@ -43,9 +43,10 @@ pub fn patcher_of(meta: &ModMeta) -> Option<String> {
     if meta.files.keys().any(|f| crate::is_delta_patch(f)) {
         return None;
     }
+    let placer = meta.placement.as_ref().map(|p| p.placer());
     meta.files.keys().find_map(|f| {
         let rel = RelPath::parse(f).ok()?;
-        let placed = match &meta.placement {
+        let placed = match &placer {
             Some(p) => p.place(&rel).ok()?,
             None => rel,
         };
@@ -191,11 +192,12 @@ impl Session {
     ) -> Vec<(RelPath, PathBuf, String)> {
         let game = self.data.game(&def.def.id);
         let files_root = game.mod_files_dir(&meta.id);
+        let placer = meta.placement.as_ref().map(|p| p.placer());
         meta.files
             .iter()
             .filter_map(|(file, rec)| {
                 let rel = RelPath::parse(file).ok()?;
-                let placed = match &meta.placement {
+                let placed = match &placer {
                     Some(p) => p.place(&rel).ok()?,
                     None => rel.clone(),
                 };

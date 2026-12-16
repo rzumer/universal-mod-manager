@@ -44,18 +44,21 @@ impl LeftOut {
     }
 }
 
-impl Placement {
+/// A placement made ready to place many files: its skip list looked up by key, its folders
+/// read once. A mod can have thousands of files and as many left out.
+pub struct Placer {
+    skip: std::collections::HashSet<String>,
+    root: Option<RelPath>,
+    target: Option<RelPath>,
+}
+
+impl Placer {
     /// The path a mod file has before the install rules apply.
     pub fn place(&self, file: &RelPath) -> Result<RelPath, LeftOut> {
-        let key = file.key();
-        if self
-            .skip
-            .iter()
-            .any(|s| RelPath::parse(s).is_ok_and(|s| s.key() == key))
-        {
+        if self.skip.contains(&file.key()) {
             return Err(LeftOut::Skipped);
         }
-        let root = RelPath::parse(&self.root).map_err(|_| LeftOut::OutsideRoot)?;
+        let root = self.root.as_ref().ok_or(LeftOut::OutsideRoot)?;
         let n = root.depth();
         let under = file.depth() > n
             && file
@@ -65,8 +68,30 @@ impl Placement {
         if !under {
             return Err(LeftOut::OutsideRoot);
         }
-        let target = RelPath::parse(&self.target).map_err(|_| LeftOut::OutsideRoot)?;
+        let target = self.target.as_ref().ok_or(LeftOut::OutsideRoot)?;
         Ok(target.join(&file.strip_components(n)))
+    }
+}
+
+impl Placement {
+    /// Ready to place many files; see [`Placer`].
+    pub fn placer(&self) -> Placer {
+        Placer {
+            skip: self
+                .skip
+                .iter()
+                .filter_map(|s| RelPath::parse(s).ok())
+                .map(|s| s.key())
+                .collect(),
+            root: RelPath::parse(&self.root).ok(),
+            target: RelPath::parse(&self.target).ok(),
+        }
+    }
+
+    /// The path a mod file has before the install rules apply. For many files, use
+    /// [`Placement::placer`].
+    pub fn place(&self, file: &RelPath) -> Result<RelPath, LeftOut> {
+        self.placer().place(file)
     }
 
     /// Checks the paths against the mod's files: `root` must be one of its folders (or empty),
