@@ -25,8 +25,6 @@ pub struct ModIoGameDto {
     pub game_id: Option<u64>,
     pub name: Option<String>,
     pub url: Option<String>,
-    /// Found by name, not saved in `game.toml` yet.
-    pub guessed: bool,
 }
 
 impl From<Option<ModIoGame>> for ModIoGameDto {
@@ -36,13 +34,11 @@ impl From<Option<ModIoGame>> for ModIoGameDto {
                 game_id: Some(g.game_id),
                 name: g.name,
                 url: g.url,
-                guessed: g.guessed,
             },
             None => ModIoGameDto {
                 game_id: None,
                 name: None,
                 url: None,
-                guessed: false,
             },
         }
     }

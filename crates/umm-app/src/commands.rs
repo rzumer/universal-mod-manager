@@ -340,6 +340,13 @@ pub async fn open_frosty(state: State<'_, AppState>) -> Res<()> {
     blocking(&state, move |s| s.open_frosty()).await
 }
 
+/// Looks the game up by its name on the mod sites it has no page set for and was not looked
+/// up on before, saving the pages found: the sites it has a page for.
+#[tauri::command]
+pub async fn match_site_pages(state: State<'_, AppState>, game: String) -> Res<Vec<&'static str>> {
+    blocking(&state, move |s| s.match_site_pages(&game)).await
+}
+
 /// Sets the folder each mod is deployed into as a zip (`""`: as files; `None`: as UMM knows
 /// the game): the folder now used, if any.
 #[tauri::command]

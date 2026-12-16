@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { refreshAll } from "./data.js";
+import { refreshAll, showSite } from "./data.js";
 import { $, h } from "./dom.js";
 import { modal } from "./modals.js";
 import { S, attempt } from "./state.js";
@@ -47,7 +47,7 @@ export async function handleNxmLink(url) {
     S.profileName = "Default";
     await refreshAll();
   }
-  S.tab = "nexus";
+  showSite("nexus");
   if (S.nexus.game?.game !== S.gameId) loadNexus(true);
   await nexusGet(l.domain, l.modId, l.fileId, l.modName || "the file");
 }

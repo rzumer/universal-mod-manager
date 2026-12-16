@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { afterInstall } from "../actions.js";
-import { refreshAll } from "../data.js";
+import { refreshAll, removeSite, setSitePage } from "../data.js";
 import { $, action, fmtBytes, h, icon, plural } from "../dom.js";
 import { renderMain } from "../main.js";
 import { modal } from "../modals.js";
@@ -26,7 +26,8 @@ export async function loadGb(reset, append = false) {
     const g = await attempt(() => api.gbGame(game));
     if (S.gameId !== game) return;
     G.game = g ? { ...g, game } : { gameId: null, game, error: true };
-    if (!G.game.gameId) {
+    if (G.game.gameId) setSitePage(game, "gamebanana", true);
+    else {
       renderMain();
       if (!g) return;
       return gbFindGames(S.details.game.name);
@@ -107,6 +108,7 @@ export function gbTab(d) {
       },
       "Change...",
     ),
+    h("button", { class: "link", title: "Hide this tab, as this game has no page on GameBanana. \"+ Mod site\" adds it back.", onclick: () => removeSite("gamebanana") }, "Remove tab"),
   ];
 
   const banners = storeBanners(G, g, playing);

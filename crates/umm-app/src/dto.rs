@@ -46,6 +46,8 @@ pub struct GameDto {
     /// profile can have too.
     pub base_app: Option<u32>,
     pub picture_app: Option<u32>,
+    /// The mod sites it has a page set for (`nexus`, `gamebanana`, `modio`), which get a tab.
+    pub sites: Vec<&'static str>,
 }
 
 impl GameDto {
@@ -70,6 +72,14 @@ impl GameDto {
             steam_app: s.def.detect.steam_app_id,
             base_app: s.def.detect.base_app_id,
             picture_app: s.def.detect.base_app_id.or(s.def.detect.steam_app_id),
+            sites: [
+                ("nexus", s.def.nexus.is_some()),
+                ("gamebanana", s.def.gamebanana.is_some()),
+                ("modio", s.def.modio.is_some()),
+            ]
+            .into_iter()
+            .filter_map(|(site, has)| has.then_some(site))
+            .collect(),
             install: s.install.map(|p| p.display().to_string()),
             found_via: s.found_via.map(umm_core::FoundVia::as_str),
             deployed: s.deployed,

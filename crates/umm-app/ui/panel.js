@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { changeInstall, deleteProfile, newProfile, renameProfile } from "./actions.js";
 import { launch } from "./session.js";
-import { loadGame, loadHealth, loadPlan, workshopShown } from "./data.js";
+import { SITES, addSite, loadGame, loadHealth, loadPlan, siteShown, workshopShown } from "./data.js";
 import { h, icon } from "./dom.js";
 import { S, attempt } from "./state.js";
 import { loadConfigs } from "./tabs/configs.js";
@@ -117,9 +117,7 @@ export function tabs() {
   const items = [
     ["mods", "Mods"],
     ...(S.details?.game.thunderstore ? [["thunderstore", "Thunderstore"]] : []),
-    ["nexus", "Nexus Mods"],
-    ["gamebanana", "GameBanana"],
-    ["modio", "mod.io"],
+    ...SITES.filter(([id]) => siteShown(S.gameId, id)),
     // Only Steam games have it: "Steam" would only make the tabs too wide to fit.
     ...(workshopShown(S.details?.game) ? [["workshop", "Workshop"]] : []),
     ["files", "Files"],
@@ -127,10 +125,10 @@ export function tabs() {
     ["health", "Health"],
     ["actions", "Actions"],
   ];
-  return h(
-    "nav",
-    { class: "tabs", role: "tablist" },
-    items.map(([id, label]) =>
+  const more = SITES.filter(([id]) => !siteShown(S.gameId, id));
+  // After the tabs mods come from (Thunderstore, the sites, the Workshop).
+  const at = items.findLastIndex(([id]) => id === "thunderstore" || id === "workshop" || SITES.some(([s]) => s === id)) + 1;
+  const buttons = items.map(([id, label]) =>
       h(
         "button",
         {
@@ -138,6 +136,8 @@ export function tabs() {
           "aria-selected": S.tab === id ? "true" : "false",
           class: S.tab === id ? "active" : "",
           onclick: () => {
+            // A site being added goes when left before its page is picked.
+            if (S.siteAdding && S.siteAdding.site !== id) S.siteAdding = null;
             S.tab = id;
             renderMain();
             if (id === "files" && !S.plan) loadPlan();
@@ -156,6 +156,57 @@ export function tabs() {
         label,
         id === "health" && S.session.game === S.gameId && S.session.phase !== "idle" && h("span", { class: "dot live" }),
       ),
+  );
+  if (more.length)
+    buttons.splice(
+      at || 1,
+      0,
+      h(
+        "button",
+        {
+          class: "tab-add",
+          title: "Add a tab for this game's page on a mod site",
+          "aria-haspopup": "menu",
+          onclick: (e) => siteMenu(e.currentTarget, more),
+        },
+        "+ Mod site",
+      ),
+    );
+  // Between where mods come from and the tools for those installed.
+  buttons.splice((at || 1) + (more.length ? 1 : 0), 0, h("span", { class: "tab-divider", "aria-hidden": "true" }));
+  return h("nav", { class: "tabs", role: "tablist" }, buttons);
+}
+
+/// The "+ Mod site" menu: the sites the game has no tab for, one picked adding its tab.
+function siteMenu(button, sites) {
+  document.querySelector(".menu")?.remove();
+  const r = button.getBoundingClientRect();
+  const close = () => {
+    menu.remove();
+    document.removeEventListener("pointerdown", outside, true);
+    document.removeEventListener("keydown", escape, true);
+  };
+  const outside = (e) => !menu.contains(e.target) && close();
+  const escape = (e) => e.key === "Escape" && close();
+  const menu = h(
+    "div",
+    { class: "menu", role: "menu", style: `top: ${r.bottom + 4}px; left: ${r.left}px` },
+    sites.map(([id, label]) =>
+      h(
+        "button",
+        {
+          role: "menuitem",
+          onclick: () => {
+            close();
+            addSite(id);
+          },
+        },
+        label,
+      ),
     ),
   );
+  document.body.append(menu);
+  document.addEventListener("pointerdown", outside, true);
+  document.addEventListener("keydown", escape, true);
+  menu.querySelector("button")?.focus();
 }

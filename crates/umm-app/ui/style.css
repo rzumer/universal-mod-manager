@@ -238,6 +238,11 @@ button.launch .dot { width: 9px; height: 9px; background: currentColor; }
 .tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 9px 10px; white-space: nowrap; flex: none; color: var(--muted); font-weight: 550; }
 .tabs button.active { color: var(--text); border-bottom-color: var(--game-accent, var(--accent)); }
 .tabs button:hover:not(:disabled) { color: var(--text); }
+.tabs button.tab-add { color: var(--accent); font-weight: 500; }
+.tabs .tab-divider { flex: none; width: 1px; height: 18px; align-self: center; margin: 0 6px; background: var(--border); }
+.menu { position: fixed; z-index: 35; display: flex; flex-direction: column; min-width: 150px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
+.menu button { border: none; background: none; text-align: left; padding: 7px 10px; border-radius: 5px; }
+.menu button:hover, .menu button:focus-visible { background: var(--surface-2); }
 .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 .dot.live { background: var(--live); }
 

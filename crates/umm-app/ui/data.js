@@ -107,6 +107,9 @@ export async function loadGame() {
   if (!d) return;
   S.details = d;
   if (S.tab === "workshop" && !workshopShown(d.game)) S.tab = "mods";
+  if (S.siteAdding && S.siteAdding.game !== S.gameId) S.siteAdding = null;
+  if (SITES.some(([id]) => id === S.tab) && !siteShown(S.gameId, S.tab)) S.tab = "mods";
+  matchSites(S.gameId);
   // The profile shown is gone (deleted, renamed): Default when the game has it, else its first.
   if (!d.profiles.includes(S.profileName)) S.profileName = d.profiles.includes("Default") ? "Default" : d.profiles[0];
   S.profile = await attempt(() => api.getProfile(S.gameId, S.profileName));
@@ -149,6 +152,86 @@ export async function loadGame() {
 /// Whether the game's Steam Workshop tab shows: only once it is known to have a Workshop.
 export function workshopShown(g) {
   return !!g?.steam && (S.workshopAvailable[g.id] ?? g.workshopAvailable) === true;
+}
+
+// ---------- mod site tabs ----------
+
+/// The mod sites a game can have a tab for, by id.
+export const SITES = [
+  ["nexus", "Nexus Mods"],
+  ["gamebanana", "GameBanana"],
+  ["modio", "mod.io"],
+];
+
+/// Whether the game shown has a tab for the site: it has a page there (set in its
+/// game.toml), or one is being picked for it (added from the "+ Mod site" menu).
+export function siteShown(game, site) {
+  const g = S.details?.game;
+  return (g?.id === game && g.sites.includes(site)) || (S.siteAdding?.game === game && S.siteAdding.site === site);
+}
+
+/// Notes whether the game has a page on the site; its tab follows.
+export function setSitePage(game, site, has) {
+  if (has && S.siteAdding?.game === game && S.siteAdding.site === site) S.siteAdding = null;
+  const g = S.details?.game;
+  if (g?.id !== game || g.sites.includes(site) === has) return;
+  g.sites = has ? [...g.sites, site] : g.sites.filter((x) => x !== site);
+  if (!siteShown(game, site) && S.tab === site) S.tab = "mods";
+  renderMain();
+}
+
+/// Games matched to their site pages this session (see `matchSites`).
+const sitesMatched = new Set();
+
+/// Looks the game up by its name, in the background, on the sites UMM has not looked it up
+/// on before (once per site), saving the pages found; their tabs follow. Again after a
+/// mod.io API key is added (`rematchSites`).
+function matchSites(game) {
+  if (sitesMatched.has(game)) return;
+  sitesMatched.add(game);
+  api
+    .matchSitePages(game)
+    .then((sites) => {
+      for (const [site] of SITES) setSitePage(game, site, sites.includes(site));
+    })
+    .catch(() => {});
+}
+
+/// Matches the game shown again, as a mod.io API key lets UMM look it up there.
+export function rematchSites() {
+  sitesMatched.clear();
+  if (S.gameId) matchSites(S.gameId);
+}
+
+/// Opens the site's tab, shown as being added when the game has none for it (a link from the
+/// site opened in UMM).
+export function showSite(site) {
+  if (!siteShown(S.gameId, site)) S.siteAdding = { game: S.gameId, site };
+  S.tab = site;
+}
+
+/// Adds the site's tab to the game shown, and opens it to pick the game's page there.
+export function addSite(site) {
+  S.siteAdding = { game: S.gameId, site };
+  S.tab = site;
+  renderMain();
+  if (site === "nexus") loadNexus(true);
+  if (site === "gamebanana") loadGb(true);
+  if (site === "modio") loadModio(true);
+}
+
+/// Removes the game's page on the site from its game.toml: its tab goes until one is added
+/// back (UMM does not look the game up by its name again).
+export async function removeSite(site) {
+  const game = S.gameId;
+  const label = SITES.find(([id]) => id === site)[1];
+  const done = await attempt(() =>
+    site === "nexus" ? api.setNexusDomain(game, "") : site === "gamebanana" ? api.setGbGame(game, null) : api.setModioGame(game, null),
+  );
+  if (!done) return;
+  if (S.siteAdding?.game === game) S.siteAdding = null;
+  setSitePage(game, site, false);
+  toast(`The ${label} tab is removed. Add it back from "+ Mod site".`, "ok");
 }
 
 /// Asks Steam whether a Steam game has a Workshop, when this machine does not say; its tab

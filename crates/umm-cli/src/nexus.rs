@@ -148,18 +148,15 @@ pub fn run(s: &Session, cmd: NexusCmd) -> Result<()> {
                     umm_sources::nexus::game_url(&d)
                 );
             } else {
+                // Looked up by its name the first time.
+                s.match_site_pages(&game)?;
                 match s.nexus_game(&game)? {
                     Some(g) => {
-                        let how = if g.guessed {
-                            " (found by name; not saved yet)"
-                        } else {
-                            ""
-                        };
                         let name = g.name.map(|n| format!(", {n}")).unwrap_or_default();
-                        println!("{game}: Nexus Mods game `{}`{name}{how}", g.domain);
+                        println!("{game}: Nexus Mods game `{}`{name}", g.domain);
                     }
                     None => println!(
-                        "{game}: no Nexus Mods game found; find one with `umm nexus games <name>`"
+                        "{game}: no Nexus Mods game set; find one with `umm nexus games <name>`"
                     ),
                 }
             }

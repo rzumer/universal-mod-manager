@@ -425,7 +425,11 @@ const status = (g) => ({
   baseWorkshop: g.id === "example-unity-game" && q.has("baseworkshop"),
   baseApp: g.id === "example-unity-game" && q.has("baseworkshop") ? 105600 : null,
   ...g.steamStatus,
+  sites: [nexusDomains[g.id] && "nexus", gbGames[g.id] && "gamebanana", modioGames[g.id] && "modio"].filter(Boolean),
 });
+
+/// The sites each game was looked up on by its name (once each; see match_site_pages).
+const siteLookups = {};
 
 // As LoaderSetup::label names them (umm-gamedef's setup.rs), for a BepInEx game.
 const SETUP_LABELS = {
@@ -691,6 +695,26 @@ More text.` : "",
     zipMods: zipMods[game] ?? null,
     zipModsDefault: null,
   }),
+  // The Unity game is found by its name on each site (unless `?nopick`, `?gbpick` or
+  // `?modiopick`); the ASI game on none. mod.io needs a key to look it up.
+  match_site_pages: async ({ game }) => {
+    await sleep(300);
+    const done = (siteLookups[game] ||= new Set());
+    const unity = game === "example-unity-game";
+    if (!nexusDomains[game] && !done.has("nexus")) {
+      if (unity && !q.has("nopick")) nexusDomains[game] = "exampleunitygame";
+      done.add("nexus");
+    }
+    if (!gbGames[game] && !done.has("gamebanana")) {
+      if (unity && !q.has("gbpick")) gbGames[game] = 5506;
+      done.add("gamebanana");
+    }
+    if (!modioGames[game] && !done.has("modio") && modioKeySet) {
+      if (unity && !q.has("modiopick")) modioGames[game] = 2475;
+      done.add("modio");
+    }
+    return status(games[game]).sites;
+  },
   set_zip_mods: ({ game, folder }) => {
     zipMods[game] = folder || null;
     return zipMods[game];
@@ -1370,10 +1394,8 @@ More text.` : "",
     };
   },
   nexus_game: ({ game }) => {
-    const d = nexusDomains[game];
-    const guess = !d && game === "example-unity-game" && !q.has("nopick") ? "exampleunitygame" : null;
-    const domain = d || guess;
-    return { domain, name: domain ? (domain === "exampleunitygame" ? "Example Unity Game" : domain) : null, modCount: domain ? nexusMods.length : null, guessed: !!guess, url: domain ? `https://www.nexusmods.com/${domain}` : null };
+    const domain = nexusDomains[game] || null;
+    return { domain, name: domain ? (domain === "exampleunitygame" ? "Example Unity Game" : domain) : null, modCount: domain ? nexusMods.length : null, url: domain ? `https://www.nexusmods.com/${domain}` : null };
   },
   nexus_find_games: ({ name }) =>
     [
@@ -1489,8 +1511,8 @@ More text.` : "",
       return { id: m.id, name: m.name, domain: "examplegame", modId: m.nexusMod, version: m.version, state: newer ? "newer" : "current", newFileId: newer ? 4100 : null, newVersion: newer ? "2.0.1" : null };
     }),
   gb_game: ({ game }) => {
-    const id = gbGames[game] || (game === "example-unity-game" && !q.has("gbpick") ? 5506 : null);
-    return { gameId: id, name: id ? "EXAMPLE UNITY GAME" : null, modCount: id ? 549 : null, guessed: !gbGames[game] && !!id, url: id ? `https://gamebanana.com/games/${id}` : null };
+    const id = gbGames[game] || null;
+    return { gameId: id, name: id ? "EXAMPLE UNITY GAME" : null, modCount: id ? 549 : null, url: id ? `https://gamebanana.com/games/${id}` : null };
   },
   gb_find_games: ({ name }) =>
     [
@@ -1586,8 +1608,8 @@ More text.` : "",
   },
   modio_game: ({ game }) => {
     if (!modioKeySet) throw "add your mod.io API key first (in the mod.io tab)";
-    const id = modioGames[game] ?? (game === "example-unity-game" && !q.has("modiopick") ? 2475 : null);
-    return { gameId: id, name: id ? "Example Unity Game" : null, url: id ? "https://mod.io/g/example" : null, guessed: modioGames[game] == null && !!id };
+    const id = modioGames[game] || null;
+    return { gameId: id, name: id ? "Example Unity Game" : null, url: id ? "https://mod.io/g/example" : null };
   },
   modio_find_games: ({ name }) =>
     [

@@ -41,6 +41,8 @@ export const S = {
   ts: { game: null, query: { text: "", category: "", sort: "rating", installedOnly: false, offset: 0, limit: 40 }, page: null, busy: null },
   // Whether Steam games have a Workshop, by game: true, false, or null (not known).
   workshopAvailable: {},
+  // A mod site tab added from "+ Mod site" whose page is being picked: { game, site }.
+  siteAdding: null,
   // The Workshop tab: the game it shows, and its items Steam has here (or "loading").
   workshop: {
     game: null,

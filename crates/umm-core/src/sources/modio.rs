@@ -28,15 +28,13 @@ pub use umm_sources::modio::{
 /// Where the key is kept, in the data folder.
 const KEY_FILE: &str = "modio-key";
 
-/// The game on mod.io a UMM game matches.
+/// The game on mod.io a UMM game is set to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModIoGame {
     pub game_id: u64,
     /// mod.io's name for it and its page, when mod.io could be reached.
     pub name: Option<String>,
     pub url: Option<String>,
-    /// Found by name; not yet written into the game's `game.toml`.
-    pub guessed: bool,
 }
 
 /// One mod in a list, with what is installed of it: `(UMM id, version)`.
@@ -158,32 +156,31 @@ impl Session {
         Ok(Api::new(self.http(), &key).find_games(name)?)
     }
 
-    /// The game's mod.io game: its `[modio] game`, else the mod.io game with the same name.
-    /// `None` when neither is known (or mod.io cannot be reached to look the name up).
+    /// The game's mod.io game, its `[modio] game` (see [`Session::match_site_pages`]).
+    /// `None` when it has none.
     pub fn modio_game(&self, id: &str) -> Result<Option<ModIoGame>> {
         let def = self.game_def(id)?;
         let key = self.require_modio_key()?;
-        let api = Api::new(self.http(), &key);
-        if let Some(g) = &def.modio {
-            let info = api.game(g.game).ok();
-            return Ok(Some(ModIoGame {
-                game_id: g.game,
-                name: info.as_ref().map(|i| i.name.clone()),
-                url: info.map(|i| i.url),
-                guessed: false,
-            }));
-        }
-        let wanted = name_key(&def.name);
-        let found = api
-            .find_games(&def.name)?
-            .into_iter()
-            .find(|g| name_key(&g.name) == wanted);
-        Ok(found.map(|g| ModIoGame {
-            game_id: g.id,
-            name: Some(g.name),
-            url: Some(g.url),
-            guessed: true,
+        let Some(g) = &def.modio else {
+            return Ok(None);
+        };
+        let info = Api::new(self.http(), &key).game(g.game).ok();
+        Ok(Some(ModIoGame {
+            game_id: g.game,
+            name: info.as_ref().map(|i| i.name.clone()),
+            url: info.map(|i| i.url),
         }))
+    }
+
+    /// The mod.io game named as the game is (by [`name_key`]), when mod.io has one.
+    pub(crate) fn modio_game_named(&self, name: &str) -> Result<Option<u64>> {
+        let key = self.require_modio_key()?;
+        let wanted = name_key(name);
+        Ok(Api::new(self.http(), &key)
+            .find_games(name)?
+            .into_iter()
+            .find(|g| name_key(&g.name) == wanted)
+            .map(|g| g.id))
     }
 
     fn require_modio_game(&self, id: &str) -> Result<ModIoGame> {

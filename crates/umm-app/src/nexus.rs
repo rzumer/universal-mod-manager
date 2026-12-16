@@ -58,8 +58,6 @@ pub struct NexusGameDto {
     pub domain: Option<String>,
     pub name: Option<String>,
     pub mod_count: Option<u64>,
-    /// Found by name, not saved in `game.toml` yet.
-    pub guessed: bool,
     pub url: Option<String>,
 }
 
@@ -300,7 +298,6 @@ fn game_dto(s: &Session, game: &str) -> Result<NexusGameDto, CoreError> {
     let g = s.nexus_game(game)?;
     Ok(NexusGameDto {
         url: g.as_ref().map(|g| umm_sources::nexus::game_url(&g.domain)),
-        guessed: g.as_ref().is_some_and(|g| g.guessed),
         name: g.as_ref().and_then(|g| g.name.clone()),
         mod_count: g.as_ref().and_then(|g| g.mod_count),
         domain: g.map(|g| g.domain),

@@ -105,18 +105,15 @@ pub fn run(s: &Session, cmd: GbCmd) -> Result<()> {
                     umm_sources::gamebanana::game_url(n)
                 );
             } else {
+                // Looked up by its name the first time.
+                s.match_site_pages(&game)?;
                 match s.gamebanana_game(&game)? {
                     Some(g) => {
-                        let how = if g.guessed {
-                            " (found by name; not saved yet)"
-                        } else {
-                            ""
-                        };
                         let name = g.name.map(|n| format!(", {n}")).unwrap_or_default();
-                        println!("{game}: GameBanana game {}{name}{how}", g.game_id);
+                        println!("{game}: GameBanana game {}{name}", g.game_id);
                     }
                     None => println!(
-                        "{game}: no GameBanana game found; find one with `umm gamebanana games <name>`"
+                        "{game}: no GameBanana game set; find one with `umm gamebanana games <name>`"
                     ),
                 }
             }

@@ -22,15 +22,13 @@ use umm_store::{GameBananaMeta, ImportOptions, ModMeta};
 
 pub use umm_sources::gamebanana::{Game as GbGameInfo, Search as GbSearch, Sort as GbSort};
 
-/// The game on GameBanana a UMM game matches.
+/// The game on GameBanana a UMM game is set to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GbGame {
     pub game_id: u64,
     /// GameBanana's name for it, and its mod count, when GameBanana could be reached.
     pub name: Option<String>,
     pub mod_count: Option<u64>,
-    /// Found by name; not yet written into the game's `game.toml`.
-    pub guessed: bool,
 }
 
 /// One mod in a list, with what is installed of it.
@@ -118,33 +116,30 @@ impl Session {
         Ok(self.gamebanana().find_games(name)?)
     }
 
-    /// The game's GameBanana game: its `[gamebanana] game`, else the GameBanana game with
-    /// the same name. `None` when neither is known (or GameBanana cannot be reached to look
-    /// the name up).
+    /// The game's GameBanana game, its `[gamebanana] game` (see
+    /// [`Session::match_site_pages`]). `None` when it has none.
     pub fn gamebanana_game(&self, id: &str) -> Result<Option<GbGame>> {
         let def = self.game_def(id)?;
-        if let Some(g) = &def.gamebanana {
-            let info = self.gamebanana().game(g.game).ok();
-            return Ok(Some(GbGame {
-                game_id: g.game,
-                name: info.as_ref().map(|i| i.name.clone()),
-                mod_count: info.and_then(|i| i.mod_count),
-                guessed: false,
-            }));
-        }
-        let key = name_key(&def.name);
-        let found = self
-            .gamebanana()
-            .find_games(&def.name)
-            .unwrap_or_default()
-            .into_iter()
-            .find(|g| name_key(&g.name) == key);
-        Ok(found.map(|g| GbGame {
-            game_id: g.id,
-            name: Some(g.name),
-            mod_count: self.gamebanana().game(g.id).ok().and_then(|i| i.mod_count),
-            guessed: true,
+        let Some(g) = &def.gamebanana else {
+            return Ok(None);
+        };
+        let info = self.gamebanana().game(g.game).ok();
+        Ok(Some(GbGame {
+            game_id: g.game,
+            name: info.as_ref().map(|i| i.name.clone()),
+            mod_count: info.and_then(|i| i.mod_count),
         }))
+    }
+
+    /// The GameBanana game named as the game is (by [`name_key`]), when GameBanana has one.
+    pub(crate) fn gamebanana_game_named(&self, name: &str) -> Result<Option<u64>> {
+        let key = name_key(name);
+        Ok(self
+            .gamebanana()
+            .find_games(name)?
+            .into_iter()
+            .find(|g| name_key(&g.name) == key)
+            .map(|g| g.id))
     }
 
     fn require_gamebanana_game(&self, id: &str) -> Result<GbGame> {
@@ -571,15 +566,15 @@ impl Session {
     }
 
     /// Games a GameBanana game's files can go into: `(id, name, matches)`, where `matches`
-    /// means the game is that GameBanana game (set, or by name). Games set to another
-    /// GameBanana game are left out; the matching ones come first.
+    /// means the game is set to that GameBanana game. Games set to another GameBanana game
+    /// are left out; the matching ones come first.
     pub fn gamebanana_link_games(&self, game_id: u64) -> Result<Vec<(String, String, bool)>> {
         let mut out = Vec::new();
         for st in self.status()? {
             match self.gamebanana_game(&st.def.id).ok().flatten() {
                 Some(g) if g.game_id == game_id => out.push((st.def.id, st.def.name, true)),
-                Some(g) if !g.guessed => {}
-                _ => out.push((st.def.id, st.def.name, false)),
+                Some(_) => {}
+                None => out.push((st.def.id, st.def.name, false)),
             }
         }
         out.sort_by_key(|(_, _, m)| !*m);

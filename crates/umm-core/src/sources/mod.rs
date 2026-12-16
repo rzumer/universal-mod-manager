@@ -10,6 +10,7 @@ pub mod modio;
 pub mod nexus;
 pub mod requires;
 pub mod share;
+pub mod sitepages;
 pub mod ts;
 pub mod workshop;
 mod workshop_collections;

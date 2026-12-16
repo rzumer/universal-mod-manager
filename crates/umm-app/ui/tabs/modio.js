@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { afterInstall } from "../actions.js";
-import { refreshAll } from "../data.js";
+import { refreshAll, rematchSites, removeSite, setSitePage } from "../data.js";
 import { fmtBytes, h, icon, plural } from "../dom.js";
 import { renderMain } from "../main.js";
 import { modal } from "../modals.js";
@@ -29,6 +29,7 @@ export async function modioSaveKey(key) {
   S.modio.game = null;
   S.modio.page = null;
   renderMain();
+  if (k.set) rematchSites();
   if (k.set && S.tab === "modio") loadModio(true);
   return true;
 }
@@ -49,7 +50,8 @@ export async function loadModio(reset, append = false) {
     const g = await attempt(() => api.modioGame(game));
     if (S.gameId !== game) return;
     M.game = g ? { ...g, game } : { gameId: null, game, error: true };
-    if (!M.game.gameId) {
+    if (M.game.gameId) setSitePage(game, "modio", true);
+    else {
       renderMain();
       if (!g) return;
       return modioFindGames(S.details.game.name);
@@ -151,6 +153,7 @@ export function modioTab(d) {
       },
       "Change...",
     ),
+    h("button", { class: "link", title: "Hide this tab, as this game has no page on mod.io. \"+ Mod site\" adds it back.", onclick: () => removeSite("modio") }, "Remove tab"),
   ];
 
   const banners = storeBanners(M, g, playing);

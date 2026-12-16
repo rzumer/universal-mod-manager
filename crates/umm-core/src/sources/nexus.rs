@@ -29,7 +29,7 @@ pub use umm_sources::nexus::graph::{Search as NexusSearch, Sort as NexusSort};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// The game on Nexus a UMM game matches.
+/// The game on Nexus a UMM game is set to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NexusGame {
     pub domain: String,
@@ -37,8 +37,6 @@ pub struct NexusGame {
     pub name: Option<String>,
     pub id: Option<u64>,
     pub mod_count: Option<u64>,
-    /// Found by name; not yet written into the game's `game.toml`.
-    pub guessed: bool,
 }
 
 /// One mod in search results, with what is installed of it.
@@ -169,40 +167,31 @@ impl Session {
         Ok(g)
     }
 
-    /// The game's Nexus game: its `[nexus] domain`, else the Nexus game with the same name.
-    /// `None` when neither is known (or Nexus cannot be reached to look the name up).
+    /// The game's Nexus game, its `[nexus] domain` (see [`Session::match_site_pages`]).
+    /// `None` when it has none.
     pub fn nexus_game(&self, id: &str) -> Result<Option<NexusGame>> {
         let def = self.game_def(id)?;
-        if let Some(n) = &def.nexus {
-            let info = self.nexus_game_info(&n.domain).ok();
-            return Ok(Some(NexusGame {
-                domain: n.domain.clone(),
-                name: info.as_ref().map(|g| g.name.clone()),
-                id: info.as_ref().map(|g| g.id),
-                mod_count: info.and_then(|g| g.mod_count),
-                guessed: false,
-            }));
-        }
-        let key = name_key(&def.name);
-        let found = self
-            .graph()
-            .find_games(&def.name)
-            .unwrap_or_default()
-            .into_iter()
-            .find(|g| name_key(&g.name) == key);
-        Ok(found.map(|g| {
-            self.nexus_games
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .insert(g.domain_name.clone(), g.clone());
-            NexusGame {
-                domain: g.domain_name,
-                name: Some(g.name),
-                id: Some(g.id),
-                mod_count: g.mod_count,
-                guessed: true,
-            }
+        let Some(n) = &def.nexus else {
+            return Ok(None);
+        };
+        let info = self.nexus_game_info(&n.domain).ok();
+        Ok(Some(NexusGame {
+            domain: n.domain.clone(),
+            name: info.as_ref().map(|g| g.name.clone()),
+            id: info.as_ref().map(|g| g.id),
+            mod_count: info.and_then(|g| g.mod_count),
         }))
+    }
+
+    /// The Nexus game named as the game is (by [`name_key`]), when Nexus has one.
+    pub(crate) fn nexus_game_named(&self, name: &str) -> Result<Option<String>> {
+        let key = name_key(name);
+        Ok(self
+            .graph()
+            .find_games(name)?
+            .into_iter()
+            .find(|g| name_key(&g.name) == key)
+            .map(|g| g.domain_name))
     }
 
     /// The Nexus game number of an installed file's game.
@@ -729,15 +718,15 @@ impl Session {
     }
 
     /// Games a Nexus game's files can go into: `(id, name, matches)`, where `matches` means
-    /// the game is that Nexus game (set, or by name). Games set to another Nexus game are
-    /// left out; the matching ones come first.
+    /// the game is set to that Nexus game. Games set to another Nexus game are left out; the
+    /// matching ones come first.
     pub fn nexus_link_games(&self, domain: &str) -> Result<Vec<(String, String, bool)>> {
         let mut out = Vec::new();
         for st in self.status()? {
             match self.nexus_game(&st.def.id).ok().flatten() {
                 Some(g) if g.domain == domain => out.push((st.def.id, st.def.name, true)),
-                Some(g) if !g.guessed => {}
-                _ => out.push((st.def.id, st.def.name, false)),
+                Some(_) => {}
+                None => out.push((st.def.id, st.def.name, false)),
             }
         }
         out.sort_by_key(|(_, _, m)| !*m);

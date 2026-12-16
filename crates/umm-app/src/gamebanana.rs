@@ -14,8 +14,6 @@ pub struct GbGameDto {
     pub game_id: Option<u64>,
     pub name: Option<String>,
     pub mod_count: Option<u64>,
-    /// Found by name, not saved in `game.toml` yet.
-    pub guessed: bool,
     pub url: Option<String>,
 }
 
@@ -27,13 +25,11 @@ impl From<Option<GbGame>> for GbGameDto {
                 game_id: Some(g.game_id),
                 name: g.name,
                 mod_count: g.mod_count,
-                guessed: g.guessed,
             },
             None => GbGameDto {
                 game_id: None,
                 name: None,
                 mod_count: None,
-                guessed: false,
                 url: None,
             },
         }

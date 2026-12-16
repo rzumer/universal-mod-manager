@@ -166,9 +166,10 @@ fn a_modio_mod_is_found_downloaded_checked_installed_and_updated() {
     s.set_modio_key(Some(&format!(" {KEY}\n"))).unwrap();
     assert_eq!(s.modio_key().as_deref(), Some(KEY));
 
-    // Found by its exact name, not yet saved.
+    // Found by its exact name and saved.
+    assert_eq!(s.match_site_pages(GAME).unwrap(), ["modio"]);
     let g = s.modio_game(GAME).unwrap().unwrap();
-    assert_eq!((g.game_id, g.guessed), (2475, true));
+    assert_eq!(g.game_id, 2475);
     assert_eq!(g.url.as_deref(), Some("https://mod.io/g/drg"));
 
     let q = ModIoSearch {
@@ -196,7 +197,7 @@ fn a_modio_mod_is_found_downloaded_checked_installed_and_updated() {
     assert_eq!(files.requires_installed, [None, None]);
     assert!(files.installed.is_none());
 
-    // Installed after the mods it requires: the game's mod.io game is saved with it.
+    // Installed after the mods it requires.
     let r = s
         .modio_install(GAME, 111, 9001, DEFAULT_PROFILE, &mut |_| {})
         .unwrap();
@@ -269,7 +270,7 @@ fn a_modio_mod_is_found_downloaded_checked_installed_and_updated() {
     assert!(!s.requirements_unknown(GAME).unwrap());
 
     let r = r.report;
-    assert!(r.game_set && !r.replaced);
+    assert!(!r.game_set && !r.replaced);
     assert_eq!(r.meta.id, "mod-hub");
     assert_eq!(r.meta.version.as_deref(), Some("1.2.4"));
     assert_eq!(
@@ -278,7 +279,6 @@ fn a_modio_mod_is_found_downloaded_checked_installed_and_updated() {
     );
     assert!(r.meta.files.contains_key("ModHub/ModHub.pak"));
     assert_eq!(s.game_def(GAME).unwrap().modio.unwrap().game, 2475);
-    assert!(!s.modio_game(GAME).unwrap().unwrap().guessed);
     assert_eq!(
         s.modio_files(GAME, 111).unwrap().installed,
         Some((9001, "mod-hub".to_string()))

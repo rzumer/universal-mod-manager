@@ -92,12 +92,15 @@ fn browses_and_installs_downloads_without_an_account() {
     let http = fake(&old, &new);
     let s = game(tmp.path(), http.clone());
 
-    // The game is found by its name; "Glow Valley 2" is not it.
+    // The game is found by its name and saved; "Glow Valley 2" is not it.
+    assert!(s.nexus_game("glow").unwrap().is_none());
+    assert_eq!(s.match_site_pages("glow").unwrap(), ["nexus"]);
     let g = s.nexus_game("glow").unwrap().unwrap();
-    assert_eq!(
-        (g.domain.as_str(), g.id, g.guessed),
-        ("glowvalley", Some(1539), true)
-    );
+    assert_eq!((g.domain.as_str(), g.id), ("glowvalley", Some(1539)));
+    // Removed: not looked up again.
+    s.set_nexus_domain("glow", None).unwrap();
+    assert!(s.match_site_pages("glow").unwrap().is_empty());
+    s.set_nexus_domain("glow", Some("glowvalley")).unwrap();
 
     let page = s
         .nexus_search(
@@ -169,6 +172,8 @@ fn browses_and_installs_downloads_without_an_account() {
         mod_id: 14,
         file_id: 491,
     };
+    // Installed into a game with no Nexus game set (from a link): saved with it.
+    s.set_nexus_domain("glow", None).unwrap();
     let r = s
         .nexus_install_download(
             "glow",
@@ -180,6 +185,10 @@ fn browses_and_installs_downloads_without_an_account() {
         )
         .unwrap();
     assert!(!r.replaced && r.game_set);
+    assert_eq!(
+        s.game_def("glow").unwrap().nexus.unwrap().domain,
+        "glowvalley"
+    );
     assert_eq!(r.meta.id, "glow");
     // Stored as extracted; the placement installs from inside the wrapper folder.
     assert_eq!(

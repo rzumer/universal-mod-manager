@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { afterInstall } from "../actions.js";
-import { refreshAll } from "../data.js";
+import { refreshAll, removeSite, setSitePage, showSite } from "../data.js";
 import { $, fmtBytes, h, icon, plural, action } from "../dom.js";
 import { banner, modal } from "../modals.js";
 import { header } from "../panel.js";
@@ -46,7 +46,7 @@ export async function handleCollectionLink(url) {
     S.profileName = "Default";
     await refreshAll();
   }
-  S.tab = "nexus";
+  showSite("nexus");
   S.nexus.view = "collections";
   if (S.nexus.game?.game !== S.gameId) loadNexus(true);
   openCollection(l.slug, l.revision);
@@ -183,7 +183,8 @@ export async function loadNexus(reset, append = false) {
     const g = await attempt(() => api.nexusGame(game));
     if (S.gameId !== game) return;
     N.game = g ? { ...g, game } : { domain: null, game, error: true };
-    if (!N.game.domain) {
+    if (N.game.domain) setSitePage(game, "nexus", true);
+    else {
       renderMain();
       if (!g) return;
       return nexusFindGames(S.details.game.name);
@@ -284,6 +285,7 @@ export function nexusTab(d) {
       },
       "Change...",
     ),
+    h("button", { class: "link", title: "Hide this tab, as this game has no page on Nexus Mods. \"+ Mod site\" adds it back.", onclick: () => removeSite("nexus") }, "Remove tab"),
   ];
   if (N.view === "collections") return nexusCollectionsView(g, header, locked, playing);
 

@@ -125,9 +125,14 @@ fn a_gamebanana_mod_is_found_downloaded_checked_installed_and_updated() {
     .unwrap();
     s.set_install_path(GAME, &root).unwrap();
 
-    // Found by its name (in any case), not yet saved.
+    // Found by its name (in any case) and saved.
+    assert_eq!(s.match_site_pages(GAME).unwrap(), ["gamebanana"]);
     let g = s.gamebanana_game(GAME).unwrap().unwrap();
-    assert_eq!((g.game_id, g.guessed, g.mod_count), (5506, true, Some(397)));
+    assert_eq!((g.game_id, g.mod_count), (5506, Some(397)));
+    // Removed: not looked up again.
+    s.set_gamebanana_game(GAME, None).unwrap();
+    assert!(s.match_site_pages(GAME).unwrap().is_empty());
+    s.set_gamebanana_game(GAME, Some(5506)).unwrap();
 
     let q = |text: &str| GbSearch {
         text: text.into(),
@@ -157,7 +162,8 @@ fn a_gamebanana_mod_is_found_downloaded_checked_installed_and_updated() {
     assert_eq!(files.details.text, "Use Gaster Blasters\npatch 1.1");
     assert_eq!(files.details.files[0].contains_exe, ["DeltaPatcher.exe"]);
 
-    // Installed: the game's GameBanana game is saved with it.
+    // Installed into a game with no GameBanana game set (from a link): saved with it.
+    s.set_gamebanana_game(GAME, None).unwrap();
     let mut lines = Vec::new();
     let r = s
         .gamebanana_install(GAME, 428457, 949854, DEFAULT_PROFILE, &mut |m| {
@@ -196,8 +202,6 @@ fn a_gamebanana_mod_is_found_downloaded_checked_installed_and_updated() {
     );
     let def = s.game_def(GAME).unwrap();
     assert_eq!(def.gamebanana.unwrap().game, 5506);
-    let g = s.gamebanana_game(GAME).unwrap().unwrap();
-    assert!(!g.guessed);
     let page = s.gamebanana_search(GAME, &q(""), false).unwrap();
     assert_eq!(
         page.items[0].installed,
