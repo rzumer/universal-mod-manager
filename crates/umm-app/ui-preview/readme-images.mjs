@@ -15,7 +15,8 @@ import { fileURLToPath } from "node:url";
 
 const APP = fileURLToPath(new URL("..", import.meta.url));
 const OUT = fileURLToPath(new URL("../../../docs/images/", import.meta.url));
-const W = 1120;
+// Wide enough for every tab, "+ Mod site" among them.
+const W = 1200;
 const H = 740;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const magick = (...args) => execFileSync("magick", args.flat(Infinity), { stdio: ["ignore", "pipe", "inherit"] }).toString();
@@ -252,7 +253,7 @@ function rounded(input, output, { border, radius, stroke, crop, forGif = false }
 const DARK = "#3d444d";
 const LIGHT = "#d1d9e0";
 // The two shown side by side are only the main panel: no sidebar or header.
-const PANEL = "1680x1224+512+256";
+const PANEL = `${(W - 280) * 2}x1136+512+256`;
 const stills = [
   ["mods-dark.png", "mods-dark.png", DARK],
   ["mods-light.png", "mods-light.png", LIGHT],
@@ -271,7 +272,7 @@ try {
 // The animation: the main panel without the sidebar (so it differs from the picture above
 // it, and shows close to full size on GitHub), in one palette for every frame.
 const cut = frames.map((f) => f.name.replace(/\.png$/, "-cut.png"));
-frames.forEach((f, i) => rounded(f.name, cut[i], { border: DARK, radius: 10, stroke: 1, crop: "856x820+248+0", forGif: true }));
+frames.forEach((f, i) => rounded(f.name, cut[i], { border: DARK, radius: 10, stroke: 1, crop: `${W - 264}x820+248+0`, forGif: true }));
 const palette = join(work, "palette.png");
 magick(cut, "-append", "+dither", "-colors", "128", "-unique-colors", palette);
 magick(

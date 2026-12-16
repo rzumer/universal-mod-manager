@@ -1,6 +1,6 @@
 # Universal Mod Manager
 
-UMM is a lightweight mod manager that integrates Thunderstore, Nexus Mods, GameBanana, and Steam Workshop mods into one simple interface and can replace files, apply patches, and configure mod loaders in a fully reversible way.
+UMM is a lightweight mod manager that integrates Thunderstore, Nexus Mods, GameBanana, mod.io, and Steam Workshop mods into one simple interface and can replace files, apply patches, and configure mod loaders in a fully reversible way.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/mods-dark.png">
@@ -13,7 +13,7 @@ Like your favorite mod manager, but better, faster, and works with everything.
 
 - Mods applied with UMM are **always** fully reversible, even patches and installers*
 - Handle as many types of mods, launchers, and engines as possible
-- Browse and install mods from Thunderstore, Nexus Mods, GameBanana, and Steam Workshop
+- Browse and install mods from Thunderstore, Nexus Mods, GameBanana, mod.io, and Steam Workshop
 - Detect mod deployment location automatically
 - Manage dependencies and conflicts gracefully
 - Multiple mod profiles
