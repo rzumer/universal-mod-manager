@@ -487,12 +487,14 @@ impl<W: Write> Write for HashingWriter<W> {
     }
 }
 
-/// Copies a file, noting its size and hash.
+/// Copies a file with its permissions, as `fs::copy` does (a program stays executable on
+/// Unix), noting its size and hash.
 fn copy_hashed(from: &Path, to: &Path, written: &mut Written) -> io::Result<()> {
     let mut src = File::open(from)?;
     let mut out = HashingWriter::new(io::BufWriter::with_capacity(1 << 16, File::create(to)?));
     io::copy(&mut src, &mut out)?;
     out.flush()?;
+    fs::set_permissions(to, src.metadata()?.permissions())?;
     written.0.insert(Written::key(to), out.record());
     Ok(())
 }
