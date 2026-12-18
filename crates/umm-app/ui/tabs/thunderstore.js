@@ -298,6 +298,15 @@ export function tsTab(d) {
       text: it.description,
       meta: [`${fmtCount(it.downloads)} downloads`, `${it.rating} likes`, it.size && fmtBytes(it.size), it.categories.join(", ")],
       dim: it.deprecated,
+      details: {
+        key: `ts:${it.fullName}`,
+        site: "thunderstore",
+        siteId: it.fullName,
+        name: it.name.replaceAll("_", " "),
+        page: () => api.openPackagePage(g.id, it.fullName),
+        // Installed: its own details, as the Mods tab shows them.
+        id: (d.mods || []).find((m) => m.thunderstore?.toLowerCase() === it.fullName.toLowerCase())?.id || null,
+      },
       action: it.installed
         ? h(
             "div",
@@ -348,6 +357,7 @@ export function tsTab(d) {
     banners,
     count: p && !p.error && `${plural(p.total, "package")} · installs into the profile "${S.profileName}" with dependencies`,
     list: storeList(p, { loading: "Loading packages... the first time can take a while for big communities.", noun: "package", retry: () => loadTs(true), row }),
+    details: true,
     more: storeMore(p, () => {
       q.offset = p.items.length;
       loadTs(false, true);

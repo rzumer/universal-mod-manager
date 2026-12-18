@@ -3,6 +3,7 @@ import { banner } from "../modals.js";
 import { header, tabs } from "../panel.js";
 import { S, attempt } from "../state.js";
 import { renderMain } from "../main.js";
+import { siteDetailsButton, siteDetailsPanel, siteShownKey, showSiteMod } from "./moddetails.js";
 
 // ----- Store tabs (Thunderstore, Nexus Mods): the parts they share -----
 //
@@ -67,11 +68,22 @@ export function storeList(page, { loading, noun, retry, row }) {
 }
 
 /// One package or mod in a store list: its picture, its name (opening its page), who made
-/// it and which version, what it is, its numbers, and what can be done with it.
-export function storeRow({ image, imageClass = "", name, site, onOpen, by, version, chips = [], text, meta, action, dim = false }) {
+/// it and which version, what it is, its numbers, and what can be done with it. With
+/// `details` (the mod, as `showSiteMod` takes it), a button and a click on the row show its
+/// details beside the list.
+export function storeRow({ image, imageClass = "", name, site, onOpen, by, version, chips = [], text, meta, action, dim = false, details = null }) {
+  const shown = details && siteShownKey(details.key);
   return h(
     "div",
-    { class: `ts-row ${dim ? "deprecated" : ""}` },
+    {
+      class: `ts-row ${dim ? "deprecated" : ""} ${details ? "clickable" : ""} ${shown ? "selected" : ""}`,
+      onclick: details
+        ? (ev) => {
+            if (ev.target.closest("button, a, input, label, select")) return;
+            showSiteMod(details);
+          }
+        : null,
+    },
     image ? h("img", { class: `ts-icon ${imageClass}`, src: image, alt: "", loading: "lazy" }) : h("div", { class: `ts-icon ${imageClass}` }),
     h(
       "div",
@@ -88,6 +100,7 @@ export function storeRow({ image, imageClass = "", name, site, onOpen, by, versi
       h("div", { class: "ts-meta muted" }, meta.filter(Boolean).join(" · ")),
     ),
     action,
+    details && siteDetailsButton({ image, by, version, ...details }),
   );
 }
 
@@ -98,9 +111,19 @@ export function storeMore(page, onMore) {
 }
 
 /// A store tab's panel: a header line, the toolbar, banners, a count line, the list, and
-/// "Show more".
-export function storeTab({ header, toolbar, banners, count, list, more }) {
-  return h("section", { class: "panel" }, h("div", { class: "ts-share" }, header), h("div", { class: "ts-toolbar" }, toolbar), banners, count && h("p", { class: "muted small" }, count), list, more);
+/// "Show more". With `details`, beside the list, the details of the mod picked in it (see
+/// `storeRow`).
+export function storeTab({ header, toolbar, banners, count, list, more, details = false }) {
+  const panel = details && siteDetailsPanel();
+  return h(
+    "section",
+    { class: "panel" },
+    h("div", { class: "ts-share" }, header),
+    h("div", { class: "ts-toolbar" }, toolbar),
+    banners,
+    count && h("p", { class: "muted small" }, count),
+    h("div", { class: `mods-split ${panel ? "with-details" : ""}` }, h("div", { class: "mods-col" }, list, more), panel),
+  );
 }
 
 /// Runs an install or update with its progress at the top of the store tab.

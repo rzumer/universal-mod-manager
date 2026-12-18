@@ -47,7 +47,7 @@ pub use patching::weidu::{
 pub use placement::{PlacedFile, PlacementView};
 pub use runtime::SyncReport;
 pub use setup::LoaderChoice;
-pub use sources::about::{ModAbout, Requirement as ModRequirement, TextFormat};
+pub use sources::about::{ModAbout, Requirement as ModRequirement, SiteMod, TextFormat};
 pub use sources::downloads::{downloads_dir, DownloadWatch};
 pub use sources::gamebanana::{
     GbGame, GbGameInfo, GbItem, GbModFiles, GbPage, GbSearch, GbSort, GbUpdate, GbUpdateState,

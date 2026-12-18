@@ -674,6 +674,24 @@ pub async fn mod_about(state: State<'_, AppState>, game: String, id: String) -> 
     blocking(&state, move |s| Ok(s.mod_about(&game, &id)?.into())).await
 }
 
+/// The same for a mod shown in a site's tab, installed or not: `site` is `nexus`,
+/// `gamebanana` or `modio`, and `mod_id` its number there.
+#[tauri::command]
+pub async fn site_mod_about(
+    state: State<'_, AppState>,
+    game: String,
+    site: String,
+    mod_id: u64,
+) -> Res<ModAboutDto> {
+    let m = match site.as_str() {
+        "nexus" => umm_core::SiteMod::Nexus(mod_id),
+        "gamebanana" => umm_core::SiteMod::GameBanana(mod_id),
+        "modio" => umm_core::SiteMod::ModIo(mod_id),
+        _ => return Err(format!("UMM does not read mods' details from {site}")),
+    };
+    blocking(&state, move |s| Ok(s.site_mod_about(&game, m)?.into())).await
+}
+
 /// Sends a store's install progress for `game` to the interface as `event` (`ts-progress`,
 /// `nexus-progress`).
 pub(crate) fn store_progress<R: Runtime>(

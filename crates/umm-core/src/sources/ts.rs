@@ -1250,6 +1250,53 @@ impl Session {
     /// uses of each, with what meets them. A dependency on a mod loader is met by the loader
     /// pack the profile has on, if any (one pack per game; mods often name another).
     pub fn ts_dependency_graph(&self, id: &str, profile: &str) -> Result<Vec<TsPackageDeps>> {
+        self.ts_graph(id, profile, None)
+    }
+
+    /// The same for one package (`Owner-Name`), installed or not: an installed one as
+    /// [`Session::ts_dependency_graph`] gives it; another's latest version, its stated
+    /// dependencies asked of Thunderstore (the game's list does not keep them), with what
+    /// meets them in `profile`.
+    pub fn ts_package_deps(
+        &self,
+        id: &str,
+        profile: &str,
+        full_name: &str,
+    ) -> Result<TsPackageDeps> {
+        let (packages, _) = self.ts_packages(id, false)?;
+        let listed = packages
+            .iter()
+            .find(|p| p.full_name.eq_ignore_ascii_case(full_name));
+        let installed = self
+            .ts_stored(id)?
+            .iter()
+            .any(|s| s.latest.full_name.eq_ignore_ascii_case(full_name));
+        let pkg = match listed {
+            Some(p) if installed => p.clone(),
+            _ => {
+                let mut f =
+                    umm_sources::thunderstore::index::fetch_package(self.http(), full_name)?
+                        .package;
+                // The game's list says it as this community shows it.
+                if let Some(p) = listed {
+                    f.description.clone_from(&p.description);
+                }
+                f
+            }
+        };
+        let mut graph = self.ts_graph(id, profile, Some(&pkg))?;
+        Ok(graph.pop().expect("the package asked for comes last"))
+    }
+
+    /// The graph of installed packages, then, when given, `extra`'s entry: the installed
+    /// package's, else one made from the list's latest version (its mod id the one it would
+    /// be installed as).
+    fn ts_graph(
+        &self,
+        id: &str,
+        profile: &str,
+        extra: Option<&Package>,
+    ) -> Result<Vec<TsPackageDeps>> {
         let def = self.def(id)?.def;
         let game = self.data.game(id);
         let prof = umm_store::load_profile(&game, profile)?;
@@ -1273,7 +1320,7 @@ impl Session {
             }
         };
         // Thunderstore's list of loaders, which may need downloading: only for packages.
-        let eco = (!stored.is_empty())
+        let eco = (!stored.is_empty() || extra.is_some())
             .then(|| self.ecosystem(false).ok())
             .flatten();
         let is_loader = |name: &str| {
@@ -1294,41 +1341,62 @@ impl Session {
             })
             .map(|s| s.mod_id.clone())
             .or_else(|| own.filter(|o| on(o)).map(str::to_string));
-        Ok(stored
+        // A package's stated dependencies, with what meets them.
+        let resolve = |stated: &[String]| -> Vec<TsDependency> {
+            stated
+                .iter()
+                .filter_map(|d| split_dependency(d))
+                .map(|(name, needs)| {
+                    let dep = by_name.get(&name.to_lowercase());
+                    let loader = is_loader(name) && loader_on.is_some();
+                    // A loader named that the profile does not have on: the one it has.
+                    let mod_id = match dep {
+                        Some(d) if !loader || on(&d.mod_id) => Some(d.mod_id.clone()),
+                        _ if loader => loader_on.clone(),
+                        _ => None,
+                    };
+                    TsDependency {
+                        name: dep.map_or(name.to_string(), |d| d.latest.full_name.clone()),
+                        needs: needs.to_string(),
+                        have: dep
+                            .filter(|d| mod_id.as_deref() == Some(d.mod_id.as_str()))
+                            .map(|d| used(d).version),
+                        mod_id,
+                        loader,
+                    }
+                })
+                .collect()
+        };
+        let mut graph: Vec<TsPackageDeps> = stored
             .iter()
             .map(|s| {
                 let meta = used(s);
-                let dependencies = meta
-                    .dependencies
-                    .iter()
-                    .filter_map(|d| split_dependency(d))
-                    .map(|(name, needs)| {
-                        let dep = by_name.get(&name.to_lowercase());
-                        let loader = is_loader(name) && loader_on.is_some();
-                        // A loader named that the profile does not have on: the one it has.
-                        let mod_id = match dep {
-                            Some(d) if !loader || on(&d.mod_id) => Some(d.mod_id.clone()),
-                            _ if loader => loader_on.clone(),
-                            _ => None,
-                        };
-                        TsDependency {
-                            name: dep.map_or(name.to_string(), |d| d.latest.full_name.clone()),
-                            needs: needs.to_string(),
-                            have: dep
-                                .filter(|d| mod_id.as_deref() == Some(d.mod_id.as_str()))
-                                .map(|d| used(d).version),
-                            mod_id,
-                            loader,
-                        }
-                    })
-                    .collect();
                 TsPackageDeps {
                     mod_id: s.mod_id.clone(),
+                    dependencies: resolve(&meta.dependencies),
                     description: meta.description.filter(|d| !d.trim().is_empty()),
-                    dependencies,
                 }
             })
-            .collect())
+            .collect();
+        if let Some(p) = extra {
+            let have = by_name.get(&p.full_name.to_lowercase());
+            let entry = match have {
+                Some(s) => graph
+                    .iter()
+                    .find(|g| g.mod_id == s.mod_id)
+                    .cloned()
+                    .expect("every stored package is in the graph"),
+                None => TsPackageDeps {
+                    mod_id: package_mod_id(&p.full_name),
+                    description: Some(p.description.clone()).filter(|d| !d.trim().is_empty()),
+                    dependencies: p
+                        .latest()
+                        .map_or_else(Vec::new, |v| resolve(&v.dependencies)),
+                },
+            };
+            graph.push(entry);
+        }
+        Ok(graph)
     }
 
     /// The stated dependencies of the profile's enabled Thunderstore packages that it does not

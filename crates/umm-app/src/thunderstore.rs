@@ -221,6 +221,21 @@ pub async fn ts_dependency_graph(
     .await
 }
 
+/// One package, installed or not, as the graph above has it (asking Thunderstore for the
+/// dependencies of one not installed): for the details panel of the Thunderstore tab.
+#[tauri::command]
+pub async fn ts_package_deps(
+    state: State<'_, AppState>,
+    game: String,
+    profile: String,
+    full_name: String,
+) -> Res<TsPackageDepsDto> {
+    blocking(&state, move |s| {
+        Ok(s.ts_package_deps(&game, &profile, &full_name)?.into())
+    })
+    .await
+}
+
 /// Installed packages that depend on the mod, to warn before removing it.
 #[tauri::command]
 pub async fn ts_dependents(

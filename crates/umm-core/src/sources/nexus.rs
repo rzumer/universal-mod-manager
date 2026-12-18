@@ -202,7 +202,7 @@ impl Session {
         }
     }
 
-    fn require_nexus_game(&self, id: &str) -> Result<(String, u64)> {
+    pub(crate) fn require_nexus_game(&self, id: &str) -> Result<(String, u64)> {
         let g = self
             .nexus_game(id)?
             .ok_or_else(|| CoreError::Invalid("pick this game's Nexus Mods game first".into()))?;

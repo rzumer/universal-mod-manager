@@ -137,6 +137,7 @@ export function gbTab(d) {
       text: it.category,
       meta: [`${fmtCount(it.likes)} likes`, `${fmtCount(it.views)} views`, it.updated && `updated ${fmtDate(it.updated)}`],
       dim: it.obsolete,
+      details: { key: `gb:${it.modId}`, site: "gamebanana", siteId: it.modId, name: it.name, page: () => api.openLink(it.url) },
       action: up
         ? h("button", { class: "small", disabled: locked, onclick: () => gbGet(it.modId, up[0].newFileId) }, `Update to ${up[0].newVersion}`)
         : it.installed.length
@@ -172,6 +173,7 @@ export function gbTab(d) {
     banners,
     count: p && !p.error && `${plural(p.total, "mod")} · downloads straight from gamebanana.com · into the profile "${S.profileName}"`,
     list: storeList(p, { loading: "Loading mods...", noun: "mod", retry: () => loadGb(false), row }),
+    details: true,
     more:
       p &&
       !p.error &&

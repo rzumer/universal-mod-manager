@@ -103,8 +103,10 @@ export const api = {
   tsDependencyIssues: (game, profile) => backend.invoke("ts_dependency_issues", { game, profile }),
   // Every installed package's description and stated dependencies, at the profile's versions.
   tsDependencyGraph: (game, profile) => backend.invoke("ts_dependency_graph", { game, profile }),
+  tsPackageDeps: (game, profile, fullName) => backend.invoke("ts_package_deps", { game, profile, fullName }),
   // What a mod's site says about it: { description, format, requires, problem }.
   modAbout: (game, id) => backend.invoke("mod_about", { game, id }),
+  siteModAbout: (game, site, modId) => backend.invoke("site_mod_about", { game, site, modId }),
   // `base`: the Workshop of the game a mod loader app runs (Terraria's, for tModLoader).
   // The game's Workshop items, those of the game a mod loader app runs too (each `base`).
   workshopItems: (game, refresh) => backend.invoke("workshop_items", { game, refresh: !!refresh }),

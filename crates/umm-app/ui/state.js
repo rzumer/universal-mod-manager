@@ -18,6 +18,9 @@ export const S = {
   // The Mods tab's details panel: the mod it shows ({ game, id }), the profile's Thunderstore
   // dependency graph ({ key, byMod }) and what sites said, by key (see tabs/moddetails.js).
   modSel: null,
+  // The same panel in a site's tab (Thunderstore, Nexus Mods, ...): the mod it shows there
+  // ({ game, tab, key, item }).
+  siteSel: null,
   // A name and description being edited there, for a mod imported by hand:
   // { game, id, name, description, saving }.
   modEdit: null,

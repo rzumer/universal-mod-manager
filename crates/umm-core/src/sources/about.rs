@@ -2,8 +2,10 @@
 //! description, and the mods it needs where that site lists them. A Thunderstore package's
 //! are stored with it (see [`Session::ts_dependency_graph`], which also gives the rest of its
 //! tree); a Steam Workshop item's come with the game's list of items and its required items.
+//! A site's tab shows the same of a mod not installed (see [`Session::site_mod_about`]).
 
 use crate::{Result, Session};
+use umm_store::ModMeta;
 
 /// How a description is written.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -42,114 +44,172 @@ fn text(s: Option<String>) -> Option<String> {
     s.filter(|t| !t.trim().is_empty())
 }
 
+/// A mod on a site, by its number there: one shown in a site's tab, installed or not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SiteMod {
+    Nexus(u64),
+    GameBanana(u64),
+    ModIo(u64),
+}
+
+/// What a site lists as needed, each with the installed mod it is (`installed`: by its number
+/// on the site).
+fn requirements(
+    reqs: Vec<umm_store::Requirement>,
+    installed: impl Fn(u64) -> Option<String>,
+) -> Vec<Requirement> {
+    reqs.into_iter()
+        .map(|r| Requirement {
+            mod_id: r.mod_id.and_then(&installed),
+            name: r.name,
+            url: r.url,
+            notes: r.notes,
+        })
+        .collect()
+}
+
 impl Session {
     /// What `mod_id`'s site says about it. A site that cannot be reached leaves `problem`
     /// set, and what UMM stored still shows.
     pub fn mod_about(&self, id: &str, mod_id: &str) -> Result<ModAbout> {
-        let game = self.data.game(id);
-        let meta = umm_store::load_mod(&game, mod_id)?;
-        let mut about = ModAbout::default();
-        if let Some(t) = meta.thunderstore {
-            about.description = text(t.description);
-        } else if let Some(n) = &meta.nexus {
-            about.format = TextFormat::BbCode;
-            let read = self.nexus_game_id(n).and_then(|gid| {
-                let description = self.graph().mod_description(gid, n.mod_id)?;
-                Ok((gid, description))
+        let meta = umm_store::load_mod(&self.data.game(id), mod_id)?;
+        if let Some(t) = &meta.thunderstore {
+            return Ok(ModAbout {
+                description: text(t.description.clone()),
+                ..ModAbout::default()
             });
-            match read {
-                Ok((gid, description)) => {
-                    about.description = text(description);
-                    match self.nexus_requirements(id, &n.domain, gid, n.mod_id) {
-                        Ok(reqs) => {
-                            self.keep_requirements(
-                                id,
-                                &meta,
-                                &super::requires::from_nexus(reqs.clone()),
-                            );
-                            let mods = umm_store::list_mods(&game)?;
-                            // A mod with several files installed: the first of them.
-                            let installed = |m: u64| {
-                                mods.iter()
-                                    .find(|x| {
-                                        x.nexus
-                                            .as_ref()
-                                            .is_some_and(|x| x.domain == n.domain && x.mod_id == m)
-                                    })
-                                    .map(|x| x.id.clone())
-                            };
-                            about.requires = Some(
-                                reqs.into_iter()
-                                    .map(|r| Requirement {
-                                        mod_id: r.mod_id.and_then(installed),
-                                        name: r.name,
-                                        url: r.url,
-                                        notes: r.notes,
-                                    })
-                                    .collect(),
-                            );
-                        }
-                        Err(e) => about.problem = Some(e.to_string()),
-                    }
-                }
-                Err(e) => about.problem = Some(e.to_string()),
+        }
+        if let Some(n) = &meta.nexus {
+            let gid = self.nexus_game_id(n);
+            return self.nexus_about(id, &n.domain, gid, n.mod_id, Some(&meta));
+        }
+        if let Some(g) = &meta.gamebanana {
+            return self.gamebanana_about(id, g.mod_id, Some(&meta));
+        }
+        if let Some(d) = self.modio_details_of(&meta) {
+            return self.modio_about(id, d, Some(&meta));
+        }
+        Ok(ModAbout::default())
+    }
+
+    /// What a site says about one of its mods, installed or not (one shown in its tab).
+    pub fn site_mod_about(&self, id: &str, m: SiteMod) -> Result<ModAbout> {
+        match m {
+            SiteMod::Nexus(mod_id) => {
+                let (domain, gid) = self.require_nexus_game(id)?;
+                self.nexus_about(id, &domain, Ok(gid), mod_id, None)
             }
-        } else if let Some(g) = &meta.gamebanana {
-            match self.gamebanana().mod_details(g.mod_id) {
-                Ok(d) => {
-                    about.description = text(Some(d.text));
-                    let reqs = super::requires::from_gamebanana(g.mod_id, d.requires);
-                    self.keep_requirements(id, &meta, &reqs);
-                    let mods = umm_store::list_mods(&game)?;
-                    about.requires = Some(
-                        reqs.into_iter()
-                            .map(|r| Requirement {
-                                mod_id: r.mod_id.and_then(|m| {
-                                    mods.iter()
-                                        .find(|x| {
-                                            x.gamebanana.as_ref().is_some_and(|x| x.mod_id == m)
-                                        })
-                                        .map(|x| x.id.clone())
-                                }),
-                                name: r.name,
-                                url: r.url,
-                                notes: None,
-                            })
-                            .collect(),
-                    );
-                }
-                Err(e) => about.problem = Some(e.to_string()),
-            }
-        } else if let Some(d) = self.modio_details_of(&meta) {
-            match d {
-                Ok(d) => {
-                    about.description = text(Some(d.text));
-                    self.keep_requirements(
-                        id,
-                        &meta,
-                        &super::requires::from_modio(d.dependencies.clone()),
-                    );
-                    let mods = umm_store::list_mods(&game)?;
-                    about.requires = Some(
-                        d.dependencies
-                            .into_iter()
-                            .map(|r| Requirement {
-                                mod_id: mods
-                                    .iter()
-                                    .find(|x| {
-                                        x.modio.as_ref().is_some_and(|x| x.mod_id == r.mod_id)
-                                    })
-                                    .map(|x| x.id.clone()),
-                                name: r.name,
-                                url: Some(r.url).filter(|u| !u.is_empty()),
-                                notes: None,
-                            })
-                            .collect(),
-                    );
-                }
-                Err(e) => about.problem = Some(e.to_string()),
+            SiteMod::GameBanana(mod_id) => self.gamebanana_about(id, mod_id, None),
+            SiteMod::ModIo(mod_id) => {
+                let d = self.modio_files(id, mod_id).map(|f| f.details);
+                self.modio_about(id, d, None)
             }
         }
+    }
+
+    /// A Nexus mod's description and requirements. `meta`: the installed mod, whose
+    /// requirements are kept.
+    fn nexus_about(
+        &self,
+        id: &str,
+        domain: &str,
+        game_id: Result<u64>,
+        mod_id: u64,
+        meta: Option<&ModMeta>,
+    ) -> Result<ModAbout> {
+        let mut about = ModAbout {
+            format: TextFormat::BbCode,
+            ..ModAbout::default()
+        };
+        let read = game_id.and_then(|gid| {
+            let description = self.graph().mod_description(gid, mod_id)?;
+            Ok((gid, description))
+        });
+        let (gid, description) = match read {
+            Ok(r) => r,
+            Err(e) => {
+                about.problem = Some(e.to_string());
+                return Ok(about);
+            }
+        };
+        about.description = text(description);
+        match self.nexus_requirements(id, domain, gid, mod_id) {
+            Ok(reqs) => {
+                let reqs = super::requires::from_nexus(reqs);
+                if let Some(meta) = meta {
+                    self.keep_requirements(id, meta, &reqs);
+                }
+                let mods = umm_store::list_mods(&self.data.game(id))?;
+                // A mod with several files installed: the first of them.
+                about.requires = Some(requirements(reqs, |m| {
+                    mods.iter()
+                        .find(|x| {
+                            x.nexus
+                                .as_ref()
+                                .is_some_and(|x| x.domain == domain && x.mod_id == m)
+                        })
+                        .map(|x| x.id.clone())
+                }));
+            }
+            Err(e) => about.problem = Some(e.to_string()),
+        }
         Ok(about)
+    }
+
+    fn gamebanana_about(&self, id: &str, mod_id: u64, meta: Option<&ModMeta>) -> Result<ModAbout> {
+        let d = match self.gamebanana().mod_details(mod_id) {
+            Ok(d) => d,
+            Err(e) => {
+                return Ok(ModAbout {
+                    problem: Some(e.to_string()),
+                    ..ModAbout::default()
+                })
+            }
+        };
+        let reqs = super::requires::from_gamebanana(mod_id, d.requires);
+        if let Some(meta) = meta {
+            self.keep_requirements(id, meta, &reqs);
+        }
+        let mods = umm_store::list_mods(&self.data.game(id))?;
+        Ok(ModAbout {
+            description: text(Some(d.text)),
+            requires: Some(requirements(reqs, |m| {
+                mods.iter()
+                    .find(|x| x.gamebanana.as_ref().is_some_and(|x| x.mod_id == m))
+                    .map(|x| x.id.clone())
+            })),
+            ..ModAbout::default()
+        })
+    }
+
+    fn modio_about(
+        &self,
+        id: &str,
+        details: Result<umm_sources::modio::ModDetails>,
+        meta: Option<&ModMeta>,
+    ) -> Result<ModAbout> {
+        let d = match details {
+            Ok(d) => d,
+            Err(e) => {
+                return Ok(ModAbout {
+                    problem: Some(e.to_string()),
+                    ..ModAbout::default()
+                })
+            }
+        };
+        let reqs = super::requires::from_modio(d.dependencies);
+        if let Some(meta) = meta {
+            self.keep_requirements(id, meta, &reqs);
+        }
+        let mods = umm_store::list_mods(&self.data.game(id))?;
+        Ok(ModAbout {
+            description: text(Some(d.text)),
+            requires: Some(requirements(reqs, |m| {
+                mods.iter()
+                    .find(|x| x.modio.as_ref().is_some_and(|x| x.mod_id == m))
+                    .map(|x| x.id.clone())
+            })),
+            ..ModAbout::default()
+        })
     }
 }

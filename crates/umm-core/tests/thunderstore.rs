@@ -353,6 +353,60 @@ fn a_pack_of_your_own_replaces_thunderstores_while_on() {
 }
 
 #[test]
+fn a_package_not_installed_has_its_dependencies_from_the_list() {
+    let tmp = tempfile::tempdir().unwrap();
+    let http = fake();
+    // The list does not keep dependencies: Thunderstore's package API says them.
+    http.responses.lock().unwrap().insert(
+        "https://thunderstore.io/api/experimental/package/Ann/Lantern_Tweaks/".into(),
+        br#"{"name":"Lantern_Tweaks","full_name":"Ann-Lantern_Tweaks","owner":"Ann",
+             "latest":{"version_number":"1.2.0","description":"Brighter lanterns",
+                       "dependencies":["BepInEx-BepInExPack-5.4.2305"]}}"#
+            .to_vec(),
+    );
+    let s = game(&tmp.path().join("data"), &tmp.path().join("game"), http);
+    let p = s
+        .ts_package_deps("test-quest", DEFAULT_PROFILE, "Ann-Lantern_Tweaks")
+        .unwrap();
+    assert_eq!(p.mod_id, "ann-lantern-tweaks");
+    assert_eq!(p.description.as_deref(), Some("Brighter lanterns"));
+    // Nothing installed: no loader pack on to meet it.
+    assert_eq!(
+        p.dependencies,
+        [TsDependency {
+            name: "BepInEx-BepInExPack".into(),
+            needs: "5.4.2305".into(),
+            mod_id: None,
+            have: None,
+            loader: false,
+        }]
+    );
+    assert!(s
+        .ts_package_deps("test-quest", DEFAULT_PROFILE, "Nobody-Nothing")
+        .is_err());
+
+    // Installed: as the graph has it.
+    s.ts_install(
+        "test-quest",
+        &[("Ann-Lantern_Tweaks".into(), None)],
+        DEFAULT_PROFILE,
+        umm_core::PinConflictChoice::Ask,
+        &mut |_| {},
+    )
+    .unwrap();
+    let graph = s
+        .ts_dependency_graph("test-quest", DEFAULT_PROFILE)
+        .unwrap();
+    let installed = s
+        .ts_package_deps("test-quest", DEFAULT_PROFILE, "ann-lantern_tweaks")
+        .unwrap();
+    assert_eq!(
+        Some(&installed),
+        graph.iter().find(|p| p.mod_id == "ann-lantern-tweaks")
+    );
+}
+
+#[test]
 fn the_dependency_graph_says_what_meets_each_dependency() {
     let tmp = tempfile::tempdir().unwrap();
     let s = game(&tmp.path().join("data"), &tmp.path().join("game"), fake());

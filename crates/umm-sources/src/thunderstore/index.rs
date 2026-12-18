@@ -265,6 +265,9 @@ struct ApiPackage {
 #[derive(Deserialize)]
 struct ApiVersion {
     version_number: String,
+    /// `Owner-Name-1.2.3`.
+    #[serde(default)]
+    dependencies: Vec<String>,
     #[serde(default)]
     description: String,
     #[serde(default)]
@@ -285,8 +288,8 @@ struct ApiListing {
 }
 
 /// Looks up `Owner-Name` on Thunderstore's package API, which knows every package, not only
-/// those a community lists. Only the latest version is known; any other can still be
-/// downloaded by number.
+/// those a community lists. Only the latest version is known, with its dependencies; any
+/// other can still be downloaded by number.
 pub fn fetch_package(http: &dyn Http, full_name: &str) -> Result<FetchedPackage> {
     let (owner, name) = full_name.split_once('-').ok_or_else(|| {
         SourceError::Invalid(format!(
@@ -320,7 +323,7 @@ pub fn fetch_package(http: &dyn Http, full_name: &str) -> Result<FetchedPackage>
             website: p.latest.website_url,
             versions: vec![PackageVersion {
                 version: p.latest.version_number,
-                dependencies: Vec::new(),
+                dependencies: p.latest.dependencies,
                 size: 0,
             }],
             owner: p.owner,

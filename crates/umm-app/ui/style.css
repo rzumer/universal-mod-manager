@@ -261,9 +261,9 @@ button.launch .dot { width: 9px; height: 9px; background: currentColor; }
 .mod-row.drop-target { box-shadow: inset 0 2px 0 var(--accent); }
 .mod-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
 /* A row shows its mod's details when clicked (see the details panel below). */
-.mod-row, .store-list li.clickable { cursor: pointer; }
+.mod-row, .store-list li.clickable, .ts-row.clickable { cursor: pointer; }
 .mod-row.locked { cursor: pointer; }
-.mod-row.selected, .store-list li.selected { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); }
+.mod-row.selected, .store-list li.selected, .ts-row.selected { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); }
 button.icon-btn.active { color: var(--accent); }
 
 /* ---------- mod details: beside the list, or over it when the window is narrow ---------- */

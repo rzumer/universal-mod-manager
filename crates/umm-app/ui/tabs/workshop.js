@@ -166,6 +166,8 @@ export function workshopTab(d) {
   checkSteamSignIn();
   const playingHere = S.session.phase !== "idle" && S.session.game === g.id;
   const open = (item) => attempt(() => api.openWorkshopWindow(g.id, item, W.base));
+  // An item's details beside the list: what it requires, and its description.
+  const details = (i) => ({ key: `workshop:${i.id}`, id: `workshop:${i.id}`, ws: { ...i, base: W.base }, name: i.title || `Item ${i.id}`, page: () => api.openWorkshopWindow(g.id, i.id, W.base) });
   // Subscribed: the items Steam has on this machine, filtered here; otherwise the Workshop.
   const search = () => (W.subscribedOnly ? renderMain() : loadWorkshopBrowse(false));
   const set = (key) => (v) => {
@@ -206,6 +208,7 @@ export function workshopTab(d) {
       ],
       text: bbcode(i.description, { inline: true, max: 200 }),
       meta: [`${fmtCount(i.subscriptions)} subscribers`, i.fileSize ? fmtBytes(i.fileSize) : null, i.timeUpdated ? `updated ${new Date(i.timeUpdated * 1000).toLocaleDateString()}` : null, i.tags.slice(0, 4).join(", ")],
+      details: details(i),
       action: profileButton(i, subscribed),
     });
   };
@@ -226,6 +229,7 @@ export function workshopTab(d) {
       text: bbcode(i.description, { inline: true, max: 200 }),
       meta: [i.subscriptions ? `${fmtCount(i.subscriptions)} subscribers` : null, i.size ? fmtBytes(i.size) : null, i.updatedUnix ? `updated ${new Date(i.updatedUnix * 1000).toLocaleDateString()}` : null, i.tags.slice(0, 4).join(", ")],
       dim: !i.subscribed && !i.added,
+      details: details(i),
       action: h(
         "div",
         { class: "row" },
@@ -360,6 +364,7 @@ export function workshopTab(d) {
             ? `${fmtCount(p.total)} item${p.total === 1 ? "" : "s"}${q.text.trim() ? ` matching "${q.text.trim()}"` : ""}`
             : null,
     list: h("div", { class: "ts-list" }, mine ? shown.map(here) : (p && p !== "loading" ? p.items : []).map(found)),
+    details: true,
     more:
       !mine && p && p !== "loading" && !p.error && p.page < p.totalPages
         ? h("div", { class: "ts-more" }, h("button", { class: "ghost", disabled: W.more, onclick: () => loadWorkshopBrowse(true) }, W.more ? "Loading..." : "Show more"))

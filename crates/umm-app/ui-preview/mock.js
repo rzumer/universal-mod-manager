@@ -1259,6 +1259,51 @@ More text.` : "",
         };
       });
   },
+  // One package of the list, installed or not, as the graph has it.
+  ts_package_deps: ({ game, profile, fullName }) => {
+    const m = (mods[game] || []).find((x) => x.thunderstore === fullName);
+    if (m) return handlers.ts_dependency_graph({ game, profile }).find((x) => x.modId === m.id);
+    const p = profiles[game]?.[profile];
+    const list = mods[game] || [];
+    const loaderOn = list.find((x) => x.thunderstore === "BepInEx-BepInExPack" && p?.mods.find((e) => e.id === x.id && e.enabled))?.id || null;
+    const pkg = tsPackages.find((x) => x.fullName === fullName);
+    return {
+      modId: tsModId(fullName),
+      description: pkg?.description || null,
+      dependencies: (pkg?.deps || []).map((dep) => {
+        const dm = list.find((x) => x.thunderstore === dep);
+        const loader = dep === "BepInEx-BepInExPack" && !!loaderOn;
+        return { name: dep, needs: tsPackages.find((x) => x.fullName === dep)?.latest || "1.0.0", modId: dm?.id || (loader ? loaderOn : null), have: dm?.version || null, loader };
+      }),
+    };
+  },
+  // What a site says about one of its mods shown in its tab, installed or not.
+  site_mod_about: async ({ game, site, modId }) => {
+    await sleep(400);
+    const list = mods[game] || [];
+    const holding = (key, id) => list.find((x) => x[key] === id)?.id || null;
+    if (site === "nexus") {
+      const installed = list.find((x) => x.nexusMod === modId);
+      if (installed) return handlers.mod_about({ game, id: installed.id });
+      const f = handlers.nexus_files({ game, modId });
+      const m = nexusMods.find((x) => x.modId === modId);
+      return {
+        description: `[b]${m.name}[/b]\n<br />${m.summary}\n<br />\n<br />Install it with UMM, then start the game.`,
+        format: "bbcode",
+        requires: f.requirements.map((r) => ({ name: r.name, modId: r.modId ? holding("nexusMod", r.modId) : null, url: r.url, notes: r.notes })),
+        problem: null,
+      };
+    }
+    if (site === "gamebanana") {
+      const f = handlers.gb_files({ game, modId });
+      return { description: f.text, format: "plain", requires: f.requirements.map((r) => ({ name: r.name, modId: r.modId ? holding("gbMod", r.modId) : null, url: r.url, notes: null })), problem: null };
+    }
+    if (site === "modio") {
+      const f = handlers.modio_files({ game, modId });
+      return { description: f.text, format: "plain", requires: f.requires.map((r) => ({ name: r.name, modId: r.installed, url: r.url, notes: null })), problem: null };
+    }
+    throw `UMM does not read mods' details from ${site}`;
+  },
   // What a mod's site says about it.
   mod_about: async ({ game, id }) => {
     await sleep(400);

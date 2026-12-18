@@ -1,6 +1,6 @@
 import { api } from "../api.js";
-import { h } from "../dom.js";
-import { modIcon, workshopIcon, workshopId } from "../icons.js";
+import { h, icon } from "../dom.js";
+import { iconImage, modIcon, workshopIcon, workshopId } from "../icons.js";
 import { bbcode } from "../richtext.js";
 import { S, attempt } from "../state.js";
 import { renderMain } from "../main.js";
@@ -10,7 +10,8 @@ import { loadConfigs, openConfig } from "./configs.js";
 // The Mods tab's details panel, beside the load order: the mod picked there, the mods it
 // requires (a tree, for Thunderstore packages), those that require it, and its description.
 // What a site says is read when the panel first shows a mod, and kept until the game's mods
-// are read again.
+// are read again. A site's tab shows the same panel beside its list, for a mod installed or
+// not (see `showSiteMod`).
 
 /// The mod shown, for the game shown; `null` when none.
 export const selected = () => (S.modSel?.game === S.gameId ? S.modSel.id : null);
@@ -34,6 +35,78 @@ export function closeDetails() {
   S.modSel = null;
   S.modEdit = null;
   renderMain();
+}
+
+// ----- In a site's tab -----
+//
+// A mod of a site's list, as its tab gives it (`item`): `key`, unique in the tab; `site`
+// (`thunderstore`, `nexus`, `gamebanana` or `modio`) and `siteId`, its name or number there;
+// `name`, `by`, `version`, `image` and `page` (opens its page) as the list shows them; and
+// `id`, the installed mod it is when the tab knows (a Thunderstore package, a Workshop item as
+// `workshop:<n>`, with the item as listed in `ws`), whose own details then show.
+
+const SITE_NAMES = { thunderstore: "Thunderstore", nexus: "Nexus Mods", gamebanana: "GameBanana", modio: "mod.io" };
+
+/// The mod shown in the panel of the site's tab shown, or `null`.
+const siteSel = () => (S.siteSel?.game === S.gameId && S.siteSel.tab === S.tab ? S.siteSel : null);
+
+/// Shows a site's mod in the panel of its tab, or hides it when it is the one shown.
+export function showSiteMod(item) {
+  S.siteSel = siteSel()?.key === item.key ? null : { game: S.gameId, tab: S.tab, key: item.key, item };
+  renderMain();
+}
+
+function closeSiteDetails() {
+  S.siteSel = null;
+  renderMain();
+}
+
+/// A row's button for its mod's details, in a site's tab. The row is drawn before the panel:
+/// the mod shown takes what the row now says of it (installed since, say).
+export function siteDetailsButton(item) {
+  const sel = siteSel();
+  const open = sel?.key === item.key;
+  if (open) sel.item = item;
+  return h(
+    "button",
+    { class: `icon-btn ${open ? "active" : ""}`, title: open ? "Hide its details" : "Show its details", "aria-label": `Details of ${item.name}`, "aria-pressed": open ? "true" : "false", onclick: () => showSiteMod(item) },
+    icon("info"),
+  );
+}
+
+/// Whether a row's mod is the one shown in its tab's panel.
+export const siteShownKey = (key) => siteSel()?.key === key;
+
+/// The Mods tab's lookups, for the panel in a site's tab.
+function modsContext() {
+  const d = S.details;
+  const wsLoaded = S.workshop.game === S.gameId && Array.isArray(S.workshop.list?.items);
+  return {
+    byId: Object.fromEntries((d?.mods || []).map((m) => [m.id, m])),
+    wsById: Object.fromEntries((wsLoaded ? S.workshop.list.items : []).map((i) => [i.id, i])),
+    wsName: (i) => i.title || `Workshop item ${i.id}`,
+    wsSite: (i) => (i.base ? `${d.game.name}'s Steam Workshop` : "Steam Workshop"),
+    control: d?.game.workshop,
+  };
+}
+
+/// The panel of the site's tab shown, or `null`.
+export function siteDetailsPanel() {
+  const sel = siteSel();
+  if (!sel) return null;
+  const ctx = modsContext();
+  const item = sel.item;
+  // Installed as the tab said, unless removed since: then as its site has it.
+  const id = item.id && (ctx.byId[item.id] || workshopId(item.id)) ? item.id : null;
+  if (!id && !SITE_NAMES[item.site]) {
+    S.siteSel = null;
+    return null;
+  }
+  return drawPanel(ctx, id, item, {
+    select: (modId) => showSiteMod({ key: modId, id: modId, name: modId }),
+    show: showSiteMod,
+    close: closeSiteDetails,
+  });
 }
 
 /// Forgets what was read about the game's mods: they may have changed (installed, updated,
@@ -165,33 +238,47 @@ function drawLanes(tree, lanes) {
 export function detailsPanel(ctx) {
   const id = selected();
   if (!id) return null;
-  view = ctx;
-  const { byId, wsById, wsName, wsSite } = ctx;
-  const m = byId[id];
-  const wid = workshopId(id);
-  const wi = wid ? wsById[wid] || { id: wid, title: null } : null;
   // Gone since it was picked (removed, another profile shown without it).
-  if (!m && !wi) {
+  if (!ctx.byId[id] && !workshopId(id)) {
     S.modSel = null;
     return null;
   }
+  return drawPanel(ctx, id, null, { select: selectMod, show: null, close: closeDetails });
+}
+
+/// The panel: of the installed mod `id`, else of `item`, a mod of a site's list (see
+/// `showSiteMod`). `nav`: what shows another installed mod (`select(id)`), another mod of the
+/// site's list (`show(item)`, in a site's tab), and what closes the panel (`close`).
+function drawPanel(ctx, id, item, nav) {
+  view = ctx;
+  const { byId, wsById, wsName, wsSite } = ctx;
+  const m = id ? byId[id] : null;
+  const wid = id ? workshopId(id) : null;
+  const wi = wid ? wsById[wid] || item?.ws || { id: wid, title: null } : null;
+  // A mod of a site's list that is not installed: as its site has it.
+  const site = !m && !wi ? item.site : null;
   const nameOf = (modId, fallback) => {
     const w = workshopId(modId || "");
     if (w) return wsById[w] ? wsName(wsById[w]) : fallback || `Workshop item ${w}`;
     return byId[modId]?.name || fallback || modId;
   };
-  // A mod's name, which shows its details when UMM has it.
-  const link = (modId, fallback) =>
+  // A mod's name, which shows its details when UMM has it, or in a site's tab, when its
+  // list does (`other`, a mod of it).
+  const link = (modId, fallback, other) =>
     modId && (byId[modId] || workshopId(modId))
-      ? h("button", { class: "link dep-name", title: "Show its details", onclick: () => selectMod(modId) }, nameOf(modId, fallback))
-      : h("span", { class: "dep-name" }, fallback || modId);
+      ? h("button", { class: "link dep-name", title: "Show its details", onclick: () => nav.select(modId) }, nameOf(modId, fallback))
+      : other && nav.show
+        ? h("button", { class: "link dep-name", title: "Show its details", onclick: () => nav.show(other) }, fallback)
+        : h("span", { class: "dep-name" }, fallback || modId);
   const line = (dot, name, extra, state) =>
     h("div", { class: "dep-line" }, h("span", { class: `dep-dot ${dot}` }), name, extra && h("span", { class: "muted small" }, extra), state && h("span", { class: `dep-state ${dot}` }, state));
 
-  const name = wi ? wsName(wi) : m.name;
-  const source = wi ? wsSite(wi) : m.thunderstore ? "Thunderstore" : m.nexusUrl ? "Nexus Mods" : m.gamebananaUrl ? "GameBanana" : m.modioUrl ? "mod.io" : "Imported from a file";
-  const version = !wi && m.version;
-  const page = wi
+  const name = wi ? wsName(wi) : m ? m.name : item.name;
+  const source = wi ? wsSite(wi) : site ? SITE_NAMES[site] : m.thunderstore ? "Thunderstore" : m.nexusUrl ? "Nexus Mods" : m.gamebananaUrl ? "GameBanana" : m.modioUrl ? "mod.io" : "Imported from a file";
+  const version = wi ? null : m ? m.version : item.version;
+  const page = item?.page
+    ? item.page
+    : wi
     ? () => api.openWorkshopWindow(S.gameId, wi.id)
     : m.nexusUrl
       ? () => api.openLink(m.nexusUrl)
@@ -208,12 +295,25 @@ export function detailsPanel(ctx) {
   let requiredBy = null;
   let description;
   const loading = h("p", { class: "muted small" }, "Loading...");
-  if (m?.thunderstore) {
-    const g = tsGraph();
-    if (!g) {
+  if (m?.thunderstore || site === "thunderstore") {
+    let g = tsGraph();
+    // A package not installed: as Thunderstore has it, with what the profile has of its
+    // dependencies.
+    let root = id;
+    let failed = null;
+    if (site) {
+      const r = kept(`ts/${S.gameId}/${S.profileName}/${item.siteId}`, () => api.tsPackageDeps(S.gameId, S.profileName, item.siteId));
+      failed = r.error;
+      g = g && r.data ? new Map(g).set(r.data.modId, r.data) : null;
+      root = r.data?.modId;
+    }
+    if (failed) {
+      requires = h("p", { class: "muted small" }, `Thunderstore could not be asked: ${failed}`);
+    } else if (!g) {
       requires = loading;
       description = loading.cloneNode(true);
     } else {
+      const id = root;
       // Every dependency once. One that several mods of the tree need (the loader, most often)
       // sits at the top, saying which; under a mod is only what it alone needs.
       const key = (dep) => dep.modId || `name:${dep.name.toLowerCase()}`;
@@ -255,7 +355,9 @@ export function detailsPanel(ctx) {
             ? [...new Set((g.get(dep.modId)?.dependencies || []).map(key))].filter((c) => c !== id && !atTop.has(c))
             : [];
         const below = new Set(path).add(dep.modId);
-        const row = line(state.cls, link(dep.modId && !by ? dep.modId : null, packageName(dep.name)), [`${dep.needs} or later`, by].filter(Boolean).join(" · "), state.text);
+        // Not installed: shown from the game's list, in the Thunderstore tab.
+        const listed = !dep.modId && { key: `ts:${dep.name}`, site: "thunderstore", siteId: dep.name, name: packageName(dep.name) };
+        const row = line(state.cls, link(dep.modId && !by ? dep.modId : null, packageName(dep.name), listed), [`${dep.needs} or later`, by].filter(Boolean).join(" · "), state.text);
         row.dataset.key = k;
         // Lines in the margin join it to the others that need it (see `drawLanes`); said in words too.
         const others = needers(k);
@@ -273,7 +375,9 @@ export function detailsPanel(ctx) {
         ? drawLanes(h("ul", { class: "dep-tree top" }, top.map((k) => node(k, new Set([id])))), lanes)
         : h("p", { class: "muted small" }, "Nothing");
       const dependents = [...g.values()].filter((p) => p.modId !== id && p.dependencies.some((d) => d.modId === id));
-      requiredBy = dependents.length
+      requiredBy = site
+        ? null
+        : dependents.length
         ? h(
             "ul",
             { class: "dep-tree top" },
@@ -305,9 +409,11 @@ export function detailsPanel(ctx) {
             )
           : h("p", { class: "muted small" }, r.data.partial ? "Steam did not say. Try again later." : "Nothing");
     description = wi.description ? h("div", { class: "details-desc" }, bbcode(wi.description)) : h("p", { class: "muted small" }, wi.title ? "Its Workshop page has none." : "Steam has not said.");
-  } else if (m.nexusUrl || m.gamebananaUrl || m.modioUrl) {
-    const a = kept(`${S.gameId}/${id}`, () => api.modAbout(S.gameId, id));
-    const site = m.nexusUrl ? "Nexus Mods" : m.gamebananaUrl ? "GameBanana" : "mod.io";
+  } else if (site || m.nexusUrl || m.gamebananaUrl || m.modioUrl) {
+    const a = site
+      ? kept(`site/${S.gameId}/${site}/${item.siteId}`, () => api.siteModAbout(S.gameId, site, item.siteId))
+      : kept(`${S.gameId}/${id}`, () => api.modAbout(S.gameId, id));
+    const siteName = site ? SITE_NAMES[site] : m.nexusUrl ? "Nexus Mods" : m.gamebananaUrl ? "GameBanana" : "mod.io";
     const failed = a.error || a.data?.problem;
     const reqs = a.data?.requires;
     requires = !a.data && !a.error
@@ -327,7 +433,7 @@ export function detailsPanel(ctx) {
               }),
             )
           : h("p", { class: "muted small" }, "Nothing")
-        : h("p", { class: "muted small" }, failed ? `${site} could not be asked.` : `${site} does not list what mods need.`);
+        : h("p", { class: "muted small" }, failed ? `${siteName} could not be asked.` : `${siteName} does not list dependencies.`);
     const text = a.data?.description;
     description = !a.data && !a.error
       ? loading.cloneNode(true)
@@ -336,7 +442,7 @@ export function detailsPanel(ctx) {
           ? // Nexus Mods breaks lines twice: with a newline, and with <br />.
             h("div", { class: "details-desc" }, bbcode(text.replace(/\r?\n(?=\s*<br\s*\/?>)/gi, "")))
           : h("p", { class: "details-desc plain" }, text)
-        : h("p", { class: "muted small" }, failed ? `${site} could not be reached: ${failed}` : "Its page has none.");
+        : h("p", { class: "muted small" }, failed ? `${siteName} could not be reached: ${failed}` : "Its page has none.");
   }
   // A file imported by hand knows nothing of what it requires; its name and description are
   // the user's to write.
@@ -354,14 +460,14 @@ export function detailsPanel(ctx) {
     h(
       "div",
       { class: "details-head" },
-      wi ? workshopIcon(wi, name) : modIcon(S.gameId, id, name),
+      wi ? workshopIcon(wi, name) : m ? modIcon(S.gameId, id, name) : iconImage(`site/${item.image || item.key}`, () => Promise.resolve(item.image || null), name, "mod-icon"),
       h(
         "div",
         { class: "details-title" },
         editing ? editField(editing, "name") : h("h3", {}, name),
-        h("div", { class: "muted small" }, [source, version].filter(Boolean).join(" · ")),
+        h("div", { class: "muted small" }, [source, site && item.by && `by ${item.by}`, version, site && "not installed"].filter(Boolean).join(" · ")),
       ),
-      h("button", { class: "icon-btn", title: "Close (Esc)", "aria-label": "Close the details", onclick: closeDetails }, "×"),
+      h("button", { class: "icon-btn", title: "Close (Esc)", "aria-label": "Close the details", onclick: nav.close }, "×"),
     ),
     page && h("div", { class: "details-chips" }, h("button", { class: "small ghost", onclick: () => attempt(page) }, `Open on ${wi ? "the Workshop" : source}`, " ↗")),
     configs?.length > 0 &&
@@ -470,7 +576,9 @@ function editField(e, key) {
 
 // Esc closes the panel, unless something else (a dialog, a field) has it.
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || !selected() || S.tab !== "mods") return;
+  const open = S.tab === "mods" ? selected() : siteSel();
+  if (e.key !== "Escape" || !open) return;
   if (document.querySelector("dialog[open], .modal") || e.target.closest?.("input, textarea, select")) return;
-  closeDetails();
+  if (S.tab === "mods") closeDetails();
+  else closeSiteDetails();
 });
