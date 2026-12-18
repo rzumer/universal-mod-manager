@@ -5,6 +5,7 @@ import { bbcode } from "../richtext.js";
 import { S, attempt } from "../state.js";
 import { renderMain } from "../main.js";
 import { compareVersions } from "./thunderstore.js";
+import { loadConfigs, openConfig } from "./configs.js";
 
 // The Mods tab's details panel, beside the load order: the mod picked there, the mods it
 // requires (a tree, for Thunderstore packages), those that require it, and its description.
@@ -20,6 +21,13 @@ export function selectMod(id) {
   // A name or description being edited, left unsaved.
   S.modEdit = null;
   renderMain();
+}
+
+/// Opens one of the mod's config files in the Configs tab.
+async function editConfig(path) {
+  S.tab = "config";
+  await loadConfigs();
+  await openConfig(path);
 }
 
 export function closeDetails() {
@@ -337,6 +345,9 @@ export function detailsPanel(ctx) {
   if (byHand && !editing && m.description) description = h("p", { class: "details-desc plain" }, m.description);
   if (editing) description = editField(editing, "description");
 
+  // Its config files: those plugins make appear on the game's first run.
+  const configs = m && !wi ? kept(`configs/${S.gameId}/${S.profileName}/${id}`, () => api.modConfigs(S.gameId, S.profileName, id)).data : null;
+
   const panel = h(
     "aside",
     { class: "mod-details", "aria-label": `Details of ${name}` },
@@ -353,6 +364,12 @@ export function detailsPanel(ctx) {
       h("button", { class: "icon-btn", title: "Close (Esc)", "aria-label": "Close the details", onclick: closeDetails }, "×"),
     ),
     page && h("div", { class: "details-chips" }, h("button", { class: "small ghost", onclick: () => attempt(page) }, `Open on ${wi ? "the Workshop" : source}`, " ↗")),
+    configs?.length > 0 &&
+      h(
+        "div",
+        { class: "details-chips" },
+        configs.map((f) => h("button", { class: "small ghost", title: f.path.replace(/^@game\//, ""), onclick: () => editConfig(f.path) }, configs.length === 1 ? "Edit config" : `Edit ${f.name}`)),
+      ),
     byHand &&
       h(
         "div",

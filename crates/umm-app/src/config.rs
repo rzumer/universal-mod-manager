@@ -128,6 +128,23 @@ pub async fn config_files(
     .await
 }
 
+/// The profile's config files that belong to a mod.
+#[tauri::command]
+pub async fn mod_configs(
+    state: State<'_, AppState>,
+    game: String,
+    profile: String,
+    id: String,
+) -> Res<Vec<ConfigFileDto>> {
+    blocking(&state, move |s| {
+        Ok(s.mod_configs(&game, &profile, &id)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn read_config(
     state: State<'_, AppState>,

@@ -149,6 +149,7 @@ macro_rules! umm_handlers {
             crate::modio::modio_updates,
             crate::fomod::fomod_view,
             crate::config::config_files,
+            crate::config::mod_configs,
             crate::config::read_config,
             crate::config::set_config_values,
             crate::config::set_config_text,

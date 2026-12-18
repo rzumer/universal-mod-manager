@@ -364,6 +364,83 @@ fn write_config(p: &Path, text: &str) -> Result<()> {
     Ok(())
 }
 
+impl Session {
+    /// The profile's config files that belong to a mod: the settings files it put in the
+    /// game folder, the ones it ships, and those its plugins made, matched by name. A
+    /// plugin's file is named after it (`BepInEx/config/<guid>.cfg`) and says which plugin
+    /// made it, which is usually named like the mod, its package, or its dll.
+    pub fn mod_configs(
+        &self,
+        game_id: &str,
+        profile: &str,
+        mod_id: &str,
+    ) -> Result<Vec<ConfigFile>> {
+        let meta = umm_store::load_mod(&self.data.game(game_id), mod_id)?;
+        let mut keys: Vec<String> = vec![key(&meta.name), key(mod_id)];
+        if let Some(ts) = &meta.thunderstore {
+            keys.extend(ts.full_name.split_once('-').map(|(_, name)| key(name)));
+        }
+        let mut shipped = Vec::new();
+        for path in meta.files.keys() {
+            let lower = path.to_lowercase();
+            match lower.strip_suffix(".dll") {
+                Some(stem) => keys.push(key(stem.rsplit('/').next().unwrap_or(stem))),
+                None if lower.contains('/') => shipped.push(lower),
+                None => {}
+            }
+        }
+        keys.retain(|k| k.len() >= 4);
+        Ok(self
+            .config_files(game_id, profile)?
+            .into_iter()
+            .filter(|f| {
+                if let Some(owner) = &f.owner {
+                    return owner == mod_id;
+                }
+                let path = f.path.to_lowercase();
+                if shipped
+                    .iter()
+                    .any(|s| ends_at_segment(&path, s) || ends_at_segment(s, &path))
+                {
+                    return true;
+                }
+                let stem = path.rsplit('/').next().unwrap_or(&path);
+                let stem = stem.rsplit_once('.').map_or(stem, |(s, _)| s);
+                let mut names = vec![f.name.as_str(), stem];
+                names.extend(f.guid.as_deref());
+                names
+                    .into_iter()
+                    .flat_map(|n| [key(n), key(n.rsplit('.').next().unwrap_or(n))])
+                    .any(|n| n.len() >= 4 && keys.contains(&n))
+            })
+            .collect())
+    }
+}
+
+/// A name to compare: letters and digits only, lowercase, without a trailing "plugin" or
+/// "pack" ("BetterUIPlugin", "BepInExPack").
+fn key(name: &str) -> String {
+    let k: String = name
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    for suffix in ["plugin", "pack"] {
+        if let Some(rest) = k.strip_suffix(suffix) {
+            if rest.len() >= 4 {
+                return rest.to_string();
+            }
+        }
+    }
+    k
+}
+
+/// Whether `path` ends with `tail`, at a folder boundary, and `tail` names a file in a
+/// folder (a bare `settings.json` is too common to say which mod it is from).
+fn ends_at_segment(path: &str, tail: &str) -> bool {
+    tail.contains('/') && (path == tail || path.ends_with(&format!("/{tail}")))
+}
+
 fn describe(p: &Path, rel: &str) -> ConfigFile {
     let meta = fs::metadata(p).ok();
     let text = fs::read(p)
@@ -463,5 +540,25 @@ Theme = Dark\r\n";
                 .replace("Theme = Dark", "Theme = Light")
         );
         assert!(set_bepinex(CFG, &[change("Colors", "Scale", "1")]).is_err());
+    }
+
+    #[test]
+    fn names_compare_without_punctuation_or_suffix() {
+        assert_eq!(key("Better UI"), "betterui");
+        assert_eq!(key("BetterUIPlugin"), "betterui");
+        assert_eq!(key("BepInExPack"), "bepinex");
+        // Too short once cut: kept whole.
+        assert_eq!(key("UIPack"), "uipack");
+    }
+
+    #[test]
+    fn shipped_files_match_at_a_folder_boundary() {
+        assert!(ends_at_segment("bepinex/config/foo.cfg", "config/foo.cfg"));
+        assert!(!ends_at_segment("bepinex/config/myfoo.cfg", "foo.cfg"));
+        assert!(!ends_at_segment("lantern/settings.json", "settings.json"));
+        assert!(!ends_at_segment(
+            "bepinex/config/xfoo.cfg",
+            "config/foo.cfg"
+        ));
     }
 }

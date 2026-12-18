@@ -836,6 +836,16 @@ More text.` : "",
     dir: String.raw`C:\Users\you\AppData\Roaming\umm\games\example-unity-game\runtime\Default`,
     files: game === "example-unity-game" && !q.has("noconfigs") ? Object.values(mockConfigs).map((c) => c.file) : [],
   }),
+  mod_configs: ({ game, id }) => {
+    // As UMM matches them: the mod's own settings files, and plugins' files named like it.
+    const key = (n) => n.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/(.{4,})(plugin|pack)$/, "$1");
+    const m = (mods[game] || []).find((x) => x.id === id);
+    if (!m || game !== "example-unity-game" || q.has("noconfigs")) return [];
+    const keys = [m.name, id, m.thunderstore?.split("-").slice(1).join("-") || ""].map(key).filter((k) => k.length >= 4);
+    return Object.values(mockConfigs)
+      .map((c) => c.file)
+      .filter((f) => (f.owner ? f.owner === id : [f.name, f.guid || "", f.path.split("/").pop().replace(/\.[^.]*$/, "")].flatMap((n) => [key(n), key(n.split(".").pop())]).some((k) => k.length >= 4 && keys.includes(k))));
+  },
   read_config: ({ path }) => mockConfigView(path),
   set_config_values: ({ path, changes }) => {
     const c = mockConfigs[path];

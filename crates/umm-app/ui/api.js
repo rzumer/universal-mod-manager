@@ -44,6 +44,7 @@ export const api = {
   weiduComponents: (game, profile, id, language) => backend.invoke("weidu_components", { game, profile, id, language }),
   setWeiduChoice: (game, profile, id, language, components) => backend.invoke("set_weidu_choice", { game, profile, id, language, components }),
   configFiles: (game, profile) => backend.invoke("config_files", { game, profile }),
+  modConfigs: (game, profile, id) => backend.invoke("mod_configs", { game, profile, id }),
   readConfig: (game, profile, path) => backend.invoke("read_config", { game, profile, path }),
   setConfigValues: (game, profile, path, changes) => backend.invoke("set_config_values", { game, profile, path, changes }),
   setConfigText: (game, profile, path, text) => backend.invoke("set_config_text", { game, profile, path, text }),
