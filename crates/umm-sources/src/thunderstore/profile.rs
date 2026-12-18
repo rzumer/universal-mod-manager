@@ -290,7 +290,7 @@ pub fn download(http: &dyn Http, code: &str) -> Result<Vec<u8>> {
     let code = code.trim();
     if code.is_empty() || !code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return Err(SourceError::Invalid(format!(
-            "`{code}` does not look like a profile code"
+            "\"{code}\" does not look like a profile code"
         )));
     }
     let resp = http

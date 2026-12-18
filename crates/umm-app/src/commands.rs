@@ -390,7 +390,7 @@ pub async fn launch<R: Runtime>(
     {
         let mut active = state.active.lock().map_err(|e| e.to_string())?;
         if let Some(g) = active.as_ref() {
-            return Err(format!("`{g}` is already running through UMM"));
+            return Err(format!("\"{g}\" is already running through UMM"));
         }
         *active = Some(game.clone());
     }
@@ -551,7 +551,7 @@ pub async fn diagnostics(state: State<'_, AppState>, game: Option<String>) -> Re
         if let Some(game) = game {
             let def = std::fs::read_to_string(s.game_dir(&game).def_path())
                 .unwrap_or_else(|e| format!("(cannot be read: {e})"));
-            out += &format!("\nGame `{game}`, game.toml:\n{}\n", def.trim_end());
+            out += &format!("\nGame \"{game}\", game.toml:\n{}\n", def.trim_end());
             out += "\nHealth check:\n";
             match s.doctor(&game, umm_core::Verify::Sizes) {
                 Ok(findings) => {
@@ -577,7 +577,7 @@ pub async fn move_data_folder<R: Runtime>(
 ) -> Res<()> {
     if let Some(g) = state.active.lock().map_err(|e| e.to_string())?.as_ref() {
         return Err(format!(
-            "`{g}` is running through UMM; move the data folder once it has closed"
+            "\"{g}\" is running through UMM; move the data folder once it has closed"
         ));
     }
     blocking(&state, move |s| s.move_data(Path::new(&path))).await?;
@@ -615,9 +615,9 @@ pub fn open_folder(path: String) -> Res<()> {
 /// browser: a web address only, never a file or another program's.
 #[tauri::command]
 pub fn open_link(url: String) -> Res<()> {
-    let parsed: tauri::Url = url.parse().map_err(|e| format!("`{url}`: {e}"))?;
+    let parsed: tauri::Url = url.parse().map_err(|e| format!("\"{url}\": {e}"))?;
     if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
-        return Err(format!("`{url}` is not a web address"));
+        return Err(format!("\"{url}\" is not a web address"));
     }
     open_url(parsed.as_str())
 }

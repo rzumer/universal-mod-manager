@@ -164,7 +164,7 @@ pub(crate) fn integration(def: &GameDef) -> Option<&'static dyn GameIntegration>
     let found: Vec<_> = GAMES.iter().copied().filter(|g| g.applies(def)).collect();
     debug_assert!(
         found.len() <= 1,
-        "several game integrations apply to `{}`: {:?}",
+        "several game integrations apply to \"{}\": {:?}",
         def.id,
         found.iter().map(|g| g.key()).collect::<Vec<_>>()
     );

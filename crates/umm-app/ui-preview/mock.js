@@ -729,14 +729,14 @@ More text.` : "",
     profiles[game][profile.name] = clone(profile);
   },
   create_profile: ({ game, name, copyFrom }) => {
-    if (profiles[game][name]) throw `a profile named \`${name}\` already exists`;
+    if (profiles[game][name]) throw `a profile named "${name}" already exists`;
     const p = copyFrom ? clone(profiles[game][copyFrom]) : { mods: [] };
     p.name = name;
     profiles[game][name] = p;
     return p;
   },
   rename_profile: ({ game, profile, name }) => {
-    if (Object.keys(profiles[game]).some((p) => p !== profile && p.toLowerCase() === name.toLowerCase())) throw `a profile named \`${name}\` already exists`;
+    if (Object.keys(profiles[game]).some((p) => p !== profile && p.toLowerCase() === name.toLowerCase())) throw `a profile named "${name}" already exists`;
     const p = profiles[game][profile];
     delete profiles[game][profile];
     p.name = name;
@@ -815,8 +815,8 @@ More text.` : "",
     const zipped = p.zip ?? (m.placement?.chosen ? m.placement.zip : undefined) ?? zipDefault;
     if (zipped && !placement && !(m.placement?.chosen && m.placement.zip)) Object.assign(p, { root: "", target: zipMods[game] || "", skip: [] });
     p.zip = zipped;
-    if (p.root && !files.some((f) => f.toLowerCase().startsWith(p.root.toLowerCase() + "/"))) throw `placement: the mod has no folder \`${p.root}\``;
-    if (p.target.includes("..")) throw `placement: game folder \`${p.target}\`: the path leaves the folder it is relative to`;
+    if (p.root && !files.some((f) => f.toLowerCase().startsWith(p.root.toLowerCase() + "/"))) throw `placement: the mod has no folder "${p.root}"`;
+    if (p.target.includes("..")) throw `placement: game folder "${p.target}": the path leaves the folder it is relative to`;
     const folders = [...new Set(files.flatMap((f) => f.split("/").slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join("/"))))].sort();
     const placed = files.map((f) => {
       const skipped = p.skip.some((s) => s.toLowerCase() === f.toLowerCase());
@@ -1038,7 +1038,7 @@ More text.` : "",
     return [
       { level: "ok", message: `Installed at ${games[game].install} (via steam)` },
       games[game].deployed
-        ? { level: "warn", message: "Mods deployed (profile `Default`)", fix: { kind: "revert" } }
+        ? { level: "warn", message: 'Mods deployed (profile "Default")', fix: { kind: "revert" } }
         : { level: "ok", message: "Nothing deployed" },
       { level: "info", message: `2 files quarantined (changed while deployed): ${data}\\quarantine`, fix: { kind: "openFolder", path: `${data}\\quarantine` } },
       { level: "ok", message: `${n}/${n} mods intact (${verify ? "contents" : "sizes"} checked)` },
@@ -1056,7 +1056,7 @@ More text.` : "",
   },
   open_folder: () => {},
   diagnostics: ({ game }) =>
-    `UMM 0.4.0 (preview) on windows x86_64\nData folder: C:\\Users\\you\\AppData\\Roaming\\umm\n\nGame \`${game}\`, game.toml:\n(sample)\n\nLog (last lines):\n2026-11-29 12:00:00 UMM 0.4.0 started`,
+    `UMM 0.4.0 (preview) on windows x86_64\nData folder: C:\\Users\\you\\AppData\\Roaming\\umm\n\nGame "${game}", game.toml:\n(sample)\n\nLog (last lines):\n2026-11-29 12:00:00 UMM 0.4.0 started`,
   move_data_folder: async () => {
     await sleep(1500);
     throw "The preview cannot move folders. In the app, UMM moves its data and restarts.";
@@ -1405,7 +1405,7 @@ More text.` : "",
     ].filter((g) => g.name.toLowerCase().includes(name.toLowerCase().slice(0, 7))),
   set_nexus_domain: ({ game, domain }) => {
     const d = domain.trim().toLowerCase();
-    if (d && !/^[a-z0-9_-]+$/.test(d)) throw `\`${d}\` is not a Nexus Mods game name (lower-case letters, digits, - and _)`;
+    if (d && !/^[a-z0-9_-]+$/.test(d)) throw `"${d}" is not a Nexus Mods game name (lower-case letters, digits, - and _)`;
     nexusDomains[game] = d || null;
     return handlers.nexus_game({ game });
   },
@@ -1724,7 +1724,7 @@ More text.` : "",
   add_manual_game: ({ folder, name, exe, setup }) => {
     if (!name) throw "give the game a name";
     const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    if (games[id]) throw `a game named \`${id}\` already exists`;
+    if (games[id]) throw `a game named "${id}" already exists`;
     games[id] = { id, name, install: folder, foundVia: "manual", deployed: false, running: false, canLaunch: !!exe, loader: setup === "generic" ? null : "bepinex", inject: null, setup: SETUP_LABELS[setup], community: "lantern-keepers", thunderstore: setup === "loader" };
     loaders[id] = { defined: setup, community: "lantern-keepers", otherLoader: null, engine: "Unity (Mono)" };
     mods[id] = [];

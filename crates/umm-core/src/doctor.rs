@@ -121,7 +121,7 @@ pub(crate) fn run(s: &Session, id: &str, files: Verify) -> Result<Vec<Finding>> 
     match Journal::load(&game.journal_path()) {
         Ok(Some(j)) => out.push(fixed(
             Level::Warn,
-            format!("Mods deployed (profile `{}`)", j.profile),
+            format!("Mods deployed (profile \"{}\")", j.profile),
             Fix::Revert,
         )),
         Ok(None) => {
@@ -208,7 +208,7 @@ pub(crate) fn run(s: &Session, id: &str, files: Verify) -> Result<Vec<Finding>> 
         out.push(f(
             Level::Warn,
             format!(
-                "Mod `{}` changed since import: {}{}",
+                "Mod \"{}\" changed since import: {}{}",
                 m.id,
                 shown.join(", "),
                 if more > 0 {
@@ -234,13 +234,13 @@ pub(crate) fn run(s: &Session, id: &str, files: Verify) -> Result<Vec<Finding>> 
                 let unsubscribed = subscribed.as_ref().is_some_and(|s| !s.contains(item));
                 if unsubscribed && gone.contains(item) {
                     let what = match titles.get(item) {
-                        Some(t) => format!("`{t}` (Workshop item {item})"),
+                        Some(t) => format!("\"{t}\" (Workshop item {item})"),
                         None => format!("Workshop item {item}"),
                     };
                     out.push(f(
                         Level::Warn,
                         format!(
-                            "Profile `{name}`: {what} is no longer on the Workshop, so it \
+                            "Profile \"{name}\": {what} is no longer on the Workshop, so it \
                              cannot be subscribed to while you play: remove it from the profile"
                         ),
                     ));
@@ -248,7 +248,7 @@ pub(crate) fn run(s: &Session, id: &str, files: Verify) -> Result<Vec<Finding>> 
             } else if !mods.iter().any(|x| x.id == m.id) {
                 out.push(f(
                     Level::Warn,
-                    format!("Profile `{name}`: `{}` not installed", m.id),
+                    format!("Profile \"{name}\": \"{}\" not installed", m.id),
                 ));
             }
         }
@@ -265,7 +265,7 @@ pub(crate) fn run(s: &Session, id: &str, files: Verify) -> Result<Vec<Finding>> 
                 out.push(f(
                     Level::Warn,
                     format!(
-                        "Profile `{name}`: UE4SS and Interpose both on, so LogicMods may load \
+                        "Profile \"{name}\": UE4SS and Interpose both on, so LogicMods may load \
                          twice"
                     ),
                 ));
@@ -301,7 +301,7 @@ pub(crate) fn run(s: &Session, id: &str, files: Verify) -> Result<Vec<Finding>> 
         if !mods.iter().any(|m| m.id == loader) {
             out.push(fixed(
                 Level::Warn,
-                format!("Loader mod `{loader}` not installed"),
+                format!("Loader mod \"{loader}\" not installed"),
                 Fix::ImportLoader(loader.to_string()),
             ));
         }

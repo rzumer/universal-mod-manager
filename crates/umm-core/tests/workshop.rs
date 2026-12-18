@@ -550,13 +550,16 @@ fn health_checks_a_profiles_workshop_items_against_steam() {
         .collect();
     let gone = |what: &str| {
         format!(
-            "Profile `Default`: {what} is no longer on the Workshop, so it cannot be subscribed \
+            "Profile \"Default\": {what} is no longer on the Workshop, so it cannot be subscribed \
              to while you play: remove it from the profile"
         )
     };
     assert_eq!(
         warnings,
-        [gone("Workshop item 8"), gone("`Old Map` (Workshop item 9)")]
+        [
+            gone("Workshop item 8"),
+            gone("\"Old Map\" (Workshop item 9)")
+        ]
     );
 }
 

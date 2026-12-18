@@ -803,7 +803,7 @@ fn main() {
             eprintln!("hint: `umm game set-path <game> <folder>`");
         }
         // Commands use the Default profile unless told another, which a game may not have.
-        if e.to_string().contains("profile `Default` not found") {
+        if e.to_string().contains("profile \"Default\" not found") {
             eprintln!("hint: this game has no Default profile: name one with --profile (`umm profile list <game>`)");
         }
         std::process::exit(1);

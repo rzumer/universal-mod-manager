@@ -253,7 +253,7 @@ pub async fn open_package_page(
         let (owner, name) = full_name.split_once('-').unwrap_or_default();
         if !plain(community, '-') || !plain(owner, '_') || !plain(name, '_') {
             return Err(umm_core::CoreError::Invalid(format!(
-                "`{full_name}` is not a Thunderstore package name"
+                "\"{full_name}\" is not a Thunderstore package name"
             )));
         }
         Ok(format!(

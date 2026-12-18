@@ -683,16 +683,16 @@ pub enum GameDefError {
     },
     #[error("unsupported schema version {0} (this version of UMM reads up to {SCHEMA_VERSION}; a newer one may read it)")]
     Schema(u32),
-    #[error("invalid id `{0}` (use a-z, 0-9, `-` and `_`)")]
+    #[error("invalid id \"{0}\" (use a-z, 0-9, \"-\" and \"_\")")]
     Id(String),
-    #[error("invalid glob `{pattern}`: {source}")]
+    #[error("invalid glob \"{pattern}\": {source}")]
     Glob {
         pattern: String,
         source: globset::Error,
     },
-    #[error("invalid install target `{0}`: {1}")]
+    #[error("invalid install target \"{0}\": {1}")]
     Target(String, RelPathError),
-    #[error("loader source must look like `mod:<id>`, or be `thunderstore` with a [thunderstore] table; got `{0}`")]
+    #[error("loader source must look like \"mod:<id>\", or be \"thunderstore\" with a [thunderstore] table; got \"{0}\"")]
     LoaderSource(String),
     #[error("{0}")]
     Unsupported(String),
@@ -849,12 +849,12 @@ impl GameDef {
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_');
             if !ok {
                 return Err(GameDefError::Unsupported(format!(
-                    "[folders] `{name}`: names are lower-case letters, digits, - and _"
+                    "[folders] \"{name}\": names are lower-case letters, digits, - and _"
                 )));
             }
             if !(path.contains('%') || Path::new(path).is_absolute()) {
                 return Err(GameDefError::Unsupported(format!(
-                    "[folders] `{name}` must be an absolute path (variables like %DOCUMENTS% allowed)"
+                    "[folders] \"{name}\" must be an absolute path (variables like %DOCUMENTS% allowed)"
                 )));
             }
         }
@@ -864,7 +864,7 @@ impl GameDef {
             .filter(|p| !self.folders.contains_key(&p.folder))
         {
             return Err(GameDefError::Unsupported(format!(
-                "[paradox] folder `{}` is not one of [folders]",
+                "[paradox] folder \"{}\" is not one of [folders]",
                 p.folder
             )));
         }
@@ -874,7 +874,7 @@ impl GameDef {
             .filter(|l| !self.folders.contains_key(&l.folder))
         {
             return Err(GameDefError::Unsupported(format!(
-                "[larian] folder `{}` is not one of [folders]",
+                "[larian] folder \"{}\" is not one of [folders]",
                 l.folder
             )));
         }
@@ -885,7 +885,7 @@ impl GameDef {
         }
         if let Some(n) = self.nexus.as_ref().filter(|n| !is_nexus_domain(&n.domain)) {
             return Err(GameDefError::Unsupported(format!(
-                "[nexus] domain `{}` is not a Nexus Mods game name (lower-case letters, digits, - and _)",
+                "[nexus] domain \"{}\" is not a Nexus Mods game name (lower-case letters, digits, - and _)",
                 n.domain
             )));
         }
@@ -898,7 +898,7 @@ impl GameDef {
             let absolute = p.list.contains('%') || Path::new(&p.list).is_absolute();
             if !absolute && p.relative_list().is_none() {
                 return Err(GameDefError::Unsupported(format!(
-                    "[mod_list] list `{}` must be an absolute path or a file in the game folder",
+                    "[mod_list] list \"{}\" must be an absolute path or a file in the game folder",
                     p.list
                 )));
             }
@@ -908,7 +908,7 @@ impl GameDef {
                     .filter(|r| !r.is_root())
                     .ok_or_else(|| {
                         GameDefError::Unsupported(format!(
-                            "[mod_list.in_game_folder_when] ini `{}` must be a file in the game folder",
+                            "[mod_list.in_game_folder_when] ini \"{}\" must be a file in the game folder",
                             c.ini
                         ))
                     })?;
@@ -942,7 +942,7 @@ impl GameDef {
                     }
                     if serde_json::from_str::<serde_json::Value>(&s.value).is_err() {
                         return Err(bad(&format!(
-                            "value `{}` must be JSON (`true`, `1`, `\"text\"`)",
+                            "value \"{}\" must be JSON (true, 1, or \"text\")",
                             s.value
                         )));
                     }
@@ -965,7 +965,7 @@ impl GameDef {
                     if loader_kind(&loader.kind).is_some_and(|k| k.doorstop().is_some()) => {}
                 Inject::Doorstop => {
                     return Err(GameDefError::Unsupported(format!(
-                        "loader kind `{}` cannot be injected with doorstop (supported: {}); use inject = \"files\"",
+                        "loader kind \"{}\" cannot be injected with doorstop (supported: {}); use inject = \"files\"",
                         loader.kind,
                         loaders::kinds_injected(Inject::Doorstop).join(", ")
                     )))
@@ -974,7 +974,7 @@ impl GameDef {
                     if loader_kind(&loader.kind).is_some_and(|k| k.inject() == Inject::Args) => {}
                 Inject::Args => {
                     return Err(GameDefError::Unsupported(format!(
-                        "loader kind `{}` cannot be injected with arguments (supported: {}); use inject = \"files\"",
+                        "loader kind \"{}\" cannot be injected with arguments (supported: {}); use inject = \"files\"",
                         loader.kind,
                         loaders::kinds_injected(Inject::Args).join(", ")
                     )))
@@ -991,7 +991,7 @@ impl GameDef {
                 .ok()
                 .filter(|r| !r.is_root())
                 .ok_or_else(|| {
-                    GameDefError::Unsupported(format!("invalid launch exe `{}`", launch.exe))
+                    GameDefError::Unsupported(format!("invalid launch exe \"{}\"", launch.exe))
                 })?;
             if launch.steam_relaunch != SteamRelaunch::None && self.detect.steam_app_id.is_none() {
                 return Err(GameDefError::Unsupported(

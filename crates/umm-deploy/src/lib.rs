@@ -45,7 +45,7 @@ pub enum DeployError {
     Store(#[from] StoreError),
     #[error(transparent)]
     Path(#[from] RelPathError),
-    #[error("mod `{0}` is in the profile but not installed")]
+    #[error("mod \"{0}\" is in the profile but not installed")]
     MissingMod(String),
     #[error("mods are already deployed for this game (journal at {0}); revert first")]
     AlreadyDeployed(PathBuf),
@@ -53,13 +53,13 @@ pub enum DeployError {
     GameRootMissing(PathBuf),
     #[error("refusing to deploy into {0}: it is a drive root")]
     UnsafeGameRoot(PathBuf),
-    #[error("`{0}` passes through a symlink or junction in the game folder")]
+    #[error("\"{0}\" passes through a symlink or junction in the game folder")]
     LinkInPath(String),
-    #[error("`{0}` is a folder in the game folder, but a mod ships it as a file")]
+    #[error("\"{0}\" is a folder in the game folder, but a mod ships it as a file")]
     TargetIsDir(String),
-    #[error("`{0}` is a file in the game folder, but a mod needs a folder there")]
+    #[error("\"{0}\" is a file in the game folder, but a mod needs a folder there")]
     TargetIsFile(String),
-    #[error("`{0}` changed between planning and applying")]
+    #[error("\"{0}\" changed between planning and applying")]
     Changed(String),
     #[error("another UMM process is working on this game")]
     Locked,

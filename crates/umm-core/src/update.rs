@@ -206,7 +206,7 @@ pub fn download(
         .collect();
     if name.trim_matches('.').is_empty() {
         return Err(CoreError::Invalid(format!(
-            "odd installer name `{}`",
+            "odd installer name \"{}\"",
             installer.name
         )));
     }
@@ -217,7 +217,7 @@ pub fn download(
     if let Some(digest) = &installer.digest {
         let want = digest
             .strip_prefix("sha256:")
-            .ok_or_else(|| CoreError::Invalid(format!("unknown digest `{digest}`")))?
+            .ok_or_else(|| CoreError::Invalid(format!("unknown digest \"{digest}\"")))?
             .to_lowercase();
         let got = crate::digest::sha256_file(&dest)?;
         if got != want {

@@ -115,11 +115,11 @@ use umm_store::fsutil::IoCtx;
 
 #[derive(Debug, thiserror::Error)]
 pub enum CoreError {
-    #[error("no game definition with id `{0}`")]
+    #[error("no game definition with id \"{0}\"")]
     UnknownGame(String),
-    #[error("`{0}` is not installed, or its folder was not found; set the game's folder")]
+    #[error("\"{0}\" is not installed, or its folder was not found; set the game's folder")]
     NotInstalled(String),
-    #[error("mods are deployed for `{0}`; revert first")]
+    #[error("mods are deployed for \"{0}\"; revert first")]
     Deployed(String),
     #[error("{0}")]
     Invalid(String),
@@ -129,9 +129,9 @@ pub enum CoreError {
     Store(#[from] StoreError),
     #[error(transparent)]
     Deploy(#[from] DeployError),
-    #[error("`{0}` is running; close it first (UMM never changes files a running game uses)")]
+    #[error("\"{0}\" is running; close it first (UMM never changes files a running game uses)")]
     GameRunning(String),
-    #[error("the game definition for `{0}` has no [launch] section")]
+    #[error("the game definition for \"{0}\" has no [launch] section")]
     NoLaunch(String),
     #[error(transparent)]
     Launch(#[from] umm_launch::LaunchError),
@@ -479,7 +479,7 @@ impl Session {
                 .map_err(|e| CoreError::Invalid(e.to_string()))?;
             if !rel.to_path(path).exists() {
                 return Err(CoreError::Invalid(format!(
-                    "{} does not contain `{marker}`; is this the right folder?",
+                    "{} does not contain \"{marker}\"; is this the right folder?",
                     path.display()
                 )));
             }
@@ -762,7 +762,7 @@ impl Session {
             .any(|p| p.eq_ignore_ascii_case(name))
         {
             return Err(CoreError::Invalid(format!(
-                "a profile named `{name}` already exists"
+                "a profile named \"{name}\" already exists"
             )));
         }
         let mut p = match copy_from {
@@ -799,7 +799,7 @@ impl Session {
             .any(|p| p.eq_ignore_ascii_case(to) && !p.eq_ignore_ascii_case(from))
         {
             return Err(CoreError::Invalid(format!(
-                "a profile named `{to}` already exists"
+                "a profile named \"{to}\" already exists"
             )));
         }
         let def = self.def(id)?;
@@ -825,7 +825,7 @@ impl Session {
         game.ensure()?;
         umm_store::save_profile(&game, &p).map_err(|e| match e {
             umm_store::StoreError::InvalidId(_) => CoreError::Invalid(format!(
-                "`{to}` cannot be a profile's name (it must be a file name)"
+                "\"{to}\" cannot be a profile's name (it must be a file name)"
             )),
             e => e.into(),
         })?;

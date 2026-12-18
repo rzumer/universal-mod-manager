@@ -35,7 +35,7 @@ impl Started for GDWeave {
         let dir = rt.path(GDWEAVE_DIR);
         if dir.contains('=') {
             return Err(CoreError::Invalid(format!(
-                "GDWeave cannot use a folder whose path has `=` in it ({dir}); move UMM's data folder"
+                "GDWeave cannot use a folder whose path has \"=\" in it ({dir}); move UMM's data folder"
             )));
         }
         Ok(vec![format!("{GDWEAVE_FOLDER_FLAG}{dir}")])

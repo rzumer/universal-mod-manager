@@ -373,7 +373,7 @@ fn terraria_is_set_up_with_or_without_tmodloader() {
             .add_steam_app_among(app(&apps, id), &apps, None)
             .unwrap_err();
         assert!(
-            err.to_string().contains("already set up as `terraria`"),
+            err.to_string().contains("already set up as \"terraria\""),
             "{err}"
         );
     }

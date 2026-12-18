@@ -107,14 +107,14 @@ impl Placement {
         let norm = |s: &str, what: &str| -> Result<String, String> {
             RelPath::parse(s.trim())
                 .map(String::from)
-                .map_err(|e| format!("{what} `{s}`: {e}"))
+                .map_err(|e| format!("{what} \"{s}\": {e}"))
         };
         self.root = norm(&self.root, "folder")?;
         self.target = norm(&self.target, "game folder")?;
         if !self.root.is_empty() {
             let prefix = format!("{}/", self.root.to_lowercase());
             if !files.clone().any(|f| f.to_lowercase().starts_with(&prefix)) {
-                return Err(format!("the mod has no folder `{}`", self.root));
+                return Err(format!("the mod has no folder \"{}\"", self.root));
             }
         }
         let known: std::collections::HashSet<String> = files.map(|f| f.to_lowercase()).collect();
@@ -122,7 +122,7 @@ impl Placement {
         for s in &self.skip {
             let s = norm(s, "file")?;
             if !known.contains(&s.to_lowercase()) {
-                return Err(format!("the mod has no file `{s}`"));
+                return Err(format!("the mod has no file \"{s}\""));
             }
             if !skip.iter().any(|k: &String| k.eq_ignore_ascii_case(&s)) {
                 skip.push(s);

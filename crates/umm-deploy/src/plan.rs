@@ -198,7 +198,7 @@ pub fn build_plan(
             skipped.push(Skipped {
                 owner: id.clone(),
                 file: "(all files)".into(),
-                reason: format!("replaced by your own pack, the mod `{own}`"),
+                reason: format!("replaced by your own pack, the mod \"{own}\""),
             });
             continue;
         }

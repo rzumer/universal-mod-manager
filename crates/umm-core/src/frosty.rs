@@ -448,16 +448,16 @@ impl Session {
                 Some(h) if h.profile.eq_ignore_ascii_case(&game) => {}
                 Some(h) => {
                     return Err(CoreError::Invalid(format!(
-                        "{file} (mod `{}`) is a Frosty mod for {}, not this game",
+                        "{file} (mod \"{}\") is a Frosty mod for {}, not this game",
                         m.owner, h.profile
                     )))
                 }
                 None => {
                     return Err(CoreError::Invalid(format!(
-                        "{file} (mod `{}`) is not a Frosty mod UMM can read: it may be in Frosty's \
+                    "{file} (mod \"{}\") is not a Frosty mod UMM can read: it may be in Frosty's \
                          older format, which Frosty Mod Manager converts when you install it there",
-                        m.owner
-                    )))
+                    m.owner
+                )))
                 }
             }
         }

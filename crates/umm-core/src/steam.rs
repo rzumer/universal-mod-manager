@@ -290,7 +290,7 @@ impl Session {
         let (defs, _) = self.defs();
         if let Some(d) = covering(&defs, &covered_apps(app.app_id)) {
             return Err(CoreError::Invalid(format!(
-                "{} is already set up as `{}`",
+                "{} is already set up as \"{}\"",
                 app.name, d.id
             )));
         }
@@ -354,7 +354,7 @@ impl Session {
             return Ok(other);
         }
         Err(CoreError::Invalid(format!(
-            "a game named `{other}` already exists"
+            "a game named \"{other}\" already exists"
         )))
     }
 }

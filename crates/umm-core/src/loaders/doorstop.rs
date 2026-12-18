@@ -76,11 +76,11 @@ pub(crate) fn check(def: &GameDef, files: &[PlannedFile], ds: &DoorstopLoader) -
         let how = if def.ts_loader().is_some() {
             format!(
                 "install the {} from the Thunderstore tab (it also comes with any mod that needs \
-                 it), or import your own as the mod `{own}`",
+                 it), or import your own as the mod \"{own}\"",
                 ds.name
             )
         } else {
-            format!("import a {} as the mod `{own}`", ds.name)
+            format!("import a {} as the mod \"{own}\"", ds.name)
         };
         return Err(CoreError::Invalid(format!(
             "the profile has no {}; {how}",

@@ -133,5 +133,8 @@ fn factorio_mods_are_named_and_enabled_in_its_mod_list() {
         .deploy(GAME, DEFAULT_PROFILE, &mut Faults::none())
         .unwrap_err()
         .to_string();
-    assert!(err.contains("both the Factorio mod `Krastorio2`"), "{err}");
+    assert!(
+        err.contains("both the Factorio mod \"Krastorio2\""),
+        "{err}"
+    );
 }

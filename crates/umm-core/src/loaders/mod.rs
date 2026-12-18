@@ -174,7 +174,7 @@ pub(crate) fn integration(kind: &dyn LoaderKind) -> &'static dyn LoaderIntegrati
         .iter()
         .copied()
         .find(|l| l.key() == kind.key())
-        .unwrap_or_else(|| panic!("loader `{}` has no integration", kind.key()))
+        .unwrap_or_else(|| panic!("loader \"{}\" has no integration", kind.key()))
 }
 
 /// The error for a profile without its loader.

@@ -58,7 +58,7 @@ impl From<Tool> for ToolDto {
 }
 
 fn tool(id: &str) -> Result<Tool, umm_core::CoreError> {
-    Tool::from_id(id).ok_or_else(|| umm_core::CoreError::Invalid(format!("no tool `{id}`")))
+    Tool::from_id(id).ok_or_else(|| umm_core::CoreError::Invalid(format!("no tool \"{id}\"")))
 }
 
 /// What downloading a tool means (`null` when it has no build for this system).

@@ -64,7 +64,7 @@ pub fn set_nexus_domain(
         Some(d) => {
             if !crate::is_nexus_domain(d) {
                 return Err(GameDefError::Unsupported(format!(
-                    "`{d}` is not a Nexus Mods game name (lower-case letters, digits, - and _)"
+                    "\"{d}\" is not a Nexus Mods game name (lower-case letters, digits, - and _)"
                 )));
             }
             let t = doc

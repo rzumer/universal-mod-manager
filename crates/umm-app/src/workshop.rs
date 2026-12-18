@@ -617,7 +617,7 @@ pub async fn open_workshop_page(
                 Ok(umm_core::workshop::item_page(&i))
             }
             Some(i) => Err(umm_core::CoreError::Invalid(format!(
-                "`{i}` is not a Workshop item id"
+                "\"{i}\" is not a Workshop item id"
             ))),
             None => Ok(umm_core::workshop::workshop_page(app)),
         }

@@ -300,7 +300,7 @@ pub fn plan<R: Read + Seek>(
             return Err(SourceError::Data {
                 site: Site::Thunderstore,
                 what: format!("{full_name} (mod loader)"),
-                message: format!("no `{}` folder in the package", l.root_folder),
+                message: format!("no \"{}\" folder in the package", l.root_folder),
             });
         }
         return Ok(out);
@@ -472,7 +472,7 @@ fn melonloader_pack(files: Files, full_name: &str, recursive: bool) -> Result<Fi
         .keys()
         .any(|k| k.to_lowercase().starts_with("melonloader/"))
     {
-        return Err(bad("no `MelonLoader` folder in the package".into()));
+        return Err(bad("no \"MelonLoader\" folder in the package".into()));
     }
     Ok(out)
 }

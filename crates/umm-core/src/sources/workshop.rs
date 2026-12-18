@@ -234,7 +234,7 @@ impl Session {
                 Ok(umm_sources::workshop::item_web_page(i))
             }
             Some(i) => Err(CoreError::Invalid(format!(
-                "`{i}` is not a Workshop item id"
+                "\"{i}\" is not a Workshop item id"
             ))),
             None => Ok(umm_sources::workshop::workshop_web_page(app_id)),
         }
@@ -475,7 +475,7 @@ impl Session {
     pub fn set_workshop_item(&self, id: &str, profile: &str, item: &str, on: bool) -> Result<()> {
         if item.is_empty() || !item.chars().all(|c| c.is_ascii_digit()) {
             return Err(CoreError::Invalid(format!(
-                "`{item}` is not a Workshop item id"
+                "\"{item}\" is not a Workshop item id"
             )));
         }
         let mut p = umm_store::load_profile(&self.data.game(id), profile)?;

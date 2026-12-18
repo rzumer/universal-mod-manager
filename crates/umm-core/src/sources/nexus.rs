@@ -562,7 +562,9 @@ impl Session {
         ]
         .into_iter()
         .find(|c| !taken(c))
-        .ok_or_else(|| CoreError::Invalid(format!("a mod with the id `{base}` already exists")))?;
+        .ok_or_else(|| {
+            CoreError::Invalid(format!("a mod with the id \"{base}\" already exists"))
+        })?;
         Ok((id, name, false))
     }
 
@@ -571,7 +573,7 @@ impl Session {
         let domain_set = match &def.nexus {
             Some(n) if n.domain != domain => {
                 return Err(CoreError::Invalid(format!(
-                    "{} is set up for the Nexus Mods game `{}`, not `{domain}`",
+                    "{} is set up for the Nexus Mods game \"{}\", not \"{domain}\"",
                     def.name, n.domain
                 )))
             }

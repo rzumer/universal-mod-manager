@@ -1019,7 +1019,7 @@ pub fn set_fomod(game: &GameDir, id: &str, fomod: Option<FomodMeta>) -> Result<M
         for file in &f.files {
             if !meta.files.contains_key(&file.source) {
                 return Err(StoreError::Placement(format!(
-                    "the installer names `{}`, which the mod does not have",
+                    "the installer names \"{}\", which the mod does not have",
                     file.source
                 )));
             }

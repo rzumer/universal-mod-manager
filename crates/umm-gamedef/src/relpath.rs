@@ -9,11 +9,11 @@ use std::path::{Component, Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RelPathError {
-    #[error("path `{0}` is absolute")]
+    #[error("path \"{0}\" is absolute")]
     Absolute(String),
-    #[error("path `{0}` contains `..`")]
+    #[error("path \"{0}\" contains \"..\"")]
     ParentDir(String),
-    #[error("path `{0}` has an invalid component `{1}`")]
+    #[error("path \"{0}\" has an invalid component \"{1}\"")]
     InvalidComponent(String, String),
     #[error("path is not valid UTF-8")]
     NotUtf8,

@@ -121,7 +121,7 @@ fn plan_packs(plan: &mut Plan, prefix: &str, other: &str) -> Result<Vec<String>>
     let mut claim = |name: &str, owner: &str| -> Result<()> {
         if let Some(other) = owners.get(&name.to_lowercase()).filter(|o| *o != owner) {
             return Err(CoreError::Invalid(format!(
-                "mods `{other}` and `{owner}` both have the resource pack `{name}`: disable one"
+                "mods \"{other}\" and \"{owner}\" both have the resource pack \"{name}\": disable one"
             )));
         }
         owners.insert(name.to_lowercase(), owner.to_string());

@@ -98,7 +98,7 @@ pub(crate) fn rename_folders(
                     (owner.as_str(), other)
                 };
                 return Err(CoreError::Invalid(format!(
-                    "mods `{a}` and `{b}` are both the {what} `{name}`: disable one"
+                    "mods \"{a}\" and \"{b}\" are both the {what} \"{name}\": disable one"
                 )));
             }
         }

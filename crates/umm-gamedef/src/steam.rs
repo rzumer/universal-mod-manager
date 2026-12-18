@@ -714,18 +714,18 @@ fn build(
                 "thunderstore",
                 format!(
                     "Set up for {}: get mods from the Thunderstore tab. A pack of your own, \
-                     imported with the mod id `{kind}`, replaces Thunderstore's",
+                     imported with the mod id \"{kind}\", replaces Thunderstore's",
                     crate::loader_name(kind)
                 ),
             ))
         }
         (LoaderSetup::Loader, Engine::UnityIl2cpp) => notes.push(Note::new(
             "bepinex",
-            "Set up for BepInEx: import a BepInEx 6 IL2CPP pack with the mod id `bepinex`",
+            "Set up for BepInEx: import a BepInEx 6 IL2CPP pack with the mod id \"bepinex\"",
         )),
         (LoaderSetup::Loader, _) => notes.push(Note::new(
             "bepinex",
-            "Set up for BepInEx: import a BepInEx 5.4 or 6 pack with the mod id `bepinex`",
+            "Set up for BepInEx: import a BepInEx 5.4 or 6 pack with the mod id \"bepinex\"",
         )),
         (LoaderSetup::Generic, Engine::UnityMono) => notes.push(Note::new(
             "generic-unity",

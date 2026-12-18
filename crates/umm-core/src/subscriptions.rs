@@ -508,7 +508,7 @@ impl Session {
     ) -> Result<Option<SubReport>> {
         if self.subscriptions_pending(id) {
             return Err(CoreError::Invalid(format!(
-                "`{id}` has Workshop subscriptions from an earlier session not restored yet; \
+                "\"{id}\" has Workshop subscriptions from an earlier session not restored yet; \
                  restore them first"
             )));
         }

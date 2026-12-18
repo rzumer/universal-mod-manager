@@ -327,7 +327,9 @@ impl Session {
         ]
         .into_iter()
         .find(|c| !taken(c))
-        .ok_or_else(|| CoreError::Invalid(format!("a mod with the id `{base}` already exists")))?;
+        .ok_or_else(|| {
+            CoreError::Invalid(format!("a mod with the id \"{base}\" already exists"))
+        })?;
         Ok((id, name, false))
     }
 

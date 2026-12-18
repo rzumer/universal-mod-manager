@@ -134,7 +134,7 @@ impl Session {
                 .map_or(f, |r| r.split_once('/').map_or("", |x| x.1));
             if !check.is_empty() {
                 RelPath::parse(check).map_err(|e| {
-                    CoreError::Invalid(format!("the folder `{f}` for mods' zips: {e}"))
+                    CoreError::Invalid(format!("the folder \"{f}\" for mods' zips: {e}"))
                 })?;
             }
         }

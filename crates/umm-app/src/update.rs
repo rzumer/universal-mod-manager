@@ -102,7 +102,7 @@ pub fn set_window_theme<R: Runtime>(window: tauri::WebviewWindow<R>, theme: Stri
 pub fn open_release_page(state: State<'_, AppState>) -> Res<()> {
     let page = remembered(&state)?.page;
     if !page.starts_with(RELEASES_PAGE) {
-        return Err(format!("`{page}` is not a UMM release page"));
+        return Err(format!("\"{page}\" is not a UMM release page"));
     }
     open_url(&page)
 }

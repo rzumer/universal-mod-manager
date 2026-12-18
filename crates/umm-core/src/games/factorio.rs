@@ -132,7 +132,7 @@ impl Session {
             if let Some(other) = owners.insert(name.to_lowercase(), f.owner.clone()) {
                 if other != f.owner {
                     return Err(CoreError::Invalid(format!(
-                        "mods `{other}` and `{}` are both the Factorio mod `{name}`: disable one",
+                        "mods \"{other}\" and \"{}\" are both the Factorio mod \"{name}\": disable one",
                         f.owner
                     )));
                 }

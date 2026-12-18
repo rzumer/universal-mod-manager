@@ -159,7 +159,7 @@ impl Session {
         let app = workshop_app(&def, false)?;
         let cid = parse_item_id(collection).ok_or_else(|| {
             CoreError::Invalid(format!(
-                "`{collection}` is not a Workshop collection's link or id"
+                "\"{collection}\" is not a Workshop collection's link or id"
             ))
         })?;
         // What it holds, and what the collections in it hold, a level at a time.
@@ -265,7 +265,7 @@ impl Session {
             .any(|p| p.eq_ignore_ascii_case(name))
         {
             return Err(CoreError::Invalid(format!(
-                "a profile named `{name}` already exists"
+                "a profile named \"{name}\" already exists"
             )));
         }
         // Checked before the profile exists, so a collection that cannot be listed leaves none.

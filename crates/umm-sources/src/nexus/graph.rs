@@ -259,7 +259,7 @@ impl<'a> Graph<'a> {
             "game",
         )?;
         d.game
-            .ok_or_else(|| Site::Nexus.not_found(format!("game `{domain}`")))
+            .ok_or_else(|| Site::Nexus.not_found(format!("game \"{domain}\"")))
     }
 
     /// Games whose name contains `name`.

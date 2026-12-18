@@ -169,7 +169,7 @@ fn tmod_files_go_to_its_mods_folder_named_after_their_mod() {
         .unwrap_err();
     assert!(
         err.to_string()
-            .contains("are both the tModLoader mod `CalamityMod`"),
+            .contains("are both the tModLoader mod \"CalamityMod\""),
         "{err}"
     );
 }

@@ -51,13 +51,13 @@ pub enum StoreError {
     },
     #[error("serializing TOML: {0}")]
     TomlSer(#[from] toml::ser::Error),
-    #[error("mod `{0}` already exists")]
+    #[error("mod \"{0}\" already exists")]
     ModExists(String),
-    #[error("mod `{0}` not found")]
+    #[error("mod \"{0}\" not found")]
     ModNotFound(String),
-    #[error("profile `{0}` not found")]
+    #[error("profile \"{0}\" not found")]
     ProfileNotFound(String),
-    #[error("invalid id or name `{0}`")]
+    #[error("invalid id or name \"{0}\"")]
     InvalidId(String),
     #[error("the mod contains no files")]
     EmptyMod,
@@ -69,7 +69,7 @@ pub enum StoreError {
     Symlink(PathBuf),
     #[error("zip: {0}")]
     Zip(#[from] zip::result::ZipError),
-    #[error("archive entry `{0}` would be extracted outside the mod folder")]
+    #[error("archive entry \"{0}\" would be extracted outside the mod folder")]
     UnsafeEntry(String),
     #[error(transparent)]
     Path(#[from] RelPathError),

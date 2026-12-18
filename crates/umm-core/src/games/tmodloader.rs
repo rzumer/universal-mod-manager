@@ -202,7 +202,7 @@ impl Session {
                         (f.owner.as_str(), other.as_str())
                     };
                     return Err(CoreError::Invalid(format!(
-                        "mods `{a}` and `{b}` are both the tModLoader mod `{name}`: disable one"
+                        "mods \"{a}\" and \"{b}\" are both the tModLoader mod \"{name}\": disable one"
                     )));
                 }
                 // The same mod twice in one UMM mod: its first.

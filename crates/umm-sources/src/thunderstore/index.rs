@@ -289,12 +289,14 @@ struct ApiListing {
 /// downloaded by number.
 pub fn fetch_package(http: &dyn Http, full_name: &str) -> Result<FetchedPackage> {
     let (owner, name) = full_name.split_once('-').ok_or_else(|| {
-        SourceError::Invalid(format!("`{full_name}` is not a package name (Owner-Name)"))
+        SourceError::Invalid(format!(
+            "\"{full_name}\" is not a package name (Owner-Name)"
+        ))
     })?;
     let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
     if !ok(owner) || !ok(name) {
         return Err(SourceError::Invalid(format!(
-            "`{full_name}` is not a package name (Owner-Name)"
+            "\"{full_name}\" is not a package name (Owner-Name)"
         )));
     }
     let body = http

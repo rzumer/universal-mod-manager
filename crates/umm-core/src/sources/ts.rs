@@ -160,7 +160,7 @@ impl Session {
         let eco = self.ecosystem(false)?;
         if eco.community(&community).is_none() {
             return Err(CoreError::Invalid(format!(
-                "Thunderstore has no community `{community}`"
+                "Thunderstore has no community \"{community}\""
             )));
         }
         Ok((def, community, eco))
@@ -1415,7 +1415,7 @@ impl Session {
                 .is_some_and(|t| t.full_name.eq_ignore_ascii_case(&pkg.full_name));
             if !same {
                 return Err(CoreError::Invalid(format!(
-                    "a mod with the id `{mod_id}` is already stored and is not {}; remove or rename it first",
+                    "a mod with the id \"{mod_id}\" is already stored and is not {}; remove or rename it first",
                     pkg.full_name
                 )));
             }

@@ -191,7 +191,7 @@ fn profile_and_import_round_trip() {
     let diag = ok(&fx, "diagnostics", json!({"game": "ipc-game"}));
     let diag = diag.as_str().unwrap();
     assert!(
-        diag.starts_with("UMM ") && diag.contains("Game `ipc-game`, game.toml:"),
+        diag.starts_with("UMM ") && diag.contains("Game \"ipc-game\", game.toml:"),
         "{diag}"
     );
     assert_eq!(
