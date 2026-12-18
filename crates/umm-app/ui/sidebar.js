@@ -13,7 +13,7 @@ import { openSettings, closeSettings } from "./settings.js";
 export function addGamesButton(cls) {
   return h(
     "button",
-    { class: cls, title: "Add games Steam, GOG Galaxy or the Epic Games Launcher has installed, or a game from its folder", onclick: () => addGames() },
+    { class: cls, onclick: () => addGames() },
     "+ Add games...",
   );
 }
