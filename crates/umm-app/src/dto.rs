@@ -1144,6 +1144,8 @@ pub struct WorkshopItemDto {
     pub folder: Option<String>,
     pub size: u64,
     pub updated_unix: u64,
+    /// When it was last updated on the Workshop; 0 when unknown.
+    pub newest_unix: u64,
     pub update_pending: bool,
     /// Absent when Steam does not show it (removed, private) or could not be reached.
     pub title: Option<String>,
@@ -1314,6 +1316,7 @@ impl From<umm_core::workshop::WorkshopList> for WorkshopListDto {
                 .into_iter()
                 .map(|i| {
                     let update_pending = i.update_pending();
+                    let newest_unix = i.newest_unix();
                     let d = i.details;
                     WorkshopItemDto {
                         added: i.added,
@@ -1324,6 +1327,7 @@ impl From<umm_core::workshop::WorkshopList> for WorkshopListDto {
                         folder: i.folder.map(|f| f.display().to_string()),
                         size: i.size,
                         updated_unix: i.updated_unix,
+                        newest_unix,
                         update_pending,
                         title: d.as_ref().map(|d| d.title.clone()),
                         description: d
@@ -1475,6 +1479,23 @@ impl From<umm_core::TsPackageDeps> for TsPackageDepsDto {
     }
 }
 
+/// What Thunderstore's list says of a package; see `umm_core::TsListing`.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TsListingDto {
+    pub full_name: String,
+    pub updated: String,
+}
+
+impl From<umm_core::TsListing> for TsListingDto {
+    fn from(l: umm_core::TsListing) -> Self {
+        TsListingDto {
+            full_name: l.full_name,
+            updated: l.updated,
+        }
+    }
+}
+
 /// What a mod's site says about it; see `umm_core::ModAbout`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -1482,6 +1503,8 @@ pub struct ModAboutDto {
     pub description: Option<String>,
     /// `plain` or `bbcode`.
     pub format: &'static str,
+    /// When it was last updated there: Unix seconds, or ISO 8601 text.
+    pub updated: Option<umm_core::SiteTime>,
     pub requires: Option<Vec<ModRequirementDto>>,
     pub problem: Option<String>,
 }
@@ -1499,6 +1522,7 @@ impl From<umm_core::ModAbout> for ModAboutDto {
     fn from(a: umm_core::ModAbout) -> Self {
         ModAboutDto {
             description: a.description,
+            updated: a.updated,
             format: match a.format {
                 umm_core::TextFormat::Plain => "plain",
                 umm_core::TextFormat::BbCode => "bbcode",

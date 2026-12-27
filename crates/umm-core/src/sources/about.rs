@@ -5,6 +5,7 @@
 //! A site's tab shows the same of a mod not installed (see [`Session::site_mod_about`]).
 
 use crate::{Result, Session};
+use serde::Serialize;
 use umm_store::ModMeta;
 
 /// How a description is written.
@@ -16,11 +17,30 @@ pub enum TextFormat {
     BbCode,
 }
 
+/// When something changed, as its site writes it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum SiteTime {
+    /// Seconds since 1970.
+    Unix(u64),
+    /// ISO 8601.
+    Iso(String),
+}
+
+impl SiteTime {
+    /// `None` for 0: the site did not say.
+    fn unix(t: u64) -> Option<Self> {
+        (t > 0).then_some(SiteTime::Unix(t))
+    }
+}
+
 /// A mod's description and requirements, as its site gives them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ModAbout {
     pub description: Option<String>,
     pub format: TextFormat,
+    /// When the mod was last updated on its site.
+    pub updated: Option<SiteTime>,
     /// The mods it needs, when its site lists them (Nexus Mods, GameBanana, mod.io); `None` when it does not say
     /// or could not be asked.
     pub requires: Option<Vec<Requirement>>,
@@ -122,17 +142,18 @@ impl Session {
             ..ModAbout::default()
         };
         let read = game_id.and_then(|gid| {
-            let description = self.graph().mod_description(gid, mod_id)?;
-            Ok((gid, description))
+            let page = self.graph().mod_page(gid, mod_id)?;
+            Ok((gid, page))
         });
-        let (gid, description) = match read {
+        let (gid, page) = match read {
             Ok(r) => r,
             Err(e) => {
                 about.problem = Some(e.to_string());
                 return Ok(about);
             }
         };
-        about.description = text(description);
+        about.description = text(page.description);
+        about.updated = text(page.updated_at).map(SiteTime::Iso);
         match self.nexus_requirements(id, domain, gid, mod_id) {
             Ok(reqs) => {
                 let reqs = super::requires::from_nexus(reqs);
@@ -173,6 +194,7 @@ impl Session {
         let mods = umm_store::list_mods(&self.data.game(id))?;
         Ok(ModAbout {
             description: text(Some(d.text)),
+            updated: SiteTime::unix(d.summary.updated),
             requires: Some(requirements(reqs, |m| {
                 mods.iter()
                     .find(|x| x.gamebanana.as_ref().is_some_and(|x| x.mod_id == m))
@@ -204,6 +226,7 @@ impl Session {
         let mods = umm_store::list_mods(&self.data.game(id))?;
         Ok(ModAbout {
             description: text(Some(d.text)),
+            updated: SiteTime::unix(d.summary.updated),
             requires: Some(requirements(reqs, |m| {
                 mods.iter()
                     .find(|x| x.modio.as_ref().is_some_and(|x| x.mod_id == m))

@@ -274,8 +274,10 @@ button.icon-btn.active { color: var(--accent); }
 .details-title { flex: 1; min-width: 0; }
 .details-title h3 { margin: 0 0 2px; font-size: 16px; text-transform: none; letter-spacing: normal; color: var(--text); overflow-wrap: anywhere; }
 .details-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 2px; }
-.details-sec { margin-top: 18px; }
-.details-sec h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.details-sec, .details-field { margin-top: 18px; }
+.details-field { display: flex; align-items: baseline; gap: 10px; font-size: 13.5px; }
+.details-sec h4, .details-field h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.details-field h4 { margin: 0; }
 .details-sec p { margin: 0; }
 .dep-tree { list-style: none; margin: 0; padding: 0; }
 .dep-tree .dep-tree { margin-left: 3px; padding-left: 14px; border-left: 1px solid var(--border); }

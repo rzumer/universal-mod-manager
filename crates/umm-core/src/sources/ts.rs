@@ -90,6 +90,15 @@ pub struct TsLookup {
     pub review_status: Option<String>,
 }
 
+/// What the package list says of a package, beside its versions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TsListing {
+    /// `Owner-Name`.
+    pub full_name: String,
+    /// ISO 8601; empty when the list does not say.
+    pub updated: String,
+}
+
 /// A version of a Thunderstore package, offered to change to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TsVersionChoice {
@@ -201,6 +210,21 @@ impl Session {
         self.thunderstore_dir()
             .join("communities")
             .join(format!("{community}.json.gz"))
+    }
+
+    /// What the game's package list says now of the packages named (`Owner-Name`): when each was
+    /// last updated. Those not listed are left out.
+    pub fn ts_listings(&self, id: &str, names: &[String]) -> Result<Vec<TsListing>> {
+        let (packages, _) = self.ts_packages(id, false)?;
+        let wanted: HashSet<String> = names.iter().map(|n| n.to_lowercase()).collect();
+        Ok(packages
+            .iter()
+            .filter(|p| wanted.contains(&p.full_name.to_lowercase()))
+            .map(|p| TsListing {
+                full_name: p.full_name.clone(),
+                updated: p.updated.clone(),
+            })
+            .collect())
     }
 
     /// Thunderstore packages installed for the game, by `Owner-Name`.

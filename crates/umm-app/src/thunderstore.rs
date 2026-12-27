@@ -246,6 +246,22 @@ pub async fn ts_dependents(
     blocking(&state, move |s| s.ts_dependents(&game, &mod_id)).await
 }
 
+/// What Thunderstore's list says now of the packages named: when each was last updated.
+#[tauri::command]
+pub async fn ts_listings(
+    state: State<'_, AppState>,
+    game: String,
+    names: Vec<String>,
+) -> Res<Vec<TsListingDto>> {
+    blocking(&state, move |s| {
+        Ok(s.ts_listings(&game, &names)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
+    .await
+}
+
 /// The address of a package's page on thunderstore.io, built from the game's community and the
 /// package's `Owner-Name`, both checked.
 #[tauri::command]

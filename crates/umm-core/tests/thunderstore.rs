@@ -40,6 +40,7 @@ fn listing(mod_version: &str) -> String {
                        "dependencies": ["BepInEx-BepInExPack-5.4.2305"]}},
                      {{"version_number": "1.0.0", "dependencies": ["BepInEx-BepInExPack-5.4.2305"]}}]}},
       {{"name": "Old", "full_name": "Bob-Old", "owner": "Bob", "is_deprecated": true,
+        "date_updated": "2022-06-14T12:00:00Z",
         "versions": [{{"version_number": "0.1.0"}}]}},
       {{"name": "r2modman", "full_name": "ebkr-r2modman", "owner": "ebkr", "is_pinned": true,
         "categories": ["Tools"], "rating_score": 99,
@@ -350,6 +351,26 @@ fn a_pack_of_your_own_replaces_thunderstores_while_on() {
             .map(|f| f.owner.as_str())
     };
     assert_eq!(owner("winhttp.dll"), Some("bepinex-bepinexpack"));
+}
+
+#[test]
+fn the_list_says_when_each_package_was_updated() {
+    let tmp = tempfile::tempdir().unwrap();
+    let s = game(&tmp.path().join("data"), &tmp.path().join("game"), fake());
+    let names = ["bob-old", "Ann-Lantern_Tweaks", "Nobody-Nothing"].map(String::from);
+    let mut listed = s.ts_listings("test-quest", &names).unwrap();
+    listed.sort_by(|a, b| a.full_name.cmp(&b.full_name));
+    let listing = |name: &str, updated: &str| umm_core::TsListing {
+        full_name: name.into(),
+        updated: updated.into(),
+    };
+    assert_eq!(
+        listed,
+        [
+            listing("Ann-Lantern_Tweaks", ""),
+            listing("Bob-Old", "2022-06-14T12:00:00Z"),
+        ]
+    );
 }
 
 #[test]

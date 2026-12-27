@@ -347,8 +347,8 @@ fn an_installed_mods_description_and_requirements_are_read_from_nexus() {
         FakeHttp::default()
             .with_post(
                 GQL,
-                "{ description }",
-                r#"{"data": {"mod": {"description": "[b]Glow[/b] brightens.<br />"}}}"#,
+                "{ description updatedAt }",
+                r#"{"data": {"mod": {"description": "[b]Glow[/b] brightens.<br />", "updatedAt": "2026-05-01T10:00:00Z"}}}"#,
             )
             .with_post(GQL, "game(domainName", GAME)
             .with_post(GQL, "games(filter", GAMES)
@@ -386,6 +386,10 @@ fn an_installed_mods_description_and_requirements_are_read_from_nexus() {
         Some("[b]Glow[/b] brightens.<br />")
     );
     assert_eq!(about.format, TextFormat::BbCode);
+    assert_eq!(
+        about.updated,
+        Some(umm_core::SiteTime::Iso("2026-05-01T10:00:00Z".into()))
+    );
     assert_eq!(about.problem, None);
     // Dark is imported by hand, not from Nexus: UMM cannot tell it is the one required.
     let reqs = about.requires.unwrap();

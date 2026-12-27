@@ -47,7 +47,7 @@ pub use patching::weidu::{
 pub use placement::{PlacedFile, PlacementView};
 pub use runtime::SyncReport;
 pub use setup::LoaderChoice;
-pub use sources::about::{ModAbout, Requirement as ModRequirement, SiteMod, TextFormat};
+pub use sources::about::{ModAbout, Requirement as ModRequirement, SiteMod, SiteTime, TextFormat};
 pub use sources::downloads::{downloads_dir, DownloadWatch};
 pub use sources::gamebanana::{
     GbGame, GbGameInfo, GbItem, GbModFiles, GbPage, GbSearch, GbSort, GbUpdate, GbUpdateState,
@@ -69,8 +69,8 @@ pub use sources::requires::{RequirementIssue, SiteKind};
 pub use sources::share::{ProfileExport, ProfileImport};
 pub use sources::ts::{
     package_mod_id, DepIssue, DepProblem, InstalledPackage, PinConflict, PinConflictChoice,
-    TsDependency, TsInstallReport, TsItem, TsLookup, TsPackageDeps, TsPage, TsQuery, TsSort,
-    TsVersionChoice,
+    TsDependency, TsInstallReport, TsItem, TsListing, TsLookup, TsPackageDeps, TsPage, TsQuery,
+    TsSort, TsVersionChoice,
 };
 pub use sources::SiteInstallReport;
 pub use steam::{

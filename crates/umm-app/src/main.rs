@@ -83,6 +83,7 @@ macro_rules! umm_handlers {
             crate::thunderstore::ts_dependency_issues,
             crate::thunderstore::ts_dependency_graph,
             crate::thunderstore::ts_package_deps,
+            crate::thunderstore::ts_listings,
             commands::mod_about,
             commands::site_mod_about,
             crate::workshop::workshop_items,

@@ -154,6 +154,21 @@ function tsGraph() {
   return S.modGraph.byMod;
 }
 
+/// What Thunderstore's list says of a package now, `{ updated }`: `undefined` while
+/// it is read, and for one not listed. Those installed are read together.
+function listing(fullName) {
+  const installed = (S.details?.mods || []).map((m) => m.thunderstore).filter(Boolean);
+  const names = installed.includes(fullName) ? installed : [fullName];
+  const { data } = kept(`listing/${S.gameId}/${names === installed ? "" : fullName}`, () => api.tsListings(S.gameId, names));
+  return data?.find((l) => l.fullName.toLowerCase() === fullName.toLowerCase());
+}
+
+/// A time as a site gives it (Unix seconds, or ISO 8601 text) as a date; `null` for none.
+function dateOf(t) {
+  const d = t ? new Date(typeof t === "number" ? t * 1000 : t) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : null;
+}
+
 /// Copies the address of a mod's page (`read` gives it).
 async function copyUrl(read) {
   const url = await attempt(read);
@@ -295,6 +310,9 @@ function drawPanel(ctx, id, item, nav) {
       : pkg
         ? { open: () => api.openPackagePage(game, pkg), url: () => api.packagePageUrl(game, pkg) }
         : null;
+  // What Thunderstore's list says of it now.
+  const listed = pkg ? listing(pkg) : null;
+  let updated = wi ? wi.newestUnix || wi.timeUpdated || item?.ws?.timeUpdated : listed?.updated;
 
   // What it requires, what requires it, and its description, by where it came from.
   let requires;
@@ -421,6 +439,7 @@ function drawPanel(ctx, id, item, nav) {
       : kept(`${S.gameId}/${id}`, () => api.modAbout(S.gameId, id));
     const siteName = site ? SITE_NAMES[site] : m.nexusUrl ? "Nexus Mods" : m.gamebananaUrl ? "GameBanana" : "mod.io";
     const failed = a.error || a.data?.problem;
+    updated = a.data?.updated;
     const reqs = a.data?.requires;
     requires = !a.data && !a.error
       ? loading
@@ -460,6 +479,7 @@ function drawPanel(ctx, id, item, nav) {
   // Its config files: those plugins make appear on the game's first run.
   const configs = m && !wi ? kept(`configs/${S.gameId}/${S.profileName}/${id}`, () => api.modConfigs(S.gameId, S.profileName, id)).data : null;
 
+  const date = dateOf(updated);
   const panel = h(
     "aside",
     { class: "mod-details", "aria-label": `Details of ${name}` },
@@ -510,6 +530,7 @@ function drawPanel(ctx, id, item, nav) {
             ]
           : h("button", { class: "small ghost", onclick: () => startEdit(m) }, m.description ? "Edit name and description" : "Edit name, add a description"),
       ),
+    date && h("div", { class: "details-field" }, h("h4", {}, "Last updated"), h("span", { title: date.toLocaleString() }, date.toLocaleDateString())),
     requires && h("section", { class: "details-sec" }, h("h4", {}, "Requires"), requires),
     requiredBy && h("section", { class: "details-sec" }, h("h4", {}, "Required by"), requiredBy),
     description && h("section", { class: "details-sec" }, h("h4", {}, "Description"), description),

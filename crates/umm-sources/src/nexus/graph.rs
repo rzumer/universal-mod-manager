@@ -24,6 +24,18 @@ pub struct Game {
     pub mod_count: Option<u64>,
 }
 
+/// What a mod's page says of it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModPageText {
+    /// BBCode, with HTML line breaks.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// ISO 8601.
+    #[serde(default)]
+    pub updated_at: Option<String>,
+}
+
 /// A mod, as search lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -518,27 +530,19 @@ impl<'a> Graph<'a> {
         d.m.ok_or_else(|| Site::Nexus.not_found(format!("mod {mod_id}")))
     }
 
-    /// A mod's description, as its page shows it: BBCode, with HTML line breaks. `None` when
-    /// it has none.
-    pub fn mod_description(&self, game_id: u64, mod_id: u64) -> Result<Option<String>> {
-        #[derive(Deserialize)]
-        struct M {
-            #[serde(default)]
-            description: Option<String>,
-        }
+    /// A mod's description and when it was last updated, as its page shows them.
+    pub fn mod_page(&self, game_id: u64, mod_id: u64) -> Result<ModPageText> {
         #[derive(Deserialize)]
         struct D {
             #[serde(rename = "mod")]
-            m: Option<M>,
+            m: Option<ModPageText>,
         }
         let d: D = self.query(
-            "query($m: ID!, $g: ID!) { mod(modId: $m, gameId: $g) { description } }",
+            "query($m: ID!, $g: ID!) { mod(modId: $m, gameId: $g) { description updatedAt } }",
             json!({ "m": mod_id.to_string(), "g": game_id.to_string() }),
             "mod description",
         )?;
-        let m =
-            d.m.ok_or_else(|| Site::Nexus.not_found(format!("mod {mod_id}")))?;
-        Ok(m.description.filter(|t| !t.trim().is_empty()))
+        d.m.ok_or_else(|| Site::Nexus.not_found(format!("mod {mod_id}")))
     }
 
     /// The other mods a mod needs.
@@ -874,28 +878,19 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn reads_a_mods_description() {
+    fn reads_a_mods_page() {
         let http = FakeHttp::default().with_post(
             GRAPHQL_URL,
             "description",
-            r#"{"data": {"mod": {"description": "[b]SMAPI[/b] is the mod loader.<br />"}}}"#,
+            r#"{"data": {"mod": {"description": "[b]SMAPI[/b] is the mod loader.<br />",
+                                 "updatedAt": "2023-01-03T22:17:02Z"}}}"#,
         );
-        let g = Graph::new(&http, "0.2.0");
+        let page = Graph::new(&http, "0.2.0").mod_page(1303, 2400).unwrap();
         assert_eq!(
-            g.mod_description(1303, 2400).unwrap().as_deref(),
+            page.description.as_deref(),
             Some("[b]SMAPI[/b] is the mod loader.<br />")
         );
-        let http = FakeHttp::default().with_post(
-            GRAPHQL_URL,
-            "description",
-            r#"{"data": {"mod": {"description": "  "}}}"#,
-        );
-        assert_eq!(
-            Graph::new(&http, "0.2.0")
-                .mod_description(1303, 2400)
-                .unwrap(),
-            None
-        );
+        assert_eq!(page.updated_at.as_deref(), Some("2023-01-03T22:17:02Z"));
     }
 
     #[test]

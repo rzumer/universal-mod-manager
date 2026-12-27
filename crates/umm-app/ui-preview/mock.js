@@ -56,11 +56,11 @@ games["example-asi-game"].thunderstore = false;
 
 // A small Thunderstore community, with drawn icons (the preview has no network).
 const tsPackages = [
-  { fullName: "BepInEx-BepInExPack", icon: mockIcon("#7c3aed", "#ddd6fe"), owner: "BepInEx", name: "BepInExPack", description: "BepInEx pack for Mono Unity games. Preconfigured and ready to use.", categories: ["Libraries"], rating: 1048, downloads: 34_438_007, latest: "5.4.2305", size: 600_000, deps: [] },
-  { fullName: "Ann-Lantern_Tweaks", icon: mockIcon("#d97706", "#fde68a"), owner: "Ann", name: "Lantern_Tweaks", description: "Brighter, longer-lasting lanterns and a configurable flicker.", categories: ["Mods", "Client-side"], rating: 312, downloads: 1_204_331, latest: "1.2.0", size: 48_000, deps: ["BepInEx-BepInExPack", "Lib-CoreAPI"] },
-  { fullName: "Lib-CoreAPI", icon: mockIcon("#0891b2", "#a5f3fc"), owner: "Lib", name: "CoreAPI", description: "Shared networking and config helpers used by many mods.", categories: ["Libraries"], rating: 840, downloads: 9_874_002, latest: "2.0.1", size: 220_000, deps: ["BepInEx-BepInExPack"] },
-  { fullName: "Bob-Quiet_Footsteps", icon: mockIcon("#16a34a", "#bbf7d0"), owner: "Bob", name: "Quiet_Footsteps", description: "Makes footsteps quieter in the fog.", categories: ["Audio", "Client-side"], rating: 95, downloads: 402_118, latest: "0.4.0", size: 12_000, deps: ["BepInEx-BepInExPack"] },
-  { fullName: "Old-Map_Pins", icon: mockIcon("#dc2626", "#fecaca"), owner: "Old", name: "Map_Pins", description: "Pins on the map. Replaced by the base game's own pins.", categories: ["Mods"], rating: 40, downloads: 88_000, latest: "1.0.3", size: 30_000, deps: [], deprecated: true },
+  { fullName: "BepInEx-BepInExPack", updated: "2025-11-02T10:12:00Z", icon: mockIcon("#7c3aed", "#ddd6fe"), owner: "BepInEx", name: "BepInExPack", description: "BepInEx pack for Mono Unity games. Preconfigured and ready to use.", categories: ["Libraries"], rating: 1048, downloads: 34_438_007, latest: "5.4.2305", size: 600_000, deps: [] },
+  { fullName: "Ann-Lantern_Tweaks", updated: "2026-10-18T18:40:21.120000Z", icon: mockIcon("#d97706", "#fde68a"), owner: "Ann", name: "Lantern_Tweaks", description: "Brighter, longer-lasting lanterns and a configurable flicker.", categories: ["Mods", "Client-side"], rating: 312, downloads: 1_204_331, latest: "1.2.0", size: 48_000, deps: ["BepInEx-BepInExPack", "Lib-CoreAPI"] },
+  { fullName: "Lib-CoreAPI", updated: "2026-08-30T07:05:00Z", icon: mockIcon("#0891b2", "#a5f3fc"), owner: "Lib", name: "CoreAPI", description: "Shared networking and config helpers used by many mods.", categories: ["Libraries"], rating: 840, downloads: 9_874_002, latest: "2.0.1", size: 220_000, deps: ["BepInEx-BepInExPack"] },
+  { fullName: "Bob-Quiet_Footsteps", updated: "2024-03-09T21:30:00Z", icon: mockIcon("#16a34a", "#bbf7d0"), owner: "Bob", name: "Quiet_Footsteps", description: "Makes footsteps quieter in the fog.", categories: ["Audio", "Client-side"], rating: 95, downloads: 402_118, latest: "0.4.0", size: 12_000, deps: ["BepInEx-BepInExPack"] },
+  { fullName: "Old-Map_Pins", updated: "2022-06-14T12:00:00Z", icon: mockIcon("#dc2626", "#fecaca"), owner: "Old", name: "Map_Pins", description: "Pins on the map. Replaced by the base game's own pins.", categories: ["Mods"], rating: 40, downloads: 88_000, latest: "1.0.3", size: 30_000, deps: [], deprecated: true },
 ];
 const linkOurs = { ror2mm: false, nxm: false };
 // Workshop items seen while browsing, by id: what the list of the game's items shows of one
@@ -537,7 +537,7 @@ More text.` : "",
         if (status(games[game]).baseWorkshop) {
           items.push(item("2563309347", "Sharper Tiles", { base: true }), item("2563309348", "Night Palette", { base: true, folder: null, size: 0, updatedUnix: 0 }));
         }
-        return items.map((i) => ({ gone: false, base: false, ...i, added: !i.subscribed && named.has(i.id) }));
+        return items.map((i) => ({ newestUnix: i.updatedUnix, gone: false, base: false, ...i, added: !i.subscribed && named.has(i.id) }));
       })(),
     };
   },
@@ -1146,7 +1146,7 @@ More text.` : "",
     hits = [...hits].sort(by);
     const items = hits.slice(query.offset, query.offset + query.limit).map((p) => {
       const installed = tsInstalledVersion(game, p.fullName);
-      return { ...p, website: "", updated: "", installed, update: !!installed && tsNewer(p.latest, installed), modId: tsModId(p.fullName), deprecated: !!p.deprecated };
+      return { ...p, website: "", installed, update: !!installed && tsNewer(p.latest, installed), modId: tsModId(p.fullName), deprecated: !!p.deprecated };
     });
     const updates = tsPackages
       .map((p) => [p.fullName, tsInstalledVersion(game, p.fullName), p.latest])
@@ -1172,7 +1172,7 @@ More text.` : "",
   ts_refresh: () => true,
   ts_lookup: ({ name }) => {
     const listed = tsPackages.find((p) => p.fullName.toLowerCase() === name.toLowerCase());
-    if (listed) return { package: { ...listed, website: "", updated: "", installed: null, update: false, modId: tsModId(listed.fullName) }, listed: true, reviewStatus: null };
+    if (listed) return { package: { ...listed, website: "", installed: null, update: false, modId: tsModId(listed.fullName) }, listed: true, reviewStatus: null };
     if (name !== "BepInEx-BepInExPack_IL2CPP") throw `could not reach Thunderstore (https://thunderstore.io/api/experimental/package/${name.replace("-", "/")}/): 404 Not Found`;
     return {
       package: { fullName: name, owner: "BepInEx", name: "BepInExPack_IL2CPP", description: "BepInEx pack for IL2CPP x64 Unity games.", categories: [], rating: 5, downloads: 1_204_000, latest: "6.0.788", size: 0, icon: "", website: "", updated: "", installed: null, update: false, modId: tsModId(name), deprecated: false },
@@ -1261,6 +1261,8 @@ More text.` : "",
         };
       });
   },
+  // What the list says of packages now.
+  ts_listings: ({ names }) => tsPackages.filter((p) => names.includes(p.fullName)).map((p) => ({ fullName: p.fullName, updated: p.updated })),
   // One package of the list, installed or not, as the graph has it.
   ts_package_deps: ({ game, profile, fullName }) => {
     const m = (mods[game] || []).find((x) => x.thunderstore === fullName);
@@ -1292,17 +1294,18 @@ More text.` : "",
       return {
         description: `[b]${m.name}[/b]\n<br />${m.summary}\n<br />\n<br />Install it with UMM, then start the game.`,
         format: "bbcode",
+        updated: m.updatedAt,
         requires: f.requirements.map((r) => ({ name: r.name, modId: r.modId ? holding("nexusMod", r.modId) : null, url: r.url, notes: r.notes })),
         problem: null,
       };
     }
     if (site === "gamebanana") {
       const f = handlers.gb_files({ game, modId });
-      return { description: f.text, format: "plain", requires: f.requirements.map((r) => ({ name: r.name, modId: r.modId ? holding("gbMod", r.modId) : null, url: r.url, notes: null })), problem: null };
+      return { description: f.text, format: "plain", updated: gbMods.find((x) => x.modId === modId)?.updated, requires: f.requirements.map((r) => ({ name: r.name, modId: r.modId ? holding("gbMod", r.modId) : null, url: r.url, notes: null })), problem: null };
     }
     if (site === "modio") {
       const f = handlers.modio_files({ game, modId });
-      return { description: f.text, format: "plain", requires: f.requires.map((r) => ({ name: r.name, modId: r.installed, url: r.url, notes: null })), problem: null };
+      return { description: f.text, format: "plain", updated: modioMods.find((x) => x.modId === modId)?.updated, requires: f.requires.map((r) => ({ name: r.name, modId: r.installed, url: r.url, notes: null })), problem: null };
     }
     throw `UMM does not read mods' details from ${site}`;
   },
@@ -1314,17 +1317,18 @@ More text.` : "",
       return {
         description: "[b]Lantern Light[/b] makes lanterns light the fog around you.\n<br />\n<br />[size=4]Features[/size]\n<br />[list][*]Warmer light[*]A longer reach in fog[*]Works with [url=https://example.org/tweaks]Lantern Tweaks[/url][/list]\n<br />Needs Better Rocks for its stone lantern models.",
         format: "bbcode",
+        updated: "2026-09-12T08:00:00Z",
         requires: [
           { name: "Better Rocks", modId: "rock-textures", url: "https://www.nexusmods.com/exampleunitygame/mods/88", notes: "For the stone lantern models" },
           { name: "Unity Explorer", modId: null, url: "https://example.org/unity-explorer", notes: null },
         ],
         problem: null,
       };
-    if (m?.nexusMod) return { description: "Sharper rocks, cliffs and pebbles, at four times the resolution.", format: "bbcode", requires: [], problem: null };
-    if (m?.gbMod) return { description: "A GameBanana mod.\nWith two lines.", format: "plain", requires: null, problem: null };
+    if (m?.nexusMod) return { description: "Sharper rocks, cliffs and pebbles, at four times the resolution.", format: "bbcode", updated: "2025-05-20T08:00:00Z", requires: [], problem: null };
+    if (m?.gbMod) return { description: "A GameBanana mod.\nWith two lines.", format: "plain", updated: gbMods.find((x) => x.modId === m.gbMod)?.updated, requires: null, problem: null };
     if (m?.modioMod) {
       const requires = handlers.modio_files({ game, modId: m.modioMod }).requires.map((r) => ({ name: r.name, modId: r.installed, url: r.url, notes: null }));
-      return { description: modioMods.find((x) => x.modId === m.modioMod)?.summary || null, format: "plain", requires, problem: null };
+      return { description: modioMods.find((x) => x.modId === m.modioMod)?.summary || null, format: "plain", updated: modioMods.find((x) => x.modId === m.modioMod)?.updated, requires, problem: null };
     }
     return { description: null, format: "plain", requires: null, problem: null };
   },

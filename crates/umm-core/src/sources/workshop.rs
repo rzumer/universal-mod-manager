@@ -57,13 +57,16 @@ pub struct WorkshopItem {
 }
 
 impl WorkshopItem {
+    /// When the item was last updated on the Workshop, as far as UMM knows (Unix time); 0 when
+    /// nothing says.
+    pub fn newest_unix(&self) -> u64 {
+        let listed = self.details.as_ref().map_or(0, |d| d.time_updated);
+        listed.max(self.latest_unix).max(self.updated_unix)
+    }
+
     /// Steam has a newer version than the one downloaded (it downloads it on its own).
     pub fn update_pending(&self) -> bool {
-        let newest = self
-            .details
-            .as_ref()
-            .map_or(self.latest_unix, |d| d.time_updated.max(self.latest_unix));
-        self.folder.is_some() && self.updated_unix > 0 && newest > self.updated_unix
+        self.folder.is_some() && self.updated_unix > 0 && self.newest_unix() > self.updated_unix
     }
 }
 
