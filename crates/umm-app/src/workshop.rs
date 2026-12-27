@@ -82,6 +82,20 @@ pub async fn open_workshop_window<R: Runtime>(
     Ok(())
 }
 
+/// The address of a Workshop item's page on Steam's community site.
+#[tauri::command]
+pub async fn workshop_page_url(
+    state: State<'_, AppState>,
+    game: String,
+    item: String,
+    base: bool,
+) -> Res<String> {
+    blocking(&state, move |s| {
+        s.workshop_web_page(&game, Some(&item), base)
+    })
+    .await
+}
+
 /// Opens Steam's sign-in page in UMM's Steam Workshop window, going on to the game's
 /// Workshop once signed in. The user types into Steam's page; UMM never sees it.
 #[tauri::command]

@@ -178,7 +178,7 @@ export function modioTab(d) {
       chips: [it.mature && h("span", { class: "chip", title: "Marked as having mature content" }, "Mature")].filter(Boolean),
       text: it.summary,
       meta: [`${fmtCount(it.downloads)} downloads`, `${fmtCount(it.subscribers)} subscribers`, it.rating, it.updated && `updated ${fmtDate(it.updated)}`],
-      details: { key: `modio:${it.modId}`, site: "modio", siteId: it.modId, name: it.name, page: () => api.openLink(it.url) },
+      details: { key: `modio:${it.modId}`, site: "modio", siteId: it.modId, name: it.name, url: it.url },
       action: up
         ? h("button", { class: "small", disabled: locked, onclick: () => modioGet(it.modId, up.newFileId) }, `Update to ${up.newVersion}`)
         : it.installed.length

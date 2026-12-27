@@ -4,7 +4,7 @@ import { api } from "../api.js";
 import { loadHealth, refreshAll } from "../data.js";
 import { $, h } from "../dom.js";
 import { phaseLabel } from "../panel.js";
-import { modal } from "../modals.js";
+import { copyText, modal } from "../modals.js";
 import { S, attempt, toast } from "../state.js";
 import { toolActions } from "../tools.js";
 
@@ -77,17 +77,7 @@ async function importLoader(id) {
 /// log), or shows it to copy by hand when the clipboard refuses.
 async function copyDiagnostics() {
   const text = await attempt(() => api.diagnostics(S.gameId));
-  if (!text) return;
-  try {
-    await navigator.clipboard.writeText(text);
-    toast("Diagnostics copied: paste them into your issue", "ok");
-  } catch {
-    await modal({
-      title: "Diagnostics",
-      body: [h("p", {}, "Copy this into your issue:"), h("textarea", { class: "config-text", readonly: true, "aria-label": "Diagnostics" }, text)],
-      actions: [{ label: "Close", value: null, class: "primary", focus: true }],
-    });
-  }
+  if (text) await copyText(text, { title: "Diagnostics", done: "Diagnostics copied: paste them into your issue", hint: "Copy this into your issue:" });
 }
 
 /// Undoes the Workshop subscription changes a session left for this game, then checks again.

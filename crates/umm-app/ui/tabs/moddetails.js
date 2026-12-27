@@ -1,6 +1,7 @@
 import { api } from "../api.js";
-import { h, icon } from "../dom.js";
+import { h, icon, openMenu } from "../dom.js";
 import { iconImage, modIcon, workshopIcon, workshopId } from "../icons.js";
+import { copyText } from "../modals.js";
 import { bbcode } from "../richtext.js";
 import { S, attempt } from "../state.js";
 import { renderMain } from "../main.js";
@@ -41,7 +42,8 @@ export function closeDetails() {
 //
 // A mod of a site's list, as its tab gives it (`item`): `key`, unique in the tab; `site`
 // (`thunderstore`, `nexus`, `gamebanana` or `modio`) and `siteId`, its name or number there;
-// `name`, `by`, `version`, `image` and `page` (opens its page) as the list shows them; and
+// `name`, `by`, `version`, `image` and `url` (its page, but for a Thunderstore package or a
+// Workshop item, whose address UMM makes) as the list shows them; and
 // `id`, the installed mod it is when the tab knows (a Thunderstore package, a Workshop item as
 // `workshop:<n>`, with the item as listed in `ws`), whose own details then show.
 
@@ -150,6 +152,12 @@ function tsGraph() {
     });
   }
   return S.modGraph.byMod;
+}
+
+/// Copies the address of a mod's page (`read` gives it).
+async function copyUrl(read) {
+  const url = await attempt(read);
+  if (url) await copyText(url, { title: "Page URL", done: "URL copied" });
 }
 
 /// The Mods tab's lookups for the panel drawn last (see `detailsPanel`).
@@ -276,19 +284,17 @@ function drawPanel(ctx, id, item, nav) {
   const name = wi ? wsName(wi) : m ? m.name : item.name;
   const source = wi ? wsSite(wi) : site ? SITE_NAMES[site] : m.thunderstore ? "Thunderstore" : m.nexusUrl ? "Nexus Mods" : m.gamebananaUrl ? "GameBanana" : m.modioUrl ? "mod.io" : "Imported from a file";
   const version = wi ? null : m ? m.version : item.version;
-  const page = item?.page
-    ? item.page
-    : wi
-    ? () => api.openWorkshopWindow(S.gameId, wi.id)
-    : m.nexusUrl
-      ? () => api.openLink(m.nexusUrl)
-      : m.gamebananaUrl
-        ? () => api.openLink(m.gamebananaUrl)
-      : m.modioUrl
-        ? () => api.openLink(m.modioUrl)
-        : m.thunderstore
-          ? () => api.openPackagePage(S.gameId, m.thunderstore)
-          : null;
+  // Its page: what opens it, and its address.
+  const web = m ? m.nexusUrl || m.gamebananaUrl || m.modioUrl : item?.url;
+  const pkg = m ? m.thunderstore : site === "thunderstore" ? item.siteId : null;
+  const game = S.gameId;
+  const page = wi
+    ? { open: () => api.openWorkshopWindow(game, wi.id, wi.base), url: () => api.workshopPageUrl(game, wi.id, wi.base) }
+    : web
+      ? { open: () => api.openLink(web), url: async () => web }
+      : pkg
+        ? { open: () => api.openPackagePage(game, pkg), url: () => api.packagePageUrl(game, pkg) }
+        : null;
 
   // What it requires, what requires it, and its description, by where it came from.
   let requires;
@@ -469,7 +475,24 @@ function drawPanel(ctx, id, item, nav) {
       ),
       h("button", { class: "icon-btn", title: "Close (Esc)", "aria-label": "Close the details", onclick: nav.close }, "×"),
     ),
-    page && h("div", { class: "details-chips" }, h("button", { class: "small ghost", onclick: () => attempt(page) }, `Open on ${wi ? "the Workshop" : source}`, " ↗")),
+    page &&
+      h(
+        "div",
+        { class: "details-chips" },
+        h(
+          "button",
+          {
+            class: "small ghost",
+            onclick: () => attempt(page.open),
+            oncontextmenu: (ev) => {
+              ev.preventDefault();
+              openMenu(ev.clientX, ev.clientY, [{ label: "Copy URL", run: () => copyUrl(page.url) }]);
+            },
+          },
+          `Open on ${wi ? "the Workshop" : source}`,
+          " ↗",
+        ),
+      ),
     configs?.length > 0 &&
       h(
         "div",

@@ -137,7 +137,7 @@ export function gbTab(d) {
       text: it.category,
       meta: [`${fmtCount(it.likes)} likes`, `${fmtCount(it.views)} views`, it.updated && `updated ${fmtDate(it.updated)}`],
       dim: it.obsolete,
-      details: { key: `gb:${it.modId}`, site: "gamebanana", siteId: it.modId, name: it.name, page: () => api.openLink(it.url) },
+      details: { key: `gb:${it.modId}`, site: "gamebanana", siteId: it.modId, name: it.name, url: it.url },
       action: up
         ? h("button", { class: "small", disabled: locked, onclick: () => gbGet(it.modId, up[0].newFileId) }, `Update to ${up[0].newVersion}`)
         : it.installed.length

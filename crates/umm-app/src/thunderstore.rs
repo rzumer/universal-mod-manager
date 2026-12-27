@@ -246,16 +246,15 @@ pub async fn ts_dependents(
     blocking(&state, move |s| s.ts_dependents(&game, &mod_id)).await
 }
 
-/// Opens a package's page on thunderstore.io in the default browser. The address is built
-/// here from the game's community and the package's `Owner-Name`, both checked, so the
-/// webview cannot open anything else.
+/// The address of a package's page on thunderstore.io, built from the game's community and the
+/// package's `Owner-Name`, both checked.
 #[tauri::command]
-pub async fn open_package_page(
+pub async fn package_page_url(
     state: State<'_, AppState>,
     game: String,
     full_name: String,
-) -> Res<()> {
-    let url = blocking(&state, move |s| {
+) -> Res<String> {
+    blocking(&state, move |s| {
         let def = s.def(&game)?.def;
         let community = def.community().ok_or_else(|| {
             umm_core::CoreError::Invalid(format!("{} has no Thunderstore community", def.name))
@@ -275,6 +274,16 @@ pub async fn open_package_page(
             "https://thunderstore.io/c/{community}/p/{owner}/{name}/"
         ))
     })
-    .await?;
-    open_url(&url)
+    .await
+}
+
+/// Opens a package's page on thunderstore.io in the default browser. The address is built
+/// here (see `package_page_url`), so the webview cannot open anything else.
+#[tauri::command]
+pub async fn open_package_page(
+    state: State<'_, AppState>,
+    game: String,
+    full_name: String,
+) -> Res<()> {
+    open_url(&package_page_url(state, game, full_name).await?)
 }

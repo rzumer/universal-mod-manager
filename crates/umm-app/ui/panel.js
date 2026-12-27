@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { changeInstall, deleteProfile, newProfile, renameProfile } from "./actions.js";
 import { launch } from "./session.js";
 import { SITES, addSite, loadGame, loadHealth, loadPlan, siteShown, workshopShown } from "./data.js";
-import { h, icon } from "./dom.js";
+import { h, icon, openMenu } from "./dom.js";
 import { S, attempt } from "./state.js";
 import { loadConfigs } from "./tabs/configs.js";
 import { loadGb } from "./tabs/gamebanana.js";
@@ -179,34 +179,6 @@ export function tabs() {
 
 /// The "+ Mod site" menu: the sites the game has no tab for, one picked adding its tab.
 function siteMenu(button, sites) {
-  document.querySelector(".menu")?.remove();
   const r = button.getBoundingClientRect();
-  const close = () => {
-    menu.remove();
-    document.removeEventListener("pointerdown", outside, true);
-    document.removeEventListener("keydown", escape, true);
-  };
-  const outside = (e) => !menu.contains(e.target) && close();
-  const escape = (e) => e.key === "Escape" && close();
-  const menu = h(
-    "div",
-    { class: "menu", role: "menu", style: `top: ${r.bottom + 4}px; left: ${r.left}px` },
-    sites.map(([id, label]) =>
-      h(
-        "button",
-        {
-          role: "menuitem",
-          onclick: () => {
-            close();
-            addSite(id);
-          },
-        },
-        label,
-      ),
-    ),
-  );
-  document.body.append(menu);
-  document.addEventListener("pointerdown", outside, true);
-  document.addEventListener("keydown", escape, true);
-  menu.querySelector("button")?.focus();
+  openMenu(r.left, r.bottom + 4, sites.map(([id, label]) => ({ label, run: () => addSite(id) })));
 }

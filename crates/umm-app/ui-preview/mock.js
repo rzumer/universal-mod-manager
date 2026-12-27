@@ -549,6 +549,7 @@ More text.` : "",
     return q.get("workshop") !== "none";
   },
   open_workshop_window: () => null,
+  workshop_page_url: ({ item }) => `https://steamcommunity.com/sharedfiles/filedetails/?id=${item}`,
   // A sample collection, against the profile: one item removed from the Workshop, one of
   // another game's, and (after adding it once) one added since and one dropped.
   workshop_collection: async ({ game, profile, collection }) => {
@@ -1072,6 +1073,7 @@ More text.` : "",
     throw "The preview cannot move folders. In the app, UMM moves its data and restarts.";
   },
   open_package_page: () => {},
+  package_page_url: ({ fullName }) => `https://thunderstore.io/c/example/p/${fullName.replace("-", "/")}/`,
   quit_anyway: () => {},
   // The list comes at once; each game's folder (engine, loaders) after, as in the app.
   steam_games: () => {

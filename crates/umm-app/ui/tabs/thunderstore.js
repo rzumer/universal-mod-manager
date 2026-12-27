@@ -303,7 +303,6 @@ export function tsTab(d) {
         site: "thunderstore",
         siteId: it.fullName,
         name: it.name.replaceAll("_", " "),
-        page: () => api.openPackagePage(g.id, it.fullName),
         // Installed: its own details, as the Mods tab shows them.
         id: (d.mods || []).find((m) => m.thunderstore?.toLowerCase() === it.fullName.toLowerCase())?.id || null,
       },

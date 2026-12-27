@@ -310,7 +310,7 @@ export function nexusTab(d) {
       version: it.version,
       text: bbcode(it.summary, { inline: true }),
       meta: [`${fmtCount(it.downloads)} downloads`, `${fmtCount(it.endorsements)} endorsements`, it.category, it.updatedAt && `updated ${it.updatedAt.slice(0, 10)}`],
-      details: { key: `nexus:${it.modId}`, site: "nexus", siteId: it.modId, name: it.name, page: () => api.openLink(it.url) },
+      details: { key: `nexus:${it.modId}`, site: "nexus", siteId: it.modId, name: it.name, url: it.url },
       action: up
         ? h("button", { class: "small", disabled: locked, onclick: () => nexusGet(N.game.domain, it.modId, up[0].newFileId, it.name) }, `Update to ${up[0].newVersion}`)
         : it.installed.length

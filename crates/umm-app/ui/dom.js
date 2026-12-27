@@ -65,6 +65,55 @@ export const ICONS = {
 
 export const icon = (name) => h("span", { class: "icon", html: ICONS[name] });
 
+let closeMenu = null;
+
+/// Opens a menu at a place in the window, moved to stay inside it: `items` are
+/// `{ label, run }`. A click elsewhere, Esc or scrolling closes it; one is open at a time.
+export function openMenu(x, y, items) {
+  closeMenu?.();
+  const back = document.activeElement;
+  const close = () => {
+    menu.remove();
+    document.removeEventListener("pointerdown", outside, true);
+    document.removeEventListener("keydown", escape, true);
+    document.removeEventListener("scroll", close, true);
+    closeMenu = null;
+  };
+  const outside = (e) => !menu.contains(e.target) && close();
+  const escape = (e) => {
+    if (e.key !== "Escape") return;
+    // Only the menu closes, not what is behind it.
+    e.stopPropagation();
+    close();
+    if (back?.isConnected) back.focus();
+  };
+  const menu = h(
+    "div",
+    { class: "menu", role: "menu" },
+    items.map(({ label, run }) =>
+      h(
+        "button",
+        {
+          role: "menuitem",
+          onclick: () => {
+            close();
+            run();
+          },
+        },
+        label,
+      ),
+    ),
+  );
+  document.body.append(menu);
+  menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - menu.offsetHeight - 4))}px`;
+  closeMenu = close;
+  document.addEventListener("pointerdown", outside, true);
+  document.addEventListener("keydown", escape, true);
+  document.addEventListener("scroll", close, true);
+  menu.querySelector("button")?.focus();
+}
+
 /// A card with a title, a line of text and a button (the Actions tab's, banners').
 export function action(title, text, label, fn, disabled, danger = false) {
   return h(

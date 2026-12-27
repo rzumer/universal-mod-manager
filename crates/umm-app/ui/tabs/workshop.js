@@ -167,7 +167,7 @@ export function workshopTab(d) {
   const playingHere = S.session.phase !== "idle" && S.session.game === g.id;
   const open = (item) => attempt(() => api.openWorkshopWindow(g.id, item, W.base));
   // An item's details beside the list: what it requires, and its description.
-  const details = (i) => ({ key: `workshop:${i.id}`, id: `workshop:${i.id}`, ws: { ...i, base: W.base }, name: i.title || `Item ${i.id}`, page: () => api.openWorkshopWindow(g.id, i.id, W.base) });
+  const details = (i) => ({ key: `workshop:${i.id}`, id: `workshop:${i.id}`, ws: { ...i, base: W.base }, name: i.title || `Item ${i.id}` });
   // Subscribed: the items Steam has on this machine, filtered here; otherwise the Workshop.
   const search = () => (W.subscribedOnly ? renderMain() : loadWorkshopBrowse(false));
   const set = (key) => (v) => {

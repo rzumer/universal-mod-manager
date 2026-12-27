@@ -1,4 +1,5 @@
 import { $, h } from "./dom.js";
+import { toast } from "./state.js";
 
 // ---------- modals ----------
 
@@ -38,6 +39,20 @@ export function modal({ title, body, actions }) {
 }
 
 /// `text`: a paragraph, or the body's elements as they are.
+/// Copies text and says so (`done`), or shows it to copy by hand when the clipboard refuses.
+export async function copyText(text, { title, done, hint = "Copy this:" }) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(done, "ok");
+  } catch {
+    await modal({
+      title,
+      body: [h("p", {}, hint), h("textarea", { class: "config-text", readonly: true, "aria-label": title }, text)],
+      actions: [{ label: "Close", value: null, class: "primary", focus: true }],
+    });
+  }
+}
+
 export const confirmModal = (title, text, okLabel, danger = false) =>
   modal({
     title,
