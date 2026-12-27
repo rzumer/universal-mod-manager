@@ -77,7 +77,7 @@ async function importLoader(id) {
 /// log), or shows it to copy by hand when the clipboard refuses.
 async function copyDiagnostics() {
   const text = await attempt(() => api.diagnostics(S.gameId));
-  if (text) await copyText(text, { title: "Diagnostics", done: "Diagnostics copied: paste them into your issue", hint: "Copy this into your issue:" });
+  if (text) await copyText(text, { title: "Diagnostics", done: "Copied diagnostics", hint: "Copy this into your issue:" });
 }
 
 /// Undoes the Workshop subscription changes a session left for this game, then checks again.
