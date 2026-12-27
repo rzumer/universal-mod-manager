@@ -10,7 +10,6 @@ use crate::{CoreError, Result, Session};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use umm_deploy::GameLock;
 use umm_deploy::{Plan, PlannedFile};
 use umm_gamedef::{CompiledDef, GameDef, RelPath};
 use umm_store::fsutil::{hash_file, IoCtx};
@@ -114,41 +113,6 @@ impl Session {
     /// as files unless chosen otherwise for a mod.
     pub fn zip_mods(&self, game_id: &str) -> Result<Option<String>> {
         Ok(self.zip_folder(&self.def(game_id)?.def))
-    }
-
-    /// The folder UMM deploys the game's mods into as zips when its definition does not say:
-    /// for a game it knows loads mods so.
-    pub fn zip_mods_default(&self, game_id: &str) -> Result<Option<String>> {
-        Ok(crate::games::integration(&self.def(game_id)?.def)
-            .and_then(|g| g.zip_mods())
-            .map(String::from))
-    }
-
-    /// Sets the folder the game's mods go into as zips (`Some("")`: deployed as files), or
-    /// leaves it to what UMM knows of the game (`None`). Refused while mods are deployed.
-    pub fn set_zip_mods(&self, game_id: &str, folder: Option<&str>) -> Result<GameDef> {
-        let folder = folder.map(|f| f.trim().replace('\\', "/"));
-        if let Some(f) = folder.as_deref().filter(|f| !f.is_empty()) {
-            let check = f
-                .strip_prefix('@')
-                .map_or(f, |r| r.split_once('/').map_or("", |x| x.1));
-            if !check.is_empty() {
-                RelPath::parse(check).map_err(|e| {
-                    CoreError::Invalid(format!("the folder \"{f}\" for mods' zips: {e}"))
-                })?;
-            }
-        }
-        let game = self.data.game(game_id);
-        game.ensure()?;
-        {
-            let _lock = GameLock::acquire(&game)?;
-            if game.journal_path().exists() {
-                return Err(CoreError::Deployed(game_id.into()));
-            }
-        }
-        self.edit_game_file(game_id, |text, origin| {
-            umm_gamedef::edit::set_zip_mods(text, origin, folder.as_deref())
-        })
     }
 
     /// Each mod on in the profile, as zips in the game's mods folder in place of its files.

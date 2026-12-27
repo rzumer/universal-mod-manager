@@ -48,7 +48,6 @@ macro_rules! umm_handlers {
             commands::allow_replace,
             commands::set_install_path,
             commands::set_helpers,
-            commands::set_zip_mods,
             commands::match_site_pages,
             commands::open_frosty,
             commands::launch,

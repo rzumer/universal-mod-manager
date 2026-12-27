@@ -278,12 +278,6 @@ pub struct GameDetails {
     pub frosty_exe: Option<String>,
     /// The tools UMM can get (WeiDU, me3, Frosty Mod Manager), by id.
     pub tools: std::collections::BTreeMap<&'static str, crate::tools::ToolDto>,
-    /// The folder each mod is deployed into as a zip, for a game that loads mods as
-    /// archives; `None`: as files.
-    pub zip_mods: Option<String>,
-    /// Whether that is UMM's own choice for the game (not set in its definition), and the
-    /// folder UMM would use for it.
-    pub zip_mods_default: Option<String>,
 }
 
 #[derive(Serialize)]

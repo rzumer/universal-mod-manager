@@ -109,8 +109,7 @@ pub async fn game_details(state: State<'_, AppState>, game: String) -> Res<GameD
         let mut in_profiles = s.mod_profiles(&game)?;
         // A game whose mods are deployed as zips: a placement UMM guessed for its files loose
         // in the game folder means nothing.
-        let zip_mods = s.zip_mods(&game)?;
-        let zips = zip_mods.is_some();
+        let zips = s.zip_mods(&game)?.is_some();
         Ok(GameDetails {
             game: g,
             profiles: s.profiles(&game),
@@ -136,8 +135,6 @@ pub async fn game_details(state: State<'_, AppState>, game: String) -> Res<GameD
                 .unwrap_or_default(),
             frosty_mods: s.has_frosty_mods(&game)?,
             frosty_exe: s.frosty_exe().map(|p| p.display().to_string()),
-            zip_mods,
-            zip_mods_default: s.zip_mods_default(&game)?,
             tools: umm_core::Tool::ALL
                 .into_iter()
                 .map(|t| (t.id(), t.into()))
@@ -345,21 +342,6 @@ pub async fn open_frosty(state: State<'_, AppState>) -> Res<()> {
 #[tauri::command]
 pub async fn match_site_pages(state: State<'_, AppState>, game: String) -> Res<Vec<&'static str>> {
     blocking(&state, move |s| s.match_site_pages(&game)).await
-}
-
-/// Sets the folder each mod is deployed into as a zip (`""`: as files; `None`: as UMM knows
-/// the game): the folder now used, if any.
-#[tauri::command]
-pub async fn set_zip_mods(
-    state: State<'_, AppState>,
-    game: String,
-    folder: Option<String>,
-) -> Res<Option<String>> {
-    blocking(&state, move |s| {
-        s.set_zip_mods(&game, folder.as_deref())?;
-        s.zip_mods(&game)
-    })
-    .await
 }
 
 /// Sets the programs started with the game (full paths, in order): the list kept.

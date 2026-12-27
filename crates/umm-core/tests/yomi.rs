@@ -167,6 +167,19 @@ fn any_game_can_have_its_mods_deployed_as_zips() {
     );
     s.set_install_path("g", &root).unwrap();
     assert_eq!(s.zip_mods("g").unwrap(), None);
+    // As the user edits it in game.toml, the rest of the file as it is.
+    let set_zip_mods = |folder: &str| {
+        let path = s.data().game("g").def_path();
+        let text = fs::read_to_string(&path).unwrap();
+        let rest: Vec<&str> = text
+            .lines()
+            .filter(|l| !l.starts_with("zip_mods"))
+            .collect();
+        write(
+            &path,
+            format!("zip_mods = \"{folder}\"\n{}\n", rest.join("\n")),
+        );
+    };
     let src = tmp.path().join("src");
     write(&src.join("Wrap/pack/data.bin"), "data");
     write(&src.join("Wrap/readme.txt"), "read me");
@@ -208,8 +221,9 @@ fn any_game_can_have_its_mods_deployed_as_zips() {
     assert!(loose.iter().all(|f| !f.ends_with(".zip")), "{loose:?}");
 
     // Zips by default, in a folder: the whole mod, unless chosen otherwise.
-    assert!(s.set_zip_mods("g", Some("../out")).is_err());
-    s.set_zip_mods("g", Some("Content/Paks")).unwrap();
+    set_zip_mods("../out");
+    assert!(s.plan("g", DEFAULT_PROFILE).is_err());
+    set_zip_mods("Content/Paks");
     assert_eq!(s.zip_mods("g").unwrap().as_deref(), Some("Content/Paks"));
     let v = s.placement_view("g", "m", None).unwrap();
     assert_eq!(v.zip.as_deref(), Some("Content/Paks/m.zip"));
@@ -228,7 +242,7 @@ fn any_game_can_have_its_mods_deployed_as_zips() {
     s.revert("g", false, &mut Faults::none()).unwrap().unwrap();
 
     // The game's default back to files: the mod's own choice stays.
-    s.set_zip_mods("g", Some("")).unwrap();
+    set_zip_mods("");
     assert_eq!(s.zip_mods("g").unwrap(), None);
     assert_eq!(deployed(&s), ["Mods/m.zip"]);
 

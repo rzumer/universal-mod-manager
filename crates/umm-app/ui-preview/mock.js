@@ -123,8 +123,6 @@ const nexusMods = [
   { modId: 45, name: "Lantern Oil Never Runs Out", summary: "For those who would rather not count oil.", author: "Dee", version: "1.0", endorsements: 52, downloads: 3_301, updatedAt: "2023-01-01T00:00:00Z", category: "Cheats" },
 ];
 let nexusPending = null;
-/// Games whose mods are deployed as zips by default: the folder.
-const zipMods = {};
 
 /// What a mod from a mod site needs, as kept with it: `key` is the field of an installed mod
 /// holding its number on that site.
@@ -693,8 +691,6 @@ More text.` : "",
     frostyMods: q.has("frosty"),
     frostyExe: frostyExe,
     tools,
-    zipMods: zipMods[game] ?? null,
-    zipModsDefault: null,
   }),
   // The Unity game is found by its name on each site (unless `?nopick`, `?gbpick` or
   // `?modiopick`); the ASI game on none. mod.io needs a key to look it up.
@@ -715,10 +711,6 @@ More text.` : "",
       done.add("modio");
     }
     return status(games[game]).sites;
-  },
-  set_zip_mods: ({ game, folder }) => {
-    zipMods[game] = folder || null;
-    return zipMods[game];
   },
   open_frosty: () => null,
   set_helpers: ({ game, helpers: list }) => {
@@ -810,11 +802,10 @@ More text.` : "",
   placement_view: ({ game, id, placement }) => {
     const m = mods[game].find((x) => x.id === id);
     const files = modFiles[id] || ["Mod/plugin.dll", "Mod/readme.txt"];
-    const zipDefault = !!zipMods[game];
     const p = { ...(placement || m.placement || { root: "", target: "", skip: [], guessed: false, chosen: false }) };
-    // As a zip: chosen so, else the game's default (when not chosen as files).
-    const zipped = p.zip ?? (m.placement?.chosen ? m.placement.zip : undefined) ?? zipDefault;
-    if (zipped && !placement && !(m.placement?.chosen && m.placement.zip)) Object.assign(p, { root: "", target: zipMods[game] || "", skip: [] });
+    // As a zip: chosen so; the sample games' default is files.
+    const zipped = p.zip ?? (m.placement?.chosen ? m.placement.zip : undefined) ?? false;
+    if (zipped && !placement && !(m.placement?.chosen && m.placement.zip)) Object.assign(p, { root: "", target: "", skip: [] });
     p.zip = zipped;
     if (p.root && !files.some((f) => f.toLowerCase().startsWith(p.root.toLowerCase() + "/"))) throw `placement: the mod has no folder "${p.root}"`;
     if (p.target.includes("..")) throw `placement: game folder "${p.target}": the path leaves the folder it is relative to`;
@@ -829,9 +820,9 @@ More text.` : "",
       return { file: f, target: p.target ? `${p.target.replace(/\/$/, "")}/${rel}` : rel, note: null, skipped: false };
     });
     const loose = (modSuggestions[id] ??= { root: "", target: "", skip: [], guessed: false, chosen: false, ...(m.placement || {}), chosen: false });
-    const suggested = zipped ? { root: "", target: zipMods[game] || "", skip: [], guessed: false, chosen: false, zip: true } : { ...loose, zip: false };
+    const suggested = zipped ? { root: "", target: "", skip: [], guessed: false, chosen: false, zip: true } : { ...loose, zip: false };
     const zip = zipped ? `${p.target ? `${p.target.replace(/\/$/, "")}/` : ""}${id}.zip` : null;
-    return { placement: p, suggested, folders, gameFolders: ["BepInEx", "BepInEx/plugins", "Example_Data", "Example_Data/StreamingAssets", "MonoBleedingEdge", "mods"], files: placed, zip, zipDefault, zipFolder: zipMods[game] || null };
+    return { placement: p, suggested, folders, gameFolders: ["BepInEx", "BepInEx/plugins", "Example_Data", "Example_Data/StreamingAssets", "MonoBleedingEdge", "mods"], files: placed, zip, zipDefault: false, zipFolder: null };
   },
   config_files: ({ game }) => ({
     dir: String.raw`C:\Users\you\AppData\Roaming\umm\games\example-unity-game\runtime\Default`,
