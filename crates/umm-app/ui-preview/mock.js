@@ -1058,7 +1058,7 @@ More text.` : "",
   },
   open_folder: () => {},
   diagnostics: ({ game }) =>
-    `UMM 0.4.0 (preview) on windows x86_64\nData folder: C:\\Users\\you\\AppData\\Roaming\\umm\n\nGame "${game}", game.toml:\n(sample)\n\nLog (last lines):\n2026-11-29 12:00:00 UMM 0.4.0 started`,
+    `UMM 0.4.0 (preview) on windows x86_64\nData folder: C:\\Users\\you\\AppData\\Roaming\\umm\n\nGame "${game}", game.toml:\n(sample)\n\nFiles changed by the last deployment, since restored (profile "Default"): 2\n- added winhttp.dll (from bepinex)\n- replaced Example_Data/ui.bundle (from better-ui)\n\nLog (last lines):\n2026-11-29 12:00:00 UMM 0.4.0 started`,
   move_data_folder: async () => {
     await sleep(1500);
     throw "The preview cannot move folders. In the app, UMM moves its data and restarts.";

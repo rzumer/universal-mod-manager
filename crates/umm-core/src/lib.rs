@@ -1,5 +1,6 @@
 //! `Session`: the one API the CLI and the Tauri app both call.
 
+mod changes;
 mod config;
 mod digest;
 mod doctor;

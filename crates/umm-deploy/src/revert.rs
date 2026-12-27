@@ -1,16 +1,18 @@
 use crate::apply::tmp_path;
 use crate::journal::{Journal, Op, Phase};
 use crate::{DeployError, Faults};
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
 use std::path::Path;
 use umm_gamedef::{RelPath, IN_GAME_BACKUP_DIR};
 use umm_store::fsutil::{
-    dir_is_empty, hash_file, move_file, remove_empty_dirs, remove_file_force, IoCtx,
+    dir_is_empty, hash_file, move_file, read_json, remove_empty_dirs, remove_file_force,
+    write_json, IoCtx,
 };
 use umm_store::GameDir;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct RevertReport {
     /// Original game files put back.
     pub restored: usize,
@@ -32,6 +34,20 @@ pub struct RevertReport {
     /// Mods' settings files the game edited, saved into the profile's copy of them.
     pub saved_settings: Vec<String>,
     pub errors: Vec<String>,
+}
+
+/// A deployment undone, kept until the next one is, to tell what it changed.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Undone {
+    pub journal: Journal,
+    pub report: RevertReport,
+}
+
+impl Undone {
+    /// The game's last one; `None` when there is none, or it cannot be read.
+    pub fn load(game: &GameDir) -> Option<Undone> {
+        read_json(&game.last_deployment_path())
+    }
 }
 
 /// Undoes a journal. Each entry is checked against the disk rather than trusting the recorded
@@ -76,8 +92,14 @@ pub fn revert(
         return Err(DeployError::RevertIncomplete(Box::new(report)));
     }
     faults.tick()?;
+    // Only a record for the user: failing to keep it does not stop the restore.
+    let undone = Undone {
+        journal: journal.clone(),
+        report,
+    };
+    let _ = write_json(&game.last_deployment_path(), &undone);
     fs::remove_file(&jpath).ctx(|| format!("removing {}", jpath.display()))?;
-    Ok(report)
+    Ok(undone.report)
 }
 
 /// Moves what the game made while mods were deployed into the profile's store (`kept`), so

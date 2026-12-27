@@ -73,7 +73,7 @@ async function importLoader(id) {
   await refreshAll();
 }
 
-/// Copies what a bug report needs (versions, the game's definition, health, the end of UMM's
+/// Copies what a bug report needs (versions, the game's definition, health, the files deploying changed, the end of UMM's
 /// log), or shows it to copy by hand when the clipboard refuses.
 async function copyDiagnostics() {
   const text = await attempt(() => api.diagnostics(S.gameId));
@@ -153,7 +153,7 @@ export function healthTab() {
           },
           "Verify files",
         ),
-        h("button", { class: "ghost", onclick: copyDiagnostics, title: "Copies UMM's version, this game's definition and health, and the end of UMM's log, for a bug report." }, "Copy diagnostics"),
+        h("button", { class: "ghost", onclick: copyDiagnostics, title: "Copies UMM's version, this game's definition and health, the files its last deployment changed, and the end of UMM's log, for a bug report." }, "Copy diagnostics"),
       ),
     ),
     findings,

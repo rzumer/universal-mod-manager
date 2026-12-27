@@ -208,6 +208,47 @@ fn plan_resolves_priority_rules_and_protection() {
 }
 
 #[test]
+fn the_files_a_deployment_changed_are_listed_while_deployed_and_after() {
+    let fx = setup();
+    let changes = |max| fx.session.deployment_changes(GAME, max).unwrap();
+    assert_eq!(changes(100), None);
+
+    fx.deploy(&mut Faults::none()).unwrap();
+    let now = changes(100).unwrap();
+    assert!(
+        now.starts_with("Files changed by the current deployment (profile \"Default\"): "),
+        "{now}"
+    );
+    assert!(
+        now.contains("- replaced Data/ui.bundle (from mod-b)\n"),
+        "{now}"
+    );
+    assert!(
+        now.contains("- added Mods/mod-a/a.dll (from mod-a)\n"),
+        "{now}"
+    );
+
+    // The game changes a mod's file: set aside when restoring, which is listed.
+    fs::remove_file(fx.game_root.join("proxy.dll")).unwrap();
+    write(&fx.game_root.join("proxy.dll"), "changed");
+    fx.revert(&mut Faults::none()).unwrap().unwrap();
+    let after = changes(100).unwrap();
+    assert!(
+        after.starts_with("Files changed by the last deployment, since restored"),
+        "{after}"
+    );
+    assert!(
+        after.contains("- replaced Data/ui.bundle (from mod-b)\n"),
+        "{after}"
+    );
+    assert!(
+        after.contains("- on restore, quarantined (changed while deployed): proxy.dll"),
+        "{after}"
+    );
+    assert!(changes(2).unwrap().contains("\n- ... and "));
+}
+
+#[test]
 fn deploy_then_revert_restores_everything() {
     let fx = setup();
     let j = fx.deploy(&mut Faults::none()).unwrap();

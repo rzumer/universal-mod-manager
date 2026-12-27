@@ -281,6 +281,10 @@ impl GameDir {
     pub fn journal_path(&self) -> PathBuf {
         self.root.join("journal.json")
     }
+    /// The last deployment undone: its journal, and what undoing it did (see `umm_deploy::Undone`).
+    pub fn last_deployment_path(&self) -> PathBuf {
+        self.root.join("last-deployment.json")
+    }
     pub fn lock_path(&self) -> PathBuf {
         self.root.join("state.lock")
     }

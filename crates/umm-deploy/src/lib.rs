@@ -28,7 +28,7 @@ pub use plan::{
     build_plan, is_fbmod, Conflict, Plan, PlannedExternal, PlannedFile, PlannedIni, PlannedList,
     ProtectedFile, Skipped, FROSTY_REASON,
 };
-pub use revert::{revert, RevertReport};
+pub use revert::{revert, RevertReport, Undone};
 pub use setting::get as setting_value;
 
 use std::path::PathBuf;

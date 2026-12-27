@@ -518,8 +518,11 @@ pub async fn doctor(
     .await
 }
 
+/// How many changed files diagnostics list, so that they still fit in an issue.
+const MAX_CHANGES: usize = 300;
+
 /// What to attach to a bug report: UMM's version and system, the data folder, the game's
-/// definition and health checks, and the end of the log.
+/// definition and health checks, the files its deployment changed, and the end of the log.
 #[tauri::command]
 pub async fn diagnostics(state: State<'_, AppState>, game: Option<String>) -> Res<String> {
     blocking(&state, move |s| {
@@ -542,6 +545,11 @@ pub async fn diagnostics(state: State<'_, AppState>, game: Option<String>) -> Re
                     }
                 }
                 Err(e) => out += &format!("- (failed: {e})\n"),
+            }
+            match s.deployment_changes(&game, MAX_CHANGES) {
+                Ok(Some(changes)) => out += &format!("\n{changes}"),
+                Ok(None) => out += "\nFiles changed by a deployment: none recorded\n",
+                Err(e) => out += &format!("\nFiles changed by the deployment: (failed: {e})\n"),
             }
         }
         out += &format!("\nLog (last lines):\n{}\n", crate::log::tail(150));
