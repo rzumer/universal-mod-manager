@@ -105,7 +105,7 @@ export const api = {
   // Every installed package's description and stated dependencies, at the profile's versions.
   tsDependencyGraph: (game, profile) => backend.invoke("ts_dependency_graph", { game, profile }),
   tsPackageDeps: (game, profile, fullName) => backend.invoke("ts_package_deps", { game, profile, fullName }),
-  // What Thunderstore's list says now of packages ("Owner-Name"): [{ fullName, updated }].
+  // What Thunderstore's list says now of packages ("Owner-Name"): [{ fullName, updated, deprecated }].
   tsListings: (game, names) => backend.invoke("ts_listings", { game, names }),
   // What a mod's site says about it: { description, format, updated, requires, problem }.
   modAbout: (game, id) => backend.invoke("mod_about", { game, id }),

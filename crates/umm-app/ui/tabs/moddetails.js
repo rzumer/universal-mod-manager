@@ -154,14 +154,18 @@ function tsGraph() {
   return S.modGraph.byMod;
 }
 
-/// What Thunderstore's list says of a package now, `{ updated }`: `undefined` while
+/// What Thunderstore's list says of a package now, `{ updated, deprecated }`: `undefined` while
 /// it is read, and for one not listed. Those installed are read together.
-function listing(fullName) {
+export function listing(fullName) {
   const installed = (S.details?.mods || []).map((m) => m.thunderstore).filter(Boolean);
   const names = installed.includes(fullName) ? installed : [fullName];
   const { data } = kept(`listing/${S.gameId}/${names === installed ? "" : fullName}`, () => api.tsListings(S.gameId, names));
   return data?.find((l) => l.fullName.toLowerCase() === fullName.toLowerCase());
 }
+
+/// The tag of a mod whose Thunderstore package is deprecated, else `null`.
+export const deprecatedChip = (fullName) =>
+  fullName && listing(fullName)?.deprecated ? h("span", { class: "chip warn", title: "Thunderstore lists this package as deprecated" }, "Deprecated") : null;
 
 /// A time as a site gives it (Unix seconds, or ISO 8601 text) as a date; `null` for none.
 function dateOf(t) {
@@ -492,6 +496,7 @@ function drawPanel(ctx, id, item, nav) {
         { class: "details-title" },
         editing ? editField(editing, "name") : h("h3", {}, name),
         h("div", { class: "muted small" }, [source, site && item.by && `by ${item.by}`, version, site && "not installed"].filter(Boolean).join(" · ")),
+        deprecatedChip(pkg),
       ),
       h("button", { class: "icon-btn", title: "Close (Esc)", "aria-label": "Close the details", onclick: nav.close }, "×"),
     ),

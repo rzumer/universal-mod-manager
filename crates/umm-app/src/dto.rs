@@ -1485,6 +1485,7 @@ impl From<umm_core::TsPackageDeps> for TsPackageDepsDto {
 pub struct TsListingDto {
     pub full_name: String,
     pub updated: String,
+    pub deprecated: bool,
 }
 
 impl From<umm_core::TsListing> for TsListingDto {
@@ -1492,6 +1493,7 @@ impl From<umm_core::TsListing> for TsListingDto {
         TsListingDto {
             full_name: l.full_name,
             updated: l.updated,
+            deprecated: l.deprecated,
         }
     }
 }

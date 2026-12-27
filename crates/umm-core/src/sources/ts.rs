@@ -97,6 +97,7 @@ pub struct TsListing {
     pub full_name: String,
     /// ISO 8601; empty when the list does not say.
     pub updated: String,
+    pub deprecated: bool,
 }
 
 /// A version of a Thunderstore package, offered to change to.
@@ -213,7 +214,7 @@ impl Session {
     }
 
     /// What the game's package list says now of the packages named (`Owner-Name`): when each was
-    /// last updated. Those not listed are left out.
+    /// last updated, and whether it is deprecated. Those not listed are left out.
     pub fn ts_listings(&self, id: &str, names: &[String]) -> Result<Vec<TsListing>> {
         let (packages, _) = self.ts_packages(id, false)?;
         let wanted: HashSet<String> = names.iter().map(|n| n.to_lowercase()).collect();
@@ -223,6 +224,7 @@ impl Session {
             .map(|p| TsListing {
                 full_name: p.full_name.clone(),
                 updated: p.updated.clone(),
+                deprecated: p.deprecated,
             })
             .collect())
     }

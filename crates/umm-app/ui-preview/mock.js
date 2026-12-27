@@ -1262,7 +1262,7 @@ More text.` : "",
       });
   },
   // What the list says of packages now.
-  ts_listings: ({ names }) => tsPackages.filter((p) => names.includes(p.fullName)).map((p) => ({ fullName: p.fullName, updated: p.updated })),
+  ts_listings: ({ names }) => tsPackages.filter((p) => names.includes(p.fullName)).map((p) => ({ fullName: p.fullName, updated: p.updated, deprecated: !!p.deprecated })),
   // One package of the list, installed or not, as the graph has it.
   ts_package_deps: ({ game, profile, fullName }) => {
     const m = (mods[game] || []).find((x) => x.thunderstore === fullName);

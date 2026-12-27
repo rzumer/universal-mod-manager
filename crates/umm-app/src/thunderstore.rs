@@ -246,7 +246,8 @@ pub async fn ts_dependents(
     blocking(&state, move |s| s.ts_dependents(&game, &mod_id)).await
 }
 
-/// What Thunderstore's list says now of the packages named: when each was last updated.
+/// What Thunderstore's list says now of the packages named: when each was last updated, and
+/// whether it is deprecated.
 #[tauri::command]
 pub async fn ts_listings(
     state: State<'_, AppState>,

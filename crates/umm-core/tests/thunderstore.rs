@@ -354,21 +354,22 @@ fn a_pack_of_your_own_replaces_thunderstores_while_on() {
 }
 
 #[test]
-fn the_list_says_when_each_package_was_updated() {
+fn the_list_says_which_packages_are_deprecated_and_when_each_was_updated() {
     let tmp = tempfile::tempdir().unwrap();
     let s = game(&tmp.path().join("data"), &tmp.path().join("game"), fake());
     let names = ["bob-old", "Ann-Lantern_Tweaks", "Nobody-Nothing"].map(String::from);
     let mut listed = s.ts_listings("test-quest", &names).unwrap();
     listed.sort_by(|a, b| a.full_name.cmp(&b.full_name));
-    let listing = |name: &str, updated: &str| umm_core::TsListing {
+    let listing = |name: &str, updated: &str, deprecated| umm_core::TsListing {
         full_name: name.into(),
         updated: updated.into(),
+        deprecated,
     };
     assert_eq!(
         listed,
         [
-            listing("Ann-Lantern_Tweaks", ""),
-            listing("Bob-Old", "2022-06-14T12:00:00Z"),
+            listing("Ann-Lantern_Tweaks", "", false),
+            listing("Bob-Old", "2022-06-14T12:00:00Z", true),
         ]
     );
 }
