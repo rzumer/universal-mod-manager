@@ -14,7 +14,8 @@ const STALE_MS = 60 * 60 * 1000;
 /// How often the game shown is looked at for that.
 const TICK_MS = 5 * 60 * 1000;
 
-/// The last check of each game: `{ busy, updating, at, map: { [mod id]: update } }`, an
+/// The last check of each game: `{ busy, updating, at, map: { [mod id]: update }, obsolete }`
+/// (`obsolete`: the ids of the mods GameBanana says their authors marked so), an
 /// update being `{ source, to, ... }` with what its source needs to install it.
 S.modUpdates = {};
 
@@ -60,6 +61,7 @@ export async function checkUpdates(d, { quiet = false } = {}) {
         .gbUpdates(game)
         .then((us) => {
           for (const u of us) if (u.state === "newer") map[u.id] = { source: "gamebanana", to: u.newVersion, modId: u.modId, fileId: u.newFileId };
+          r.obsolete = us.filter((u) => u.obsolete).map((u) => u.id);
         })
         .catch(() => failed.push("GameBanana")),
     );

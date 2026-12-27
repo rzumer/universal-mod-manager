@@ -41,6 +41,8 @@ pub struct ModAbout {
     pub format: TextFormat,
     /// When the mod was last updated on its site.
     pub updated: Option<SiteTime>,
+    /// Marked obsolete by its author (GameBanana).
+    pub obsolete: bool,
     /// The mods it needs, when its site lists them (Nexus Mods, GameBanana, mod.io); `None` when it does not say
     /// or could not be asked.
     pub requires: Option<Vec<Requirement>>,
@@ -195,6 +197,7 @@ impl Session {
         Ok(ModAbout {
             description: text(Some(d.text)),
             updated: SiteTime::unix(d.summary.updated),
+            obsolete: d.summary.obsolete,
             requires: Some(requirements(reqs, |m| {
                 mods.iter()
                     .find(|x| x.gamebanana.as_ref().is_some_and(|x| x.mod_id == m))

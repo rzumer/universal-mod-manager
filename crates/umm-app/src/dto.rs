@@ -1507,6 +1507,7 @@ pub struct ModAboutDto {
     pub format: &'static str,
     /// When it was last updated there: Unix seconds, or ISO 8601 text.
     pub updated: Option<umm_core::SiteTime>,
+    pub obsolete: bool,
     pub requires: Option<Vec<ModRequirementDto>>,
     pub problem: Option<String>,
 }
@@ -1525,6 +1526,7 @@ impl From<umm_core::ModAbout> for ModAboutDto {
         ModAboutDto {
             description: a.description,
             updated: a.updated,
+            obsolete: a.obsolete,
             format: match a.format {
                 umm_core::TextFormat::Plain => "plain",
                 umm_core::TextFormat::BbCode => "bbcode",

@@ -159,6 +159,8 @@ pub struct GbUpdateDto {
     pub state: &'static str,
     pub new_file_id: Option<u64>,
     pub new_version: Option<String>,
+    /// Marked obsolete by its author.
+    pub obsolete: bool,
 }
 
 fn game_dto(s: &Session, game: &str) -> Result<GbGameDto, umm_core::CoreError> {
@@ -349,6 +351,7 @@ pub async fn gb_updates(state: State<'_, AppState>, game: String) -> Res<Vec<GbU
                     state,
                     new_file_id,
                     new_version,
+                    obsolete: u.obsolete,
                 }
             })
             .collect())

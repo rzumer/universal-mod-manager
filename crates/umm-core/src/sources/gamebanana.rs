@@ -79,6 +79,8 @@ pub struct GbUpdate {
     pub file_id: u64,
     pub version: Option<String>,
     pub state: GbUpdateState,
+    /// Marked obsolete by its author.
+    pub obsolete: bool,
 }
 
 /// A file's label among a mod's files: what its author says it is, else its name.
@@ -498,6 +500,7 @@ impl Session {
             let d = details
                 .entry(g.mod_id)
                 .or_insert_with(|| api.mod_details(g.mod_id).ok());
+            let obsolete = d.as_ref().is_some_and(|d| d.summary.obsolete);
             let state = match d {
                 None => GbUpdateState::Gone,
                 Some(d) => {
@@ -562,6 +565,7 @@ impl Session {
                 file_id: g.file_id,
                 version: m.version,
                 state,
+                obsolete,
             });
         }
         Ok(out)

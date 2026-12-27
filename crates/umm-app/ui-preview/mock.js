@@ -1301,7 +1301,7 @@ More text.` : "",
     }
     if (site === "gamebanana") {
       const f = handlers.gb_files({ game, modId });
-      return { description: f.text, format: "plain", updated: gbMods.find((x) => x.modId === modId)?.updated, requires: f.requirements.map((r) => ({ name: r.name, modId: r.modId ? holding("gbMod", r.modId) : null, url: r.url, notes: null })), problem: null };
+      return { description: f.text, format: "plain", updated: gbMods.find((x) => x.modId === modId)?.updated, obsolete: !!gbMods.find((x) => x.modId === modId)?.obsolete, requires: f.requirements.map((r) => ({ name: r.name, modId: r.modId ? holding("gbMod", r.modId) : null, url: r.url, notes: null })), problem: null };
     }
     if (site === "modio") {
       const f = handlers.modio_files({ game, modId });
@@ -1325,7 +1325,7 @@ More text.` : "",
         problem: null,
       };
     if (m?.nexusMod) return { description: "Sharper rocks, cliffs and pebbles, at four times the resolution.", format: "bbcode", updated: "2025-05-20T08:00:00Z", requires: [], problem: null };
-    if (m?.gbMod) return { description: "A GameBanana mod.\nWith two lines.", format: "plain", updated: gbMods.find((x) => x.modId === m.gbMod)?.updated, requires: null, problem: null };
+    if (m?.gbMod) return { description: "A GameBanana mod.\nWith two lines.", format: "plain", updated: gbMods.find((x) => x.modId === m.gbMod)?.updated, obsolete: !!gbMods.find((x) => x.modId === m.gbMod)?.obsolete, requires: null, problem: null };
     if (m?.modioMod) {
       const requires = handlers.modio_files({ game, modId: m.modioMod }).requires.map((r) => ({ name: r.name, modId: r.installed, url: r.url, notes: null }));
       return { description: modioMods.find((x) => x.modId === m.modioMod)?.summary || null, format: "plain", updated: modioMods.find((x) => x.modId === m.modioMod)?.updated, requires, problem: null };
@@ -1658,7 +1658,7 @@ More text.` : "",
   gb_updates: ({ game }) =>
     mods[game].filter((m) => m.gbMod).map((m) => {
       const newer = m.gbMod === 496958 && m.gbFile === 1307994;
-      return { id: m.id, name: m.name, modId: m.gbMod, fileId: m.gbFile, version: m.version, state: newer ? "newer" : "current", newFileId: newer ? 1782602 : null, newVersion: newer ? "v1.4.0" : null };
+      return { id: m.id, name: m.name, modId: m.gbMod, fileId: m.gbFile, version: m.version, state: newer ? "newer" : "current", newFileId: newer ? 1782602 : null, newVersion: newer ? "v1.4.0" : null, obsolete: !!gbMods.find((x) => x.modId === m.gbMod)?.obsolete };
     }),
   modio_key: () => ({ set: modioKeySet, keyUrl: "https://mod.io/me/access" }),
   set_modio_key: async ({ key }) => {

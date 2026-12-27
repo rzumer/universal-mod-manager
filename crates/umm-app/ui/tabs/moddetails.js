@@ -167,6 +167,13 @@ export function listing(fullName) {
 export const deprecatedChip = (fullName) =>
   fullName && listing(fullName)?.deprecated ? h("span", { class: "chip warn", title: "Thunderstore lists this package as deprecated" }, "Deprecated") : null;
 
+/// The tag of an installed mod its author marked obsolete on GameBanana, as the last update
+/// check found it (`about`: what the site says of the mod shown, once read), else `null`.
+export function obsoleteChip(id, about) {
+  const obsolete = about ? about.obsolete : S.modUpdates[S.gameId]?.obsolete?.includes(id);
+  return obsolete ? h("span", { class: "chip warn", title: "Its author marked it obsolete on GameBanana" }, "Obsolete") : null;
+}
+
 /// A time as a site gives it (Unix seconds, or ISO 8601 text) as a date; `null` for none.
 function dateOf(t) {
   const d = t ? new Date(typeof t === "number" ? t * 1000 : t) : null;
@@ -316,6 +323,7 @@ function drawPanel(ctx, id, item, nav) {
         : null;
   // What Thunderstore's list says of it now.
   const listed = pkg ? listing(pkg) : null;
+  let about = null;
   let updated = wi ? wi.newestUnix || wi.timeUpdated || item?.ws?.timeUpdated : listed?.updated;
 
   // What it requires, what requires it, and its description, by where it came from.
@@ -444,6 +452,8 @@ function drawPanel(ctx, id, item, nav) {
     const siteName = site ? SITE_NAMES[site] : m.nexusUrl ? "Nexus Mods" : m.gamebananaUrl ? "GameBanana" : "mod.io";
     const failed = a.error || a.data?.problem;
     updated = a.data?.updated;
+    // Not read (offline, say): as the last check found it.
+    about = failed ? null : a.data;
     const reqs = a.data?.requires;
     requires = !a.data && !a.error
       ? loading
@@ -497,6 +507,7 @@ function drawPanel(ctx, id, item, nav) {
         editing ? editField(editing, "name") : h("h3", {}, name),
         h("div", { class: "muted small" }, [source, site && item.by && `by ${item.by}`, version, site && "not installed"].filter(Boolean).join(" · ")),
         deprecatedChip(pkg),
+        obsoleteChip(id, about),
       ),
       h("button", { class: "icon-btn", title: "Close (Esc)", "aria-label": "Close the details", onclick: nav.close }, "×"),
     ),

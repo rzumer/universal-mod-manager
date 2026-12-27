@@ -10,7 +10,7 @@ import { tsUnpin, tsUnpinAll } from "./thunderstore.js";
 import { checkable, checkUpdates, offeredUpdates, updateAll, updateOne } from "../updates.js";
 import { weiduPanel } from "./weidu.js";
 import { workshopEntry } from "./workshop.js";
-import { deprecatedChip, detailsPanel, selectMod, selected } from "./moddetails.js";
+import { deprecatedChip, detailsPanel, obsoleteChip, selectMod, selected } from "./moddetails.js";
 
 /// Shows a mod's details when its row is clicked anywhere but on a control in it.
 function opensDetails(id) {
@@ -205,6 +205,7 @@ export function modsTab(d) {
               : "No longer installed — remove it from the profile or import it again",
           updateOf[e.id] && updateChip(d, updateOf[e.id], playing || checking.updating),
           deprecatedChip(m?.thunderstore),
+          m?.gamebananaUrl && obsoleteChip(e.id),
           m?.thunderstore && e.version
             ? h(
                 "button",
@@ -467,7 +468,7 @@ export function modsTab(d) {
                 "div",
                 { class: "mod-main" },
                 h("div", { class: "mod-name" }, m.name),
-                h("div", { class: "mod-meta" }, `${m.id} · ${m.files} files · ${fmtBytes(m.size)} · ${m.profiles?.length ? `in ${m.profiles.join(", ")}` : "in no profile"}`, deprecatedChip(m.thunderstore)),
+                h("div", { class: "mod-meta" }, `${m.id} · ${m.files} files · ${fmtBytes(m.size)} · ${m.profiles?.length ? `in ${m.profiles.join(", ")}` : "in no profile"}`, deprecatedChip(m.thunderstore), m.gamebananaUrl && obsoleteChip(m.id)),
               ),
               h("div", { class: "row-actions" },
                 h("button", { class: "small", disabled: playing, onclick: async () => {

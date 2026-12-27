@@ -258,7 +258,8 @@ fn a_gamebanana_mod_is_found_downloaded_checked_installed_and_updated() {
         profile(
             serde_json::json!([file(970002, "gaster_blaster_4a1f0.zip", 1710000000, &v3)]),
             "1.4",
-        ),
+        )
+        .replace("\"_bIsObsolete\":false", "\"_bIsObsolete\":true"),
     );
     assert!(matches!(
         s.gamebanana_updates(GAME).unwrap()[0].state,
@@ -267,6 +268,15 @@ fn a_gamebanana_mod_is_found_downloaded_checked_installed_and_updated() {
             ..
         }
     ));
+
+    // Its author marked it obsolete meanwhile, which the check and its details say.
+    assert!(!u[0].obsolete);
+    assert!(s.gamebanana_updates(GAME).unwrap()[0].obsolete);
+    let about = s
+        .site_mod_about(GAME, umm_core::SiteMod::GameBanana(428457))
+        .unwrap();
+    assert!(about.obsolete);
+    assert_eq!(about.updated, Some(umm_core::SiteTime::Unix(1678916491)));
 
     // A download that does not match its checksum is refused.
     http.set("https://gamebanana.com/dl/970002", b"truncated".to_vec());

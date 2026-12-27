@@ -107,7 +107,7 @@ export const api = {
   tsPackageDeps: (game, profile, fullName) => backend.invoke("ts_package_deps", { game, profile, fullName }),
   // What Thunderstore's list says now of packages ("Owner-Name"): [{ fullName, updated, deprecated }].
   tsListings: (game, names) => backend.invoke("ts_listings", { game, names }),
-  // What a mod's site says about it: { description, format, updated, requires, problem }.
+  // What a mod's site says about it: { description, format, updated, obsolete, requires, problem }.
   modAbout: (game, id) => backend.invoke("mod_about", { game, id }),
   siteModAbout: (game, site, modId) => backend.invoke("site_mod_about", { game, site, modId }),
   // `base`: the Workshop of the game a mod loader app runs (Terraria's, for tModLoader).
